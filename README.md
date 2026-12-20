@@ -70,6 +70,8 @@ Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch e
 
 ## Warmwasser-Protokoll
 
+![Warmwasser-Protokoll](docs/warmwasser-protokoll.png)
+
 Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfasst jede Warmwasserladung – auch ohne geöffneten Browser – mit Start/Ende, Dauer, Speichertemperatur vorher/nachher, Soll, max. Vorlauf, Wärme und Strom (aus Leistungswerten integriert, sonst aus den Energiezählern), Arbeitszahl, Heizstab-Minuten, Verdichter-/Brennerstarts und Außentemperatur. Dazu eine Übersicht (heute / 7 Tage) und CSV-Export (`/api/logs/dhw.csv`, Excel-tauglich mit Semikolon).
 
 Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_LOG_MAX`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
