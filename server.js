@@ -485,7 +485,7 @@ async function handleLayout(req, res) {
     res.writeHead(405); res.end();
   } catch (e) {
     const code = e.status || (e instanceof SyntaxError ? 400 : 500);
-    sendJson(res, code, { error: e.code === 'EACCES' ? `Keine Schreibrechte auf ${path.dirname(layoutFile)}` : e.message });
+    sendJson(res, code, { error: e.code === 'EACCES' ? `Keine Schreibrechte auf ${path.dirname(layoutFile)} – Container neu starten oder auf dem Host „chown -R 1000:1000 ./config“` : e.message });
   }
 }
 

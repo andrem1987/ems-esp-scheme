@@ -7,8 +7,15 @@ ENV NODE_ENV=production \
 COPY package.json server.js mapping.default.json ./
 COPY public ./public
 
-RUN mkdir -p /app/config && chown -R node:node /app
-USER node
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN apk add --no-cache su-exec \
+ && chmod +x /usr/local/bin/docker-entrypoint.sh \
+ && mkdir -p /app/config \
+ && chown -R node:node /app
+
+# Startet kurz als root, korrigiert die Rechte von /app/config und läuft dann
+# als PUID:PGID (Standard 1000:1000 = Benutzer node) weiter.
+ENTRYPOINT ["docker-entrypoint.sh"]
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

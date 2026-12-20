@@ -22,6 +22,9 @@ services:
       # Optional: Passwort für den Bearbeitungsmodus (leer = jeder im Netz darf das Layout speichern)
       EDIT_PASSWORD: ""
       TZ: "Europe/Berlin"
+      # Benutzer/Gruppe, unter dem die App läuft und dem ./config gehört
+      PUID: "1000"
+      PGID: "1000"
     volumes:
       - ./config:/app/config
     # Beispiel für Traefik statt Port-Freigabe:

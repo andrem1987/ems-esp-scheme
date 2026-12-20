@@ -959,6 +959,26 @@ const TYPES = {
       r.warm.forEach((p) => paintPipe(p, ti, a, d, 'brineIn'));
     },
   },
+  inlet: {
+    name: 'Anschlusspunkt (z. B. Kaltwasser)', layer: 3, rot: true,
+    def: { w: 130, h: 26, label: 'Kaltwasser', role: 'cold', side: 'top' },
+    fields: [
+      { k: 'label', label: 'Beschriftung', t: 'text' },
+      { k: 'side', label: 'Leitung von', t: 'select', opts: [['top', 'oben'], ['left', 'links'], ['bottom', 'unten']] },
+      { k: 'role', label: 'Medium', t: 'select', opts: Object.entries(ROLES).map(([k, v]) => [k, v.n]) },
+    ],
+    ports: (e) => [e.side === 'left' ? { id: 'p', x: 0, y: 13, d: 'l', n: 'Anschluss' }
+      : e.side === 'bottom' ? { id: 'p', x: 13, y: 26, d: 'd', n: 'Anschluss' } : { id: 'p', x: 13, y: 0, d: 'u', n: 'Anschluss' }],
+    draw(g, e) {
+      const c = (ROLES[e.role] || ROLES.cold).c;
+      // Anschlusspunkt: Ringsymbol mit Punkt und kurzem Stutzen zur Leitung
+      const st = e.side === 'left' ? [0, 13, 4, 13] : e.side === 'bottom' ? [13, 22, 13, 26] : [13, 0, 13, 4];
+      el('line', { x1: st[0], y1: st[1], x2: st[2], y2: st[3], stroke: c, 'stroke-width': 6.5, 'stroke-linecap': 'butt' }, g);
+      el('circle', { cx: 13, cy: 13, r: 9, fill: 'var(--panel)', stroke: c, 'stroke-width': 2.6 }, g);
+      el('circle', { cx: 13, cy: 13, r: 3.6, fill: c }, g);
+      if (e.label) txt(g, 30, 17.5, 'sm', e.label, 'start');
+    },
+  },
   heater: {
     name: 'Heizstab', layer: 3, rot: true,
     def: { w: 34, h: 26, active: 'auxOn', stage: 'auxStage', style: 'inline' },
@@ -1111,13 +1131,17 @@ function defaultLayout(circs, kind) {
   pipe(T, 'coilOut', RJ, 'auto', { temp: 'ret', active: 'dhwOn' });
   add('value', 820, 478, { w: 120, prefix: 'Soll', bind: 'dhwSet', dec: 0, align: 'right' });
   const CP = add('pump', 764, 614, { rot: 180, active: 'dhwCirc' });
-  pipe(T, 'hotOut', CP, 'in', { temp: 'dhwTemp', active: 'dhwCirc', speed: '', mid: 860 });
+  // Warmwasser zu den Zapfstellen; die Zirkulation zweigt an der Ecke ab
+  const Jt = add('junction', 854, 539);
+  const TAP = add('inlet', 878, 532, { label: 'Zapfstellen', role: 'dhw', side: 'left' });
+  pipe(T, 'hotOut', Jt, 'auto', { temp: 'dhwTemp', active: 'dhwCirc', speed: '' });
+  pipe(Jt, 'auto', TAP, 'p', { temp: 'dhwTemp', active: 'never', speed: '' });
+  pipe(Jt, 'd', CP, 'in', { temp: 'dhwCircTemp', active: 'dhwCirc', speed: '' });
   pipe(CP, 'out', T, 'circIn', { temp: 'dhwCircTemp', active: 'dhwCirc', speed: '' });
-  const Jc = add('junction', 614, 844);
-  pipe(Jc, 'auto', T, 'cold', { temp: 'cold', active: 'never', speed: '' });
-  add('text', 872, 534, { w: 110, text: 'Zapfstellen' });
+  // Kaltwasser-Hausanschluss unter dem Speicher
+  const CW = add('inlet', 607, 832, { label: 'Kaltwasser', role: 'cold' });
+  pipe(CW, 'p', T, 'cold', { temp: 'cold', active: 'never', speed: '' });
   add('text', 730, 652, { w: 100, text: 'Zirkulation', align: 'center' });
-  add('text', 632, 828, { w: 110, text: 'Kaltwasser' });
 
   const C = add('collector', 985, 600, { hideIf: 'collectorTemp' });
   add('value', 990, 520, { w: 156, h: 70, label: 'KOLLEKTOR', bind: 'collectorTemp', style: 'big', align: 'center', hideIf: 'collectorTemp' });

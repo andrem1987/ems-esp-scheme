@@ -66,7 +66,7 @@ Heizkreise unter `circuits`:
 
 Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch erkannt.
 
-> Läuft der Container als Benutzer `node` (UID 1000) und gehört `./config` root, kann die Vorlage nicht kopiert werden. Dann `cp mapping.default.json config/mapping.json` ausführen oder `chown 1000 config`.
+> Der Container startet kurz als root, setzt die Rechte von `./config` auf `PUID:PGID` (Standard `1000:1000`) und läuft dann unprivilegiert weiter. Soll `./config` deinem eigenen Benutzer gehören, setze `PUID`/`PGID` in der `docker-compose.yml` auf dessen IDs (`id -u`, `id -g`).
 
 ## Warmwasser-Protokoll
 
@@ -102,6 +102,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 
 - **Offline / Zeitüberschreitung**: IP statt `ems-esp.local` verwenden, vom Docker-Host prüfen: `curl http://IP/api/boiler`
 - **HTTP 401/403**: Lesezugriff in EMS-ESP geschützt → `EMSESP_TOKEN` setzen
+- **„Speichern fehlgeschlagen: Keine Schreibrechte auf /app/config“**: Image neu bauen (`docker compose up -d --build`) – der Container korrigiert die Rechte dann selbst. Sofort-Lösung ohne Neubau: auf dem Host `sudo chown -R 1000:1000 ./config`.
 - **Wert fehlt („–“)**: Unter „Rohdaten“ den passenden Schlüssel suchen und in `config/mapping.json` eintragen
 
 ## Hinweise zur Wärmepumpe
