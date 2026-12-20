@@ -307,9 +307,87 @@ function demoRawHP() {
 let state = { ok: false, ts: null, error: null, values: {}, circuits: [], raw: {}, devices: [] };
 let lastErr = '';
 
+/* ------------------------------------------------ Warmwasser-Protokoll */
+const logDir = env.LOG_DIR || path.join(path.dirname(cfg.mappingFile), 'logs');
+const dhwLogFile = path.join(logDir, 'dhw.json');
+const DHW_LOG_MAX = Number(env.DHW_LOG_MAX) || 3000;
+let dhwLog = [];
+try { dhwLog = JSON.parse(fs.readFileSync(dhwLogFile, 'utf8')); if (!Array.isArray(dhwLog)) dhwLog = []; } catch (_) { dhwLog = []; }
+let dhwCur = null, dhwLastTs = null, dhwPrevGen = false;
+const round = (x, d = 1) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
+
+function saveDhwLog() {
+  try {
+    fs.mkdirSync(logDir, { recursive: true });
+    const tmp = dhwLogFile + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(dhwLog));
+    fs.renameSync(tmp, dhwLogFile);
+  } catch (e) { log(`Warmwasser-Protokoll konnte nicht gespeichert werden: ${e.code || e.message}`); }
+}
+function dhwActiveOf(v) {
+  return !!(v.threeWayValve || v.dhwCharging || v.dhwActive || /hot ?water|warmwasser|dhw/i.test(String(v.hpActivity || '')));
+}
+// Erfasst jede Warmwasserladung als Eintrag (Start, Ende, Temperaturen, Energie, Heizstab …)
+function trackDhw(v, ts) {
+  const dt = dhwLastTs ? Math.min(300, (ts - dhwLastTs) / 1000) : 0;
+  dhwLastTs = ts;
+  const on = dhwActiveOf(v);
+  const gen = !!(v.hpCompressor || v.burner);
+  const aux = !!(v.auxHeater || v.auxStep1 || v.auxStep2 || v.auxStep3);
+  if (on && !dhwCur) {
+    dhwCur = { start: ts, tStart: v.dhwTemp, tMax: v.dhwTemp, set: v.dhwSet, outdoor: v.outdoorTemp,
+      gen: v.hpCompressor != null ? 'hp' : 'gb', heat: 0, elec: 0, hasHeat: false, hasElec: false,
+      e0: v.energyTotal, c0: v.energyConsTotal, auxSec: 0, starts: gen ? 1 : 0, maxFlow: v.flowTemp, dhwSamples: 0 };
+  } else if (on && dhwCur) {
+    if (v.hpPower != null) { dhwCur.heat += v.hpPower * dt / 3600; dhwCur.hasHeat = true; }
+    if (v.hpElecPower != null) { dhwCur.elec += v.hpElecPower * dt / 3600000; dhwCur.hasElec = true; }
+    if (aux) dhwCur.auxSec += dt;
+    if (gen && !dhwPrevGen) dhwCur.starts++;
+    if (v.flowTemp != null) dhwCur.maxFlow = Math.max(dhwCur.maxFlow ?? -1e9, v.flowTemp);
+    if (v.dhwTemp != null) dhwCur.tMax = Math.max(dhwCur.tMax ?? -1e9, v.dhwTemp);
+    if (v.dhwSet != null) dhwCur.set = v.dhwSet;
+  } else if (!on && dhwCur) {
+    const c = dhwCur; dhwCur = null;
+    const dur = (ts - c.start) / 1000;
+    if (dur >= 30) {
+      const dE = c.e0 != null && v.energyTotal != null ? v.energyTotal - c.e0 : null;
+      const dC = c.c0 != null && v.energyConsTotal != null ? v.energyConsTotal - c.c0 : null;
+      const heat = c.hasHeat ? c.heat : dE;
+      const elec = c.hasElec ? c.elec : dC;
+      dhwLog.push({
+        start: c.start, end: ts, dur: Math.round(dur), gen: c.gen,
+        tStart: round(c.tStart), tEnd: round(v.dhwTemp ?? c.tMax), tMax: round(c.tMax), set: round(c.set),
+        outdoor: round(c.outdoor), maxFlow: round(c.maxFlow), heat: round(heat, 2), elec: round(elec, 2),
+        cop: heat > 0 && elec > 0 ? round(heat / elec, 2) : null, auxMin: round(c.auxSec / 60), starts: c.starts,
+      });
+      if (dhwLog.length > DHW_LOG_MAX) dhwLog.splice(0, dhwLog.length - DHW_LOG_MAX);
+      saveDhwLog();
+      log(`Warmwasserladung beendet: ${Math.round(dur / 60)} min, ${round(c.tStart)} → ${round(v.dhwTemp)} °C`);
+    }
+  }
+  dhwPrevGen = gen;
+}
+function dhwCurrentPublic() {
+  if (!dhwCur) return null;
+  return { start: dhwCur.start, tStart: round(dhwCur.tStart), tMax: round(dhwCur.tMax), set: round(dhwCur.set),
+    heat: dhwCur.hasHeat ? round(dhwCur.heat, 2) : null, elec: dhwCur.hasElec ? round(dhwCur.elec, 2) : null,
+    auxMin: round(dhwCur.auxSec / 60), starts: dhwCur.starts };
+}
+const CSV_COLS = [['start', 'Start'], ['end', 'Ende'], ['dur', 'Dauer_s'], ['tStart', 'Temp_vorher_C'], ['tEnd', 'Temp_nachher_C'],
+  ['set', 'Soll_C'], ['maxFlow', 'Vorlauf_max_C'], ['heat', 'Waerme_kWh'], ['elec', 'Strom_kWh'], ['cop', 'Arbeitszahl'],
+  ['auxMin', 'Heizstab_min'], ['starts', 'Starts'], ['outdoor', 'Aussen_C']];
+function dhwCsv() {
+  const iso = (t) => new Date(t).toISOString();
+  const num = (x) => (x == null ? '' : String(x).replace('.', ','));
+  return '\ufeff' + [CSV_COLS.map((c) => c[1]).join(';'),
+    ...dhwLog.map((e) => CSV_COLS.map(([k]) => (k === 'start' || k === 'end' ? iso(e[k]) : num(e[k]))).join(';'))].join('\r\n');
+}
+
 function publicState() {
   return {
     ...state,
+    dhwCurrent: dhwCurrentPublic(),
+    dhwLogRev: dhwLog.length ? `${dhwLog.length}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
     mode: cfg.demo ? 'demo' : 'live',
     interval: cfg.demo ? 2000 : cfg.interval,
@@ -328,6 +406,7 @@ async function tick() {
   if (Object.keys(r.raw).length) {
     const { values, circuits } = resolve(r.raw);
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
+    try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }
@@ -416,6 +495,19 @@ const server = http.createServer((req, res) => {
 
   if (p === '/healthz') return sendJson(res, 200, { ok: true, ems: state.ok });
   if (p === '/api/layout') return handleLayout(req, res);
+  if (p === '/api/logs/dhw.csv') {
+    res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warmwasser-protokoll.csv"' });
+    return res.end(dhwCsv());
+  }
+  if (p === '/api/logs/dhw') {
+    if (req.method === 'DELETE') {
+      if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort erforderlich' });
+      dhwLog = []; saveDhwLog(); log('Warmwasser-Protokoll geleert.');
+      return sendJson(res, 200, { ok: true });
+    }
+    const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 500));
+    return sendJson(res, 200, { entries: dhwLog.slice(-limit).reverse(), total: dhwLog.length, current: dhwCurrentPublic() });
+  }
   if (p === '/api/state') return sendJson(res, 200, publicState());
   if (p === '/api/events') {
     res.writeHead(200, {
