@@ -1230,7 +1230,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.6.1';
+const UI_VERSION = '1.6.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1440,8 +1440,10 @@ function applyData() {
     r.g.classList.toggle('hidden-edit', hid && editing);
     const t = toNum(resolve(p.temp));
     const role = p.role && p.role !== 'auto' ? (p.role === 'none' ? null : p.role) : inferRole(p.temp);
-    paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, toBool(resolve(p.active)), pipeDur(p.speed), role);
+    r.on = toBool(resolve(p.active));
+    paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, r.on, pipeDur(p.speed), role);
   }
+  orderPipes();
 }
 
 /* Feinschliff der Leitungsgeometrie für alle Leitungen:
@@ -1449,6 +1451,7 @@ function applyData() {
    2) Kreuzungen ohne Verbindung: die waagerechte Leitung springt in einem Halbkreis über die senkrechte */
 function computeCrossings() {
   if (!L) return;
+  pipeOrderKey = '';
   const P = {};
   for (const p of L.pipes) {
     const r = R.pipe[p.id];
@@ -1505,13 +1508,25 @@ function computeCrossings() {
       else if (Math.abs(x0 - x1) < .5 && Math.abs(y0 - y1) > .5) V.push({ id, x: x0, a: Math.min(y0, y1), b: Math.max(y0, y1) });
     }
   }
+  // übereinanderliegende Abschnitte verschiedener Leitungen (für die Reihenfolge: strömende obenauf)
+  const ov = new Set();
+  const overl = (A, k) => {
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
+      const a = A[i], b = A[j];
+      if (a.id !== b.id && Math.abs(a[k] - b[k]) < 0.5 && Math.min(a.b, b.b) - Math.max(a.a, b.a) > 2) ov.add(a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id);
+    }
+  };
+  overl(H, 'y'); overl(V, 'x');
+  pipeRel.over = [...ov].map((x) => x.split('|'));
+  pipeRel.hop = [];
   for (const h of H) for (const v of V) {
     if (h.id === v.id) continue;
     if (v.x <= h.a + M || v.x >= h.b - M || h.y <= v.a + M || h.y >= v.b - M) continue;
     // Standard: die waagerechte Leitung springt. Pro Leitung einstellbar („Bei Kreuzungen“)
     const ph = P[h.id].p.hop, pv = P[v.id].p.hop;
     const vert = pv === 'over' || (ph === 'under' && pv !== 'under');
-    if (vert) P[v.id].hops.push([v.x, h.y, 'v']); else P[h.id].hops.push([v.x, h.y]);
+    if (vert) { P[v.id].hops.push([v.x, h.y, 'v']); pipeRel.hop.push([v.id, h.id]); }
+    else { P[h.id].hops.push([v.x, h.y]); pipeRel.hop.push([h.id, v.id]); }
   }
   // 3) Pfade setzen; Leitungen mit Brücken nach oben legen
   for (const id in P) {
@@ -1520,10 +1535,42 @@ function computeCrossings() {
     for (const k of ['base', 'col', 'flow', 'hit']) o.r[k].setAttribute('d', d);
     o.r.arr.setAttribute('d', o.pts ? arrowsPath(o.pts, 4.2, 90, 22, o.hops) : '');
     o.r.hb.setAttribute('d', o.pts ? hopOutline(o.hops) : '');
-    // Leitungen mit Brücken liegen komplett obenauf (auch über der Strömung der unterquerenden Leitung)
-    if (o.hops.length) { LpFlow.appendChild(o.r.gs[1]); LpFlow.appendChild(o.r.gs[2]); }
-    else if (o.r.gs[1].parentNode === LpFlow) LpCol.appendChild(o.r.gs[1]);
   }
+  orderPipes();
+}
+
+/* Zeichenreihenfolge der Leitungen, die sich kreuzen oder überlagern:
+   - die springende Leitung liegt über der unterquerten
+   - bei übereinanderliegenden Abschnitten liegt die strömende Leitung oben */
+const pipeRel = { hop: [], over: [] };
+let pipeOrderKey = '';
+function orderPipes() {
+  if (!L) return;
+  const ids = new Set();
+  for (const [a, b] of pipeRel.hop) { ids.add(a); ids.add(b); }
+  for (const [a, b] of pipeRel.over) { ids.add(a); ids.add(b); }
+  const on = (id) => !!(R.pipe[id] && R.pipe[id].on);
+  // Grundordnung: ruhende vor strömenden, dann Bedingungen durch Verschieben erfüllen
+  let ord = [...ids].filter((id) => R.pipe[id]).sort((a, b) => on(a) - on(b));
+  const cons = [...pipeRel.hop.map(([top, low]) => [low, top]),
+    ...pipeRel.over.filter(([a, b]) => on(a) !== on(b)).map(([a, b]) => (on(a) ? [b, a] : [a, b]))];
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = false;
+    for (const [low, top] of cons) {
+      const il = ord.indexOf(low), it = ord.indexOf(top);
+      if (il > it) { ord.splice(it, 1); ord.splice(ord.indexOf(low) + 1, 0, top); moved = true; }
+    }
+    if (!moved) break;
+  }
+  const key = ord.join(',');
+  if (key === pipeOrderKey) return;
+  pipeOrderKey = key;
+  // nicht beteiligte Leitungen zurück in die normalen Ebenen
+  for (const id in R.pipe) {
+    const r = R.pipe[id];
+    if (!ids.has(id) && r.gs[1].parentNode === LpFlow) { LpCol.appendChild(r.gs[1]); }
+  }
+  for (const id of ord) { const r = R.pipe[id]; LpFlow.appendChild(r.gs[1]); LpFlow.appendChild(r.gs[2]); }
 }
 
 /* ================================================================ Seite (KPIs, Details) */
