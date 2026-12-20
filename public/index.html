@@ -556,6 +556,11 @@ function arrowsPath(pts, size = 4.2, step = 90, edge = 22, hops) {
   return d.trim();
 }
 const rp = (pts, R = 12, hops, hopR) => ({ pts, R, hops, hopR });
+// Kontur nur der Brückenbögen: liegt direkt unter der Farbe der springenden Leitung und
+// trennt sie sichtbar von der darunter durchlaufenden Leitung (dunkler Rahmen)
+function hopOutline(hops, hr = 9) {
+  return (hops || []).map(([x, y]) => `M${f2(x - hr - 4)},${f2(y)} L${f2(x - hr)},${f2(y)} A${hr},${hr} 0 0 1 ${f2(x + hr)},${f2(y)} L${f2(x + hr + 4)},${f2(y)}`).join(' ');
+}
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
 function innerPipe(g, geo, cls) {
@@ -563,6 +568,7 @@ function innerPipe(g, geo, cls) {
   const k = cls ? ' ' + cls : '';
   const d = typeof geo === 'string' ? geo : roundPath(geo.pts, geo.R, geo.hops, geo.hopR);
   el('path', { d, class: 'p-base' + k }, g._pl.b);
+  if (geo.hops && geo.hops.length) el('path', { d: hopOutline(geo.hops, geo.hopR || 9), class: 'p-base' + k, 'stroke-linecap': 'butt' }, g._pl.c);
   const col = el('path', { d, class: 'p-col' + k }, g._pl.c);
   if (typeof geo !== 'string') el('path', { d: arrowsPath(geo.pts, cls === 'thin' ? 2.8 : 4.2, cls === 'thin' ? 60 : 90, cls === 'thin' ? 12 : 22, geo.hops), class: 'p-arrow' + k }, g._pl.c);
   return { col, flow: el('path', { d, class: 'p-flow' + k }, g._pl.f) };
@@ -1167,7 +1173,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.5.1';
+const UI_VERSION = '1.5.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1228,7 +1234,7 @@ function buildPipe(p) {
   const gs = [mk(LpBase, 0), mk(LpCol, 1), mk(LpFlow, 2)];
   const r = {
     gs, g: { classList: { toggle: (c, v) => gs.forEach((x) => x.classList.toggle(c, v)) } },
-    base: el('path', { class: 'p-base' }, gs[0]), col: el('path', { class: 'p-col' }, gs[1]), arr: el('path', { class: 'p-arrow' }, gs[1]),
+    base: el('path', { class: 'p-base' }, gs[0]), hb: el('path', { class: 'p-base', 'stroke-linecap': 'butt' }, gs[1]), col: el('path', { class: 'p-col' }, gs[1]), arr: el('path', { class: 'p-arrow' }, gs[1]),
     flow: el('path', { class: 'p-flow' }, gs[2]), hit: el('path', { class: 'p-hit' }, gs[2]),
   };
   R.pipe[p.id] = r;
@@ -1366,7 +1372,8 @@ function computeCrossings() {
   for (const p of L.pipes) {
     const r = R.pipe[p.id];
     if (!r) continue;
-    P[p.id] = { p, r, pts: r.gm ? r.gm.pts.map((q) => [q[0], q[1]]) : null, hidden: r.gs[1].classList.contains('hidden'), hops: [] };
+    const pts = r.gm ? r.gm.pts.filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.5).map((q) => [q[0], q[1]]) : null;
+    P[p.id] = { p, r, pts: pts && pts.length > 1 ? pts : null, hidden: r.gs[1].classList.contains('hidden'), hops: [] };
   }
   // 1) Bögen an Zwei-Wege-Abzweigen
   const ends = {};
@@ -1417,7 +1424,10 @@ function computeCrossings() {
     const d = o.pts ? roundPath(o.pts, 18, o.hops) : '';
     for (const k of ['base', 'col', 'flow', 'hit']) o.r[k].setAttribute('d', d);
     o.r.arr.setAttribute('d', o.pts ? arrowsPath(o.pts, 4.2, 90, 22, o.hops) : '');
-    if (o.hops.length) { LpCol.appendChild(o.r.gs[1]); LpFlow.appendChild(o.r.gs[2]); }
+    o.r.hb.setAttribute('d', o.pts ? hopOutline(o.hops) : '');
+    // Leitungen mit Brücken liegen komplett obenauf (auch über der Strömung der unterquerenden Leitung)
+    if (o.hops.length) { LpFlow.appendChild(o.r.gs[1]); LpFlow.appendChild(o.r.gs[2]); }
+    else if (o.r.gs[1].parentNode === LpFlow) LpCol.appendChild(o.r.gs[1]);
   }
 }
 
