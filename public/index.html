@@ -50,13 +50,13 @@ h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.01em}
 main{max-width:1320px;margin:0 auto;padding:18px 20px 8px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 main>*{min-width:0}
 .err{background:color-mix(in srgb,var(--err) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--err) 35%,transparent);padding:10px 14px;border-radius:12px;font-size:14px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .kpi{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:flex-start;min-width:0}
 .kpi .ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--border)}
 .kpi .l{font-size:12.5px;color:var(--muted);font-weight:550}
 .kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;white-space:nowrap}
 .kpi .v small{font-size:15px;color:var(--muted);font-weight:550;margin-left:2px}
-.kpi .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12.5px;color:var(--muted);line-height:1.35}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
 .schema{padding:10px;position:relative}
 .svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -119,7 +119,7 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
 .danger{color:var(--err)!important}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:50;pointer-events:none;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.bar{padding:10px 14px;gap:10px}main{padding:12px;gap:12px}.kpi{padding:12px;gap:10px}.kpi .ic{width:32px;height:32px}.kpi .v{font-size:22px}
   .schema{padding:4px}.sub{display:none}.zoombtn{display:inline-block}.legend{gap:6px 14px}
   .lbltxt{display:none}}
@@ -157,7 +157,8 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
 .pump.on .rotor{fill:var(--text);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .valve path{fill:var(--panel);stroke:var(--muted);stroke-width:1.6;stroke-linejoin:round;transition:fill .4s}
-.valve path.open{fill:var(--muted)}
+.valve path.open{fill:var(--text);stroke:var(--text)}
+.legvalve{display:inline-block;width:26px;height:16px}
 .valve .vdot{fill:var(--muted)}
 .em-body{fill:var(--metal);stroke:var(--metal-b);stroke-width:1.5;transition:fill 1.5s}
 .em-detail{fill:none;stroke:var(--metal-b);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -181,6 +182,8 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
 .comp.on .comp-ring{opacity:.7;animation:spin 3s linear infinite}
 .xv path{fill:var(--panel);stroke:var(--muted);stroke-width:1.6;stroke-linejoin:round}
 .hx{fill:var(--metal);stroke:var(--metal-b);stroke-width:1.5;transition:fill 1.5s}
+.xhalo{fill:none;stroke:var(--panel);stroke-width:19;stroke-linecap:butt}
+.hx-lbl{fill:var(--muted);font-size:12px;font-weight:650;letter-spacing:.3px}
 .hx-zig{fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .heater-body{fill:var(--panel);stroke:var(--muted);stroke-width:1.8;transition:fill .5s,stroke .5s}
 .heater-zig{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
@@ -250,6 +253,8 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
       <span class="leg"><svg class="legarrow" viewBox="0 0 14 10"><path d="M4,1.5 L9,5 L4,8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Flussrichtung</span>
       <span class="leg"><span class="dotflow"></span>Strömt gerade</span>
       <span class="leg"><span class="dotpump"></span>Pumpe läuft</span>
+      <span class="leg"><svg class="legvalve" viewBox="0 0 26 16"><path d="M2,2 L13,8 L2,14 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M24,2 L13,8 L24,14 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Ventil offen</span>
+      <span class="leg"><svg class="legvalve" viewBox="0 0 26 16"><path d="M2,2 L13,8 L2,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M24,2 L13,8 L24,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Ventil geschlossen</span>
       <button class="pill-btn" id="colorBtn" type="button" title="Leitungsfarben umschalten"></button>
       <button class="pill-btn" id="demoSwitch" type="button" hidden></button>
       <button class="pill-btn zoombtn" id="zoom" type="button">Vergrößern</button>
@@ -412,8 +417,12 @@ function buildCtx(s) {
   const d = derive(v);
   const hc = {};
   for (const c of (s && s.circuits) || []) {
-    hc[c.id] = { ...c, active: d.heatOn && (c.pump == null ? true : !!c.pump),
-      flow: c.mixed && c.flowTemp != null ? c.flowTemp : v.flowTemp };
+    const active = d.heatOn && (c.pump == null ? true : !!c.pump);
+    hc[c.id] = { ...c, active,
+      flow: c.mixed && c.flowTemp != null ? c.flowTemp : v.flowTemp,
+      // Mischer: Zulauf (heißer Vorlauf) offen ab > 0 %, Beimischung aus dem Rücklauf offen bis < 100 %
+      mixHot: active && (c.valve == null || c.valve > 0),
+      mixBypass: active && c.valve != null && c.valve < 100 };
   }
   const ret = v.returnTemp != null ? v.returnTemp : v.flowTemp != null ? v.flowTemp - 8 : null;
   return {
@@ -483,6 +492,14 @@ function arrowsPath(pts, size = 4.2, step = 90, edge = 22) {
   return d.trim();
 }
 const rp = (pts, R = 12) => ({ pts, R });
+// senkrechtes Brückenstück über eine waagerechte Leitung (innerhalb eines Elements)
+function innerBridge(g, x, y, cls) {
+  if (!g._ov) g._ov = el('g', null, g);
+  const k = cls ? ' ' + cls : '', d = `M${x},${y - 10} V${y + 10}`;
+  el('path', { d, class: 'xhalo', style: cls ? 'stroke-width:13' : '' }, g._ov);
+  el('path', { d, class: 'p-base' + k, 'stroke-linecap': 'butt' }, g._ov);
+  return { col: el('path', { d, class: 'p-col' + k, 'stroke-linecap': 'butt' }, g._ov), flow: el('path', { d: '' }, g._ov) };
+}
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
 function innerPipe(g, geo, cls) {
@@ -763,10 +780,9 @@ const TYPES = {
   },
   heatpump: {
     name: 'Wärmepumpe', layer: 1,
-    def: { w: 250, h: 250, compressor: 'hpCompressor', condT: 'hotGas', flowT: 'flowTemp', retT: 'returnTemp',
+    def: { w: 232, h: 286, compressor: 'hpCompressor', condT: 'hotGas', flowT: 'flowTemp', retT: 'returnTemp',
       brineIn: 'brineIn', brineOut: 'brineOut', brineActive: 'brinePumpOn', circActive: 'pumpOn',
-      row1: 'Drehzahl|hpCompSpeed|%|0', row2: 'Strom|hpElecPower|W|0', row3: 'Wärme|hpPower|kW|1',
-      row4: 'Arbeitszahl|cop||1', row5: 'Heißgas|hotGas|°C|1' },
+      row1: '', row2: '', row3: '', row4: '', row5: '' },
     fields: [
       { k: 'compressor', label: 'Kompressor an', t: 'bind' }, { k: 'condT', label: 'Heißgas', t: 'bind' },
       { k: 'flowT', label: 'Kondensator VL', t: 'bind' }, { k: 'retT', label: 'Kondensator RL', t: 'bind' },
@@ -786,8 +802,8 @@ const TYPES = {
       const w = e.w, h = e.h, r = {};
       el('rect', { width: w, height: h, rx: 16, class: 'boiler' }, g);
       r.st = txt(g, w / 2, 24, 'mid', '');
-      const yT = Math.round(.21 * h), yB = h - 28, cy1 = Math.round(.29 * h), cy2 = h - 56;
-      const cx1 = 27, cx2 = w - 27, cw = 30;
+      const yT = Math.round(.19 * h), yB = h - 40, cy1 = Math.round(.27 * h), cy2 = h - 66;
+      const cx1 = 29, cx2 = w - 29, cw = 36;
       const pin = Math.round(.36 * h), pout = Math.round(.7 * h);
       // Kältekreis: oben heiß (Kompressor), unten kalt (Expansionsventil)
       r.hot = innerPipe(g, rp([[cx1, cy1], [cx1, yT], [cx2, yT], [cx2, cy1]], 14), 'thin');
@@ -809,6 +825,9 @@ const TYPES = {
       el('path', { d: zig(cx1), class: 'hx-zig' }, g);
       r.co = el('rect', { x: cx2 - cw / 2, y: cy1, width: cw, height: cy2 - cy1, rx: cw / 2, class: 'hx' }, g);
       el('path', { d: zig(cx2), class: 'hx-zig' }, g);
+      // Beschriftung der Wärmetauscher
+      txt(g, 8, h - 9, 'hx-lbl', 'Verdampfer', 'start');
+      txt(g, w - 8, h - 9, 'hx-lbl', 'Verflüssiger', 'end');
       // Kompressor und Expansionsventil
       r.comp = el('g', { class: 'comp', transform: `translate(${w / 2} ${yT})` }, g);
       el('circle', { r: 23, class: 'comp-ring' }, r.comp);
@@ -887,6 +906,9 @@ const TYPES = {
       // Warm: alle Sonden aufwärts -> Sammler -> Ableitung; die rechte Sonde geht nahtlos in den Sammler über
       for (const x of xs.slice(0, -1)) r.warm.push(innerPipe(g, rp([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
       r.warm.push(innerPipe(g, rp([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7), 'thin'));
+      // Brücken: aufsteigende Sondenrohre über den kalten Sammler, Zuleitung über den warmen Sammler
+      for (const x of xs.slice(0, -1)) r.warm.push(innerBridge(g, x + 7, yc, 'thin'));
+      r.cold.push(innerBridge(g, 42, yw));
       return r;
     },
     update(r, e) {
@@ -955,7 +977,7 @@ function defaultLayout(circs, kind) {
     add('zone', 20, 26, { w: 330, h: 426, title: 'WÄRMEPUMPE' });
     add('zone', 20, 464, { w: 330, h: 386, title: 'ERDWÄRME', align: 'center' });
     flowY = 180;
-    const HP = add('heatpump', 92, flowY - 90, { w: 230, h: 250 });
+    const HP = add('heatpump', 92, flowY - Math.round(.36 * 286), { w: 232, h: 286 });
     const GL = add('groundloop', 36, 560, { w: 274, h: 280 });
     const BP = add('pump', 34, 354, { rot: 270, active: 'brinePumpOn' });
     const so = { temp: 'brineIn', active: 'brinePumpOn', speed: 'brinePumpSpeed' };
@@ -1003,7 +1025,8 @@ function defaultLayout(circs, kind) {
     add('circuitInfo', x - 95, 56, { circuit: id });
     const Em = add('emitter', x - 56, flowY + 102, { circuit: id, style: c.type === 'floor' ? 'floor' : 'radiator' });
     if (c.mixed) {
-      const Vm = add('valve3', x - 16, flowY + 16, { rot: 90, a: act, b: act, c: act });
+      const Vm = add('valve3', x - 16, flowY + 16, { rot: 90, a: `hc.${id}.mixHot`, b: act, c: `hc.${id}.mixBypass` });
+      c._vm = Vm;
       const Pm = add('pump', x - 16, flowY + 54, { rot: 90, active: act });
       pipe(from[0], from[1], Vm, 'a', fromOpt);
       pipe(Vm, 'b', Pm, 'in', { temp: flow, active: act });
@@ -1023,8 +1046,17 @@ function defaultLayout(circs, kind) {
   list.forEach((c, i) => {
     const act = `hc.${c.id}.active`;
     const target = i < N - 1 ? jr[i] : (N > 1 ? jr[N - 2] : RJ);
-    pipe(c._em, 'out', target, 'auto', { temp: 'ret', active: i < N - 1 ? act : 'heatOn' });
-    delete c._em;
+    let from = c._em, fromPort = 'out';
+    if (c._vm) {
+      // Beimischleitung: Abzweig im Rücklauf des Kreises -> links am Heizkörper vorbei -> Mischer-Anschluss C
+      const x = xs[i];
+      const Jb = add('junction', x - 6, flowY + 214);
+      pipe(c._em, 'out', Jb, 'auto', { temp: 'ret', active: act });
+      pipe(Jb, 'l', c._vm, 'c', { temp: 'ret', active: `hc.${c.id}.mixBypass`, mid: x - 82 });
+      from = Jb; fromPort = 'd';
+    }
+    pipe(from, fromPort, target, 'auto', { temp: 'ret', active: i < N - 1 ? act : 'heatOn' });
+    delete c._em; delete c._vm;
   });
   for (let i = N - 2; i >= 0; i--) pipe(jr[i], 'auto', i > 0 ? jr[i - 1] : RJ, 'auto', { temp: 'ret', active: 'heatOn' });
   pipe(RJ, 'auto', src, 'ret', { temp: 'ret', active: 'anyFlow' });
@@ -1053,7 +1085,7 @@ function defaultLayout(circs, kind) {
   pipe(T, 'solarOut', SP, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
   pipe(SP, 'out', C, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
 
-  return { version: 1, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
+  return { version: 2, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
 }
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
@@ -1075,6 +1107,7 @@ const LpBase = el('g', null, svg);   // Konturen aller Leitungen (unter den Baut
 layers[1] = el('g', null, svg);
 const LpCol = el('g', null, svg);    // Farben aller Leitungen
 const LpFlow = el('g', null, svg);   // Strömungspunkte + Klickflächen
+const Lcross = el('g', null, svg);   // Brücken an Kreuzungen ohne Verbindung
 layers[3] = el('g', null, svg);
 layers[4] = el('g', null, svg);
 layers[2] = LpCol;
@@ -1082,6 +1115,11 @@ const Ledit = el('g', null, svg);
 
 const T_ = (e) => TYPES[e.type] || TYPES.text;
 function normalize(layout) {
+  // v1 -> v2: Werteliste der Wärmepumpe ist in die Kennzahlen oben gewandert
+  if (!layout.version || layout.version < 2) {
+    for (const e of layout.elements) if (e.type === 'heatpump') for (let i = 1; i <= 5; i++) e['row' + i] = '';
+    layout.version = 2;
+  }
   for (const e of layout.elements) {
     const T = T_(e);
     for (const [k, v] of Object.entries(T.def)) if (e[k] === undefined) e[k] = clone(v);
@@ -1124,6 +1162,7 @@ function buildAll() {
   for (const e of L.elements) buildEl(e);
   for (const p of L.pipes) buildPipe(p);
   applyData();
+  computeCrossings();
   drawOverlay();
   if (typeof renderLegend === 'function') renderLegend();
 }
@@ -1210,6 +1249,37 @@ function applyData() {
     const role = p.role && p.role !== 'auto' ? (p.role === 'none' ? null : p.role) : inferRole(p.temp);
     paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, toBool(resolve(p.active)), pipeDur(p.speed), role);
   }
+  for (const c of crossRefs) { const r = R.pipe[c.pid]; if (r) c.col.style.stroke = r.col.style.stroke; }
+}
+
+/* Kreuzungen: wo sich zwei Leitungen ohne Verbindung kreuzen, läuft die senkrechte mit
+   einer Lücke über die waagerechte (wie im Rohrleitungsplan) */
+let crossRefs = [];
+function computeCrossings() {
+  Lcross.replaceChildren(); crossRefs = [];
+  if (!L) return;
+  const H = [], V = [], M = 16;
+  for (const p of L.pipes) {
+    const r = R.pipe[p.id];
+    if (!r || !r.gm || r.gs[1].classList.contains('hidden')) continue;
+    const pts = r.gm.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      if (Math.abs(y0 - y1) < .5) H.push({ id: p.id, y: y0, a: Math.min(x0, x1), b: Math.max(x0, x1) });
+      else if (Math.abs(x0 - x1) < .5) V.push({ id: p.id, x: x0, a: Math.min(y0, y1), b: Math.max(y0, y1) });
+    }
+  }
+  for (const v of V) for (const hz of H) {
+    if (v.id === hz.id) continue;
+    if (v.x <= hz.a + M || v.x >= hz.b - M || hz.y <= v.a + M || hz.y >= v.b - M) continue;
+    const g = el('g', { class: 'xover' }, Lcross);
+    const d = `M${v.x},${hz.y - 13} V${hz.y + 13}`;
+    el('path', { d, class: 'xhalo' }, g);
+    el('path', { d, class: 'p-base', 'stroke-linecap': 'butt' }, g);
+    const col = el('path', { d, class: 'p-col', 'stroke-linecap': 'butt' }, g);
+    crossRefs.push({ pid: v.id, col });
+  }
+  for (const c of crossRefs) { const r = R.pipe[c.pid]; if (r) c.col.style.stroke = r.col.style.stroke; }
 }
 
 /* ================================================================ Seite (KPIs, Details) */
@@ -1236,6 +1306,8 @@ function render(s) {
 }
 
 const IC = {
+  power: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  cop: '<path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/>',
   out: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
   flow: '<path d="M12 3c1 3.5-3 5-3 8.5a3 3 0 0 0 6 0c0-1-.4-1.9-1-2.6 2.3.9 4 3 4 5.6a6 6 0 0 1-12 0C6 9.5 11 8 12 3z"/>',
   dhw: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
@@ -1252,10 +1324,14 @@ function renderKpis(v) {
     kpi('out', 'Außentemperatur', fmt(v.outdoorTemp), '°C', ''),
     kpi('flow', 'Vorlauf', fmt(v.flowTemp), '°C', [v.flowSet != null ? `Soll ${fmt(v.flowSet, 0)} °C` : '', v.returnTemp != null ? `RL ${fmt(v.returnTemp)} °C` : ''].filter(Boolean).join(' · ')),
     kpi('dhw', 'Warmwasser', fmt(v.dhwTemp), '°C', v.dhwSet != null ? `Soll ${fmt(v.dhwSet, 0)} °C` : ''),
-    kindOf(v) === 'hp'
-      ? kpi('comp', 'Verdichter', v.hpCompressor ? (v.hpCompSpeed != null ? fmt(v.hpCompSpeed, 0) : 'an') : 'aus', v.hpCompressor && v.hpCompSpeed != null ? '%' : '',
-        [v.brineIn != null ? `Sole ${fmt(v.brineIn)} → ${fmt(v.brineOut)} °C` : '', ctx.auxOn ? `Heizstab ${ctx.auxText}` : ''].filter(Boolean).join(' · '))
-      : kpi('press', 'Anlagendruck', fmt(pr), 'bar', pr == null ? '' : pr < 1 ? 'zu niedrig – nachfüllen' : pr > 2.5 ? 'erhöht' : 'im Normalbereich'),
+    ...(kindOf(v) === 'hp' ? [
+      kpi('comp', 'Verdichter', v.hpCompressor ? (v.hpCompSpeed != null ? fmt(v.hpCompSpeed, 0) : 'an') : 'aus', v.hpCompressor && v.hpCompSpeed != null ? '%' : '',
+        [v.brineIn != null ? `Sole ${fmt(v.brineIn)} → ${fmt(v.brineOut)} °C` : '', ctx.auxOn ? `Heizstab ${ctx.auxText}` : ''].filter(Boolean).join(' · ')),
+      kpi('power', 'Wärmeleistung', fmt(v.hpPower), 'kW', v.hpElecPower != null ? `Strom ${fmt(v.hpElecPower, 0)} W` : ''),
+      kpi('cop', 'Arbeitszahl', fmt(ctx.cop), '', [v.hpPower > 0 && v.hpElecPower > 0 ? 'aktuell' : (ctx.cop != null ? 'gesamt' : ''), v.hotGas != null ? `Heißgas ${fmt(v.hotGas)} °C` : ''].filter(Boolean).join(' · ')),
+    ] : [
+      kpi('press', 'Anlagendruck', fmt(pr), 'bar', pr == null ? '' : pr < 1 ? 'zu niedrig – nachfüllen' : pr > 2.5 ? 'erhöht' : 'im Normalbereich'),
+    ]),
   ].join('');
 }
 const tag = (on, a = 'an', b = 'aus') => `<span class="tag ${on ? 'on' : ''}">${on ? a : b}</span>`;
@@ -1463,6 +1539,7 @@ svg.addEventListener('pointermove', (ev) => {
     drag.e.x = nx; drag.e.y = ny;
     R.el[drag.e.id].g.setAttribute('transform', elTransform(drag.e));
     for (const p of pipesOf(drag.e.id)) geomPipe(p);
+    computeCrossings();
   } else if (drag.mode === 'resize') {
     const e = drag.e;
     const swap = e.rot === 90 || e.rot === 270;
@@ -1476,6 +1553,7 @@ svg.addEventListener('pointermove', (ev) => {
   } else if (drag.mode === 'mid') {
     drag.p.mid = snap(drag.axis === 'x' ? px : py);
     geomPipe(drag.p);
+    computeCrossings();
   }
   drawOverlay();
 });
