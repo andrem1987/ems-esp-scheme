@@ -167,9 +167,9 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
 .f-in{fill:#fdd15c}
 .f-core{fill:#7cc4ff;opacity:.85}
 .jdot{fill:transparent}
-.thin .p-base{stroke-width:7}.thin .p-col{stroke-width:3.6}
-.thin .p-flow{stroke-width:1.8;stroke-dasharray:.1 10}
-.thin .p-flow.on{animation-name:flow2}
+.p-base.thin{stroke-width:7}.p-col.thin{stroke-width:3.6}
+.p-flow.thin{stroke-width:1.8;stroke-dasharray:.1 10}
+.p-flow.thin.on{animation-name:flow2}
 @keyframes flow2{to{stroke-dashoffset:-20.2}}
 .comp-body{fill:var(--panel);stroke:var(--muted);stroke-width:2;transition:stroke .4s}
 .comp-line{stroke:var(--muted);stroke-width:2;fill:none;stroke-linecap:round;transition:stroke .4s}
@@ -449,10 +449,13 @@ function fmtAny(v, dec) {
 }
 
 // interne Leitungsstücke (z. B. Wendel) wie Rohre zeichnen
+// Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
+// so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
 function innerPipe(g, d, cls) {
-  const sg = cls ? el('g', { class: cls }, g) : g;
-  el('path', { d, class: 'p-base' }, sg);
-  return { col: el('path', { d, class: 'p-col' }, sg), flow: el('path', { d, class: 'p-flow' }, sg) };
+  if (!g._pl) g._pl = { b: el('g', null, g), c: el('g', null, g), f: el('g', null, g) };
+  const k = cls ? ' ' + cls : '';
+  el('path', { d, class: 'p-base' + k }, g._pl.b);
+  return { col: el('path', { d, class: 'p-col' + k }, g._pl.c), flow: el('path', { d, class: 'p-flow' + k }, g._pl.f) };
 }
 const ACT = { none: 'Bereit', heating: 'Heizen', 'hot water': 'Warmwasser', cooling: 'Kühlen', pool: 'Pool', defrost: 'Abtauen' };
 const activityName = (a) => (a == null ? '' : ACT[String(a).toLowerCase()] || String(a).charAt(0).toUpperCase() + String(a).slice(1));
@@ -840,10 +843,13 @@ const TYPES = {
       const n = Math.max(1, Math.min(8, Math.round(Number(e.probes) || 3)));
       const xs = [...Array(n)].map((_, i) => Math.round(w * (.3 + .38 * (i + .5) / n)));
       const bottom = h - 20, r = { cold: [], warm: [] };
-      r.cold.push(innerPipe(g, roundPath([[42, 0], [42, yc], [xs[n - 1] - 7, yc]], 12)));
-      for (const x of xs) r.cold.push(innerPipe(g, roundPath([[x - 7, yc], [x - 7, bottom], [x + 7, bottom], [x + 7, bottom - 50]], 7), 'thin'));
-      for (const x of xs) r.warm.push(innerPipe(g, roundPath([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
-      r.warm.push(innerPipe(g, roundPath([[xs[n - 1] + 7, yw], [14, yw], [14, 0]], 12)));
+      // Kalt: Zuleitung -> Sammler -> alle Sonden abwärts; die rechte Sonde schließt nahtlos an den Sammler an
+      const xr = xs[n - 1];
+      r.cold.push(innerPipe(g, roundPath([[42, 0], [42, yc], [xr - 7, yc], [xr - 7, bottom], [xr + 7, bottom], [xr + 7, bottom - 50]], 7), 'thin'));
+      for (const x of xs.slice(0, -1)) r.cold.push(innerPipe(g, roundPath([[x - 7, yc], [x - 7, bottom], [x + 7, bottom], [x + 7, bottom - 50]], 7), 'thin'));
+      // Warm: alle Sonden aufwärts -> Sammler -> Ableitung; die rechte Sonde geht nahtlos in den Sammler über
+      for (const x of xs.slice(0, -1)) r.warm.push(innerPipe(g, roundPath([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
+      r.warm.push(innerPipe(g, roundPath([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7), 'thin'));
       return r;
     },
     update(r, e) {
@@ -910,32 +916,43 @@ function defaultLayout(circs, kind) {
   const N = list.length;
   const xs = list.map((_, i) => Math.round(560 + 580 * (i + 0.5) / N));
   const RJ = add('junction', 374, 424);
-  let prev = [V1, 'b'];
-  const jr = [];
+  let prev = [V1, 'b'];       // Vorlauf-Sammler: Anschluss, an den der nächste Abgang andockt
+  let prevR = [RJ, 'auto'];   // Rücklauf-Sammler: Abzweig, in den der nächste Rücklauf mündet
   list.forEach((c, i) => {
     const x = xs[i], id = c.id, act = `hc.${id}.active`, flow = `hc.${id}.flow`;
-    const Jf = add('junction', x - 6, flowY - 6);
-    pipe(prev[0], prev[1], Jf, 'auto', { active: 'heatOn' });
-    prev = [Jf, 'auto'];
+    const last = i === N - 1;
+    // Abzweig-Punkte nur dort, wo sich wirklich drei Leitungen treffen; beim letzten Kreis läuft die Leitung im Bogen durch
+    let Jf = null;
+    if (!last) { Jf = add('junction', x - 6, flowY - 6); pipe(prev[0], prev[1], Jf, 'auto', { active: 'heatOn' }); }
+    const from = last ? prev : [Jf, 'auto'];
+    const fromOpt = last ? { active: 'heatOn' } : { active: act };
     add('circuitInfo', x - 95, 56, { circuit: id });
     const Em = add('emitter', x - 56, flowY + 102, { circuit: id, style: c.type === 'floor' ? 'floor' : 'radiator' });
     if (c.mixed) {
       const Vm = add('valve3', x - 16, flowY + 16, { rot: 90, a: act, b: act, c: act });
       const Pm = add('pump', x - 16, flowY + 54, { rot: 90, active: act });
-      pipe(Jf, 'auto', Vm, 'a', { active: act });
+      pipe(from[0], from[1], Vm, 'a', fromOpt);
       pipe(Vm, 'b', Pm, 'in', { temp: flow, active: act });
       pipe(Pm, 'out', Em, 'in', { temp: flow, active: act });
       add('value', x + 22, flowY + 20, { w: 130, prefix: 'Mischer', bind: `hc.${id}.valve`, unit: '%', dec: 0 });
       add('value', x + 22, flowY + 58, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
     } else {
-      pipe(Jf, 'auto', Em, 'in', { temp: flow, active: act });
+      pipe(from[0], from[1], Em, 'in', last ? { temp: flow, active: 'heatOn' } : { temp: flow, active: act });
       add('value', x + 14, flowY + 40, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
     }
-    const Jr = add('junction', x - 6, 424);
-    pipe(Em, 'out', Jr, 'auto', { temp: 'ret', active: act });
-    jr.push(Jr);
+    if (!last) prev = [Jf, 'auto'];
+    c._em = Em;
   });
-  for (let i = jr.length - 1; i >= 0; i--) pipe(jr[i], 'auto', i > 0 ? jr[i - 1] : RJ, 'auto', { temp: 'ret', active: 'heatOn' });
+  // Rücklauf: vom letzten Kreis rückwärts; Abzweige nur bei echten T-Stücken
+  const jr = [];
+  for (let i = 0; i < N - 1; i++) jr.push(add('junction', xs[i] - 6, 424));
+  list.forEach((c, i) => {
+    const act = `hc.${c.id}.active`;
+    const target = i < N - 1 ? jr[i] : (N > 1 ? jr[N - 2] : RJ);
+    pipe(c._em, 'out', target, 'auto', { temp: 'ret', active: i < N - 1 ? act : 'heatOn' });
+    delete c._em;
+  });
+  for (let i = N - 2; i >= 0; i--) pipe(jr[i], 'auto', i > 0 ? jr[i - 1] : RJ, 'auto', { temp: 'ret', active: 'heatOn' });
   pipe(RJ, 'auto', src, 'ret', { temp: 'ret', active: 'anyFlow' });
   // VL/RL direkt auf den Sammelleitungen (zwischen Umschaltventil bzw. Warmwasserstrang und erstem Heizkreis)
   const chipX = Math.round((440 + xs[0]) / 2);
@@ -946,10 +963,8 @@ function defaultLayout(circs, kind) {
   pipe(V1, 'c', T, 'coilIn', { active: 'dhwOn' });
   pipe(T, 'coilOut', RJ, 'auto', { temp: 'ret', active: 'dhwOn' });
   add('value', 820, 478, { w: 120, prefix: 'Soll', bind: 'dhwSet', dec: 0, align: 'right' });
-  const Jt = add('junction', 854, 539);
   const CP = add('pump', 764, 614, { rot: 180, active: 'dhwCirc' });
-  pipe(T, 'hotOut', Jt, 'auto', { temp: 'dhwTemp', active: 'dhwCirc', speed: '' });
-  pipe(Jt, 'auto', CP, 'in', { temp: 'dhwCircTemp', active: 'dhwCirc', speed: '' });
+  pipe(T, 'hotOut', CP, 'in', { temp: 'dhwTemp', active: 'dhwCirc', speed: '', mid: 860 });
   pipe(CP, 'out', T, 'circIn', { temp: 'dhwCircTemp', active: 'dhwCirc', speed: '' });
   const Jc = add('junction', 614, 844);
   pipe(Jc, 'auto', T, 'cold', { temp: 'cold', active: 'never', speed: '' });
@@ -982,11 +997,13 @@ el('path', { d: 'M20 0H0V20', fill: 'none', stroke: 'var(--grid)', 'stroke-width
 el('rect', { id: 'gridRect', width: VB.w, height: VB.h, fill: 'url(#gridPat)' }, svg);
 const layers = [];
 const Lzone = el('g', null, svg); layers[0] = Lzone;
+const LpBase = el('g', null, svg);   // Konturen aller Leitungen (unter den Bauteilen)
 layers[1] = el('g', null, svg);
-const Lpipes = el('g', null, svg);
+const LpCol = el('g', null, svg);    // Farben aller Leitungen
+const LpFlow = el('g', null, svg);   // Strömungspunkte + Klickflächen
 layers[3] = el('g', null, svg);
 layers[4] = el('g', null, svg);
-layers[2] = Lpipes;
+layers[2] = LpCol;
 const Ledit = el('g', null, svg);
 
 const T_ = (e) => TYPES[e.type] || TYPES.text;
@@ -1011,14 +1028,22 @@ function buildEl(e) {
 }
 function buildPipe(p) {
   const old = R.pipe[p.id];
-  const g = el('g', { class: 'pipe', 'data-pid': p.id });
-  if (old) old.g.replaceWith(g); else Lpipes.appendChild(g);
-  const r = { g, base: el('path', { class: 'p-base' }, g), col: el('path', { class: 'p-col' }, g), flow: el('path', { class: 'p-flow' }, g), hit: el('path', { class: 'p-hit' }, g) };
+  const mk = (layer, i) => {
+    const g = el('g', { class: 'pipe', 'data-pid': p.id });
+    if (old) old.gs[i].replaceWith(g); else layer.appendChild(g);
+    return g;
+  };
+  const gs = [mk(LpBase, 0), mk(LpCol, 1), mk(LpFlow, 2)];
+  const r = {
+    gs, g: { classList: { toggle: (c, v) => gs.forEach((x) => x.classList.toggle(c, v)) } },
+    base: el('path', { class: 'p-base' }, gs[0]), col: el('path', { class: 'p-col' }, gs[1]),
+    flow: el('path', { class: 'p-flow' }, gs[2]), hit: el('path', { class: 'p-hit' }, gs[2]),
+  };
   R.pipe[p.id] = r;
   geomPipe(p);
 }
 function buildAll() {
-  for (const l of [layers[0], layers[1], Lpipes, layers[3], layers[4]]) l.replaceChildren();
+  for (const l of [layers[0], LpBase, layers[1], LpCol, LpFlow, layers[3], layers[4]]) l.replaceChildren();
   R.el = {}; R.pipe = {};
   byId = {};
   for (const e of L.elements) byId[e.id] = e;
