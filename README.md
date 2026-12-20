@@ -5,7 +5,7 @@
 Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API liest und die Heizungsanlage als **animiertes Schema live** darstellt.
 
 - Brenner mit Flamme (Größe nach Modulation), drehende Pumpen, Strömung in den Leitungen
-- Leitungen nach Medium eingefärbt – **Vorlauf rot, Rücklauf blau**, Sole grün/türkis, Warmwasser orange, Solar gelb; ruhende Leitungen blass, strömende mit Animation. Werte-Chips tragen den passenden Farbpunkt. Per Knopf in der Legende umschaltbar auf Temperaturfarben (Blau → Orange → Rot)
+- Leitungen nach Medium eingefärbt – **Vorlauf rot, Rücklauf blau**, Sole grün/türkis, Warmwasser orange, Solar gelb; ruhende Leitungen blass, strömende mit Animation. Werte-Chips tragen den passenden Farbpunkt. Pfeile auf allen Rohren zeigen jederzeit die Flussrichtung, auch wenn gerade nichts strömt. Per Knopf in der Legende umschaltbar auf Temperaturfarben (Blau → Orange → Rot)
 - 3-Wege-Ventil zeigt Heizbetrieb oder Warmwasserladung
 - Heizkreise automatisch (hc1–hc3): gemischt oder ungemischt, Heizkörper oder Fußboden
 - Warmwasserspeicher mit Zirkulation; Solar wird nur angezeigt, wenn Daten vorhanden sind

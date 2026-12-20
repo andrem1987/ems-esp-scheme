@@ -11,16 +11,16 @@
   --bg:#0b0f17;--panel:#111723;--panel-2:#161d2b;--border:rgba(255,255,255,.07);--zone:rgba(255,255,255,.022);--zone-b:rgba(255,255,255,.06);
   --text:#e8edf5;--muted:#8a96a8;--faint:#5d6879;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--sel:#60a5fa;
   --pipe-base:#060910;--pipe-idle:#3b4556;--chip:#0b1019;--chip-b:rgba(255,255,255,.1);--metal:#1c2433;--metal-b:#2e3a50;
-  --chamber:#070a10;--grid:rgba(255,255,255,.05);--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --chamber:#070a10;--grid:rgba(255,255,255,.05);--arrow:rgba(255,255,255,.92);--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }
 @media (prefers-color-scheme: light){:root:not([data-theme=dark]){
   --bg:#f2f4f8;--panel:#ffffff;--panel-2:#f6f7fa;--border:rgba(15,23,42,.08);--zone:rgba(15,23,42,.025);--zone-b:rgba(15,23,42,.06);
   --text:#0f172a;--muted:#5b677a;--faint:#94a0b2;--sel:#2563eb;--pipe-base:#cdd4df;--pipe-idle:#aab4c3;--chip:#ffffff;--chip-b:rgba(15,23,42,.12);
-  --metal:#e9edf3;--metal-b:#c9d1dd;--chamber:#111827;--grid:rgba(15,23,42,.06);--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);}}
+  --metal:#e9edf3;--metal-b:#c9d1dd;--chamber:#111827;--grid:rgba(15,23,42,.06);--arrow:rgba(6,9,16,.8);--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);}}
 :root[data-theme=light]{
   --bg:#f2f4f8;--panel:#ffffff;--panel-2:#f6f7fa;--border:rgba(15,23,42,.08);--zone:rgba(15,23,42,.025);--zone-b:rgba(15,23,42,.06);
   --text:#0f172a;--muted:#5b677a;--faint:#94a0b2;--sel:#2563eb;--pipe-base:#cdd4df;--pipe-idle:#aab4c3;--chip:#ffffff;--chip-b:rgba(15,23,42,.12);
-  --metal:#e9edf3;--metal-b:#c9d1dd;--chamber:#111827;--grid:rgba(15,23,42,.06);--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);}
+  --metal:#e9edf3;--metal-b:#c9d1dd;--chamber:#111827;--grid:rgba(15,23,42,.06);--arrow:rgba(6,9,16,.8);--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
@@ -145,6 +145,9 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
 .p-col{fill:none;stroke:var(--pipe-idle);stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke 1.5s}
 .p-flow{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:.1 15;opacity:0;transition:opacity .6s}
 .p-flow.on{opacity:.9;animation:flow 1.1s linear infinite}
+.p-arrow{fill:none;stroke:var(--arrow);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.p-arrow.thin{stroke-width:1.8}
+.legarrow{display:inline-block;width:14px;height:10px}
 .p-hit{fill:none;stroke:transparent;stroke-width:18;stroke-linecap:round}
 @keyframes flow{to{stroke-dashoffset:-30.2}}
 .pump-body{fill:var(--panel);stroke:var(--pipe-idle);stroke-width:2.2;transition:stroke .4s}
@@ -239,7 +242,8 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
     <div class="legend">
       <span class="scale" id="legTemp">Temperatur <span>15°</span><span class="sb" id="scaleBar"></span><span>70°</span></span>
       <span class="legroles" id="legRoles"></span>
-      <span class="leg"><span class="dotflow"></span>Strömung</span>
+      <span class="leg"><svg class="legarrow" viewBox="0 0 14 10"><path d="M4,1.5 L9,5 L4,8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Flussrichtung</span>
+      <span class="leg"><span class="dotflow"></span>Strömt gerade</span>
       <span class="leg"><span class="dotpump"></span>Pumpe läuft</span>
       <button class="pill-btn" id="colorBtn" type="button" title="Leitungsfarben umschalten"></button>
       <button class="pill-btn" id="demoSwitch" type="button" hidden></button>
@@ -451,11 +455,34 @@ function fmtAny(v, dec) {
 // interne Leitungsstücke (z. B. Wendel) wie Rohre zeichnen
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
-function innerPipe(g, d, cls) {
+// Richtungspfeile entlang einer Polylinie (nur auf geraden Abschnitten, mit Abstand zu den Bögen)
+function arrowsPath(pts, size = 4.2, step = 90, edge = 22) {
+  let d = '';
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    if (L < 2 * edge + 6) continue;
+    const ux = (x1 - x0) / L, uy = (y1 - y0) / L, usable = L - 2 * edge;
+    const n = Math.max(1, Math.floor(usable / step));
+    for (let k = 0; k < n; k++) {
+      const t = edge + usable * (k + 0.5) / n, x = x0 + ux * t, y = y0 + uy * t;
+      const P = (dx, dy) => `${f2(x + dx * ux - dy * uy)},${f2(y + dx * uy + dy * ux)}`;
+      d += `M${P(-size, -size * 1.15)} L${P(size * 0.7, 0)} L${P(-size, size * 1.15)} `;
+    }
+  }
+  return d.trim();
+}
+const rp = (pts, R = 12) => ({ pts, R });
+// Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
+// so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
+function innerPipe(g, geo, cls) {
   if (!g._pl) g._pl = { b: el('g', null, g), c: el('g', null, g), f: el('g', null, g) };
   const k = cls ? ' ' + cls : '';
+  const d = typeof geo === 'string' ? geo : roundPath(geo.pts, geo.R);
   el('path', { d, class: 'p-base' + k }, g._pl.b);
-  return { col: el('path', { d, class: 'p-col' + k }, g._pl.c), flow: el('path', { d, class: 'p-flow' + k }, g._pl.f) };
+  const col = el('path', { d, class: 'p-col' + k }, g._pl.c);
+  if (typeof geo !== 'string') el('path', { d: arrowsPath(geo.pts, cls === 'thin' ? 2.8 : 4.2, cls === 'thin' ? 60 : 90, cls === 'thin' ? 12 : 22), class: 'p-arrow' + k }, g._pl.c);
+  return { col, flow: el('path', { d, class: 'p-flow' + k }, g._pl.f) };
 }
 const ACT = { none: 'Bereit', heating: 'Heizen', 'hot water': 'Warmwasser', cooling: 'Kühlen', pool: 'Pool', defrost: 'Abtauen' };
 const activityName = (a) => (a == null ? '' : ACT[String(a).toLowerCase()] || String(a).charAt(0).toUpperCase() + String(a).slice(1));
@@ -620,9 +647,9 @@ const TYPES = {
       const r = { s1: el('stop', { offset: '0.08' }, lg), s2: el('stop', { offset: '0.95' }, lg) };
       el('rect', { width: w, height: h, rx, class: 'tank-bg' }, g);
       el('rect', { width: w, height: h, rx, fill: `url(#${gid})` }, g);
-      r.c1 = innerPipe(g, roundPath(coilPts(0, h * .25, h * .617, 6, w - 28, 34), 12));
+      r.c1 = innerPipe(g, rp(coilPts(0, h * .25, h * .617, 6, w - 28, 34), 12));
       r.c2g = el('g', null, g);
-      r.c2 = innerPipe(r.c2g, roundPath(coilPts(w, h * .683, h * .933, 4, 34, w - 26), 12));
+      r.c2 = innerPipe(r.c2g, rp(coilPts(w, h * .683, h * .933, 4, 34, w - 26), 12));
       el('rect', { width: w, height: h, rx, class: 'tank-frame' }, g);
       r.t = txt(g, w / 2, Math.min(55, h * .18), 'val', '–');
       return r;
@@ -753,13 +780,13 @@ const TYPES = {
       const cx1 = 27, cx2 = w - 27, cw = 30;
       const pin = Math.round(.36 * h), pout = Math.round(.7 * h);
       // Kältekreis: oben heiß (Kompressor), unten kalt (Expansionsventil)
-      r.hot = innerPipe(g, roundPath([[cx1, cy1], [cx1, yT], [cx2, yT], [cx2, cy1]], 14), 'thin');
-      r.cold = innerPipe(g, roundPath([[cx2, cy2], [cx2, yB], [cx1, yB], [cx1, cy2]], 14), 'thin');
+      r.hot = innerPipe(g, rp([[cx1, cy1], [cx1, yT], [cx2, yT], [cx2, cy1]], 14), 'thin');
+      r.cold = innerPipe(g, rp([[cx2, cy2], [cx2, yB], [cx1, yB], [cx1, cy2]], 14), 'thin');
       // Anschlussstutzen außen -> Tauscher
-      r.bi = innerPipe(g, `M0,${pin} H${cx1 - cw / 2}`);
-      r.bo = innerPipe(g, `M${cx1 - cw / 2},${pout} H0`);
-      r.fo = innerPipe(g, `M${cx2 + cw / 2},${pin} H${w}`);
-      r.ri = innerPipe(g, `M${w},${pout} H${cx2 + cw / 2}`);
+      r.bi = innerPipe(g, rp([[0, pin], [cx1 - cw / 2, pin]]));
+      r.bo = innerPipe(g, rp([[cx1 - cw / 2, pout], [0, pout]]));
+      r.fo = innerPipe(g, rp([[cx2 + cw / 2, pin], [w, pin]]));
+      r.ri = innerPipe(g, rp([[w, pout], [cx2 + cw / 2, pout]]));
       // Verdampfer / Kondensator
       const zig = (cx) => {
         const pts = [[cx, cy1 + 10]];
@@ -845,11 +872,11 @@ const TYPES = {
       const bottom = h - 20, r = { cold: [], warm: [] };
       // Kalt: Zuleitung -> Sammler -> alle Sonden abwärts; die rechte Sonde schließt nahtlos an den Sammler an
       const xr = xs[n - 1];
-      r.cold.push(innerPipe(g, roundPath([[42, 0], [42, yc], [xr - 7, yc], [xr - 7, bottom], [xr + 7, bottom], [xr + 7, bottom - 50]], 7), 'thin'));
-      for (const x of xs.slice(0, -1)) r.cold.push(innerPipe(g, roundPath([[x - 7, yc], [x - 7, bottom], [x + 7, bottom], [x + 7, bottom - 50]], 7), 'thin'));
+      r.cold.push(innerPipe(g, rp([[42, 0], [42, yc], [xr - 7, yc], [xr - 7, bottom], [xr + 7, bottom], [xr + 7, bottom - 50]], 7), 'thin'));
+      for (const x of xs.slice(0, -1)) r.cold.push(innerPipe(g, rp([[x - 7, yc], [x - 7, bottom], [x + 7, bottom], [x + 7, bottom - 50]], 7), 'thin'));
       // Warm: alle Sonden aufwärts -> Sammler -> Ableitung; die rechte Sonde geht nahtlos in den Sammler über
-      for (const x of xs.slice(0, -1)) r.warm.push(innerPipe(g, roundPath([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
-      r.warm.push(innerPipe(g, roundPath([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7), 'thin'));
+      for (const x of xs.slice(0, -1)) r.warm.push(innerPipe(g, rp([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
+      r.warm.push(innerPipe(g, rp([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7), 'thin'));
       return r;
     },
     update(r, e) {
@@ -1036,7 +1063,7 @@ function buildPipe(p) {
   const gs = [mk(LpBase, 0), mk(LpCol, 1), mk(LpFlow, 2)];
   const r = {
     gs, g: { classList: { toggle: (c, v) => gs.forEach((x) => x.classList.toggle(c, v)) } },
-    base: el('path', { class: 'p-base' }, gs[0]), col: el('path', { class: 'p-col' }, gs[1]),
+    base: el('path', { class: 'p-base' }, gs[0]), col: el('path', { class: 'p-col' }, gs[1]), arr: el('path', { class: 'p-arrow' }, gs[1]),
     flow: el('path', { class: 'p-flow' }, gs[2]), hit: el('path', { class: 'p-hit' }, gs[2]),
   };
   R.pipe[p.id] = r;
@@ -1105,6 +1132,7 @@ function geomPipe(p) {
   r.gm = gm;
   const d = gm ? roundPath(gm.pts) : '';
   for (const k of ['base', 'col', 'flow', 'hit']) r[k].setAttribute('d', d);
+  r.arr.setAttribute('d', gm ? arrowsPath(gm.pts) : '');
 }
 const pipesOf = (id) => L.pipes.filter((p) => p.a.el === id || p.b.el === id);
 
