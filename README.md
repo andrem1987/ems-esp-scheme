@@ -1,0 +1,103 @@
+# EMS-ESP Heizungs-Schema
+
+![Beispiel Erdwärmepumpe](docs/beispiel-erdwaermepumpe-dark.png)
+
+Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API liest und die Heizungsanlage als **animiertes Schema live** darstellt.
+
+- Brenner mit Flamme (Größe nach Modulation), drehende Pumpen, Strömung in den Leitungen
+- Leitungen und Speicher nach Temperatur eingefärbt (Blau → Orange → Rot)
+- 3-Wege-Ventil zeigt Heizbetrieb oder Warmwasserladung
+- Heizkreise automatisch (hc1–hc3): gemischt oder ungemischt, Heizkörper oder Fußboden
+- Warmwasserspeicher mit Zirkulation; Solar wird nur angezeigt, wenn Daten vorhanden sind
+- **Wärmepumpen** (z. B. Sole/Wasser mit Erdsonden): animierter Kältekreis mit Verdichter, Verdampfer und Kondensator, Solekreis mit Erdsonden, Arbeitszahl aus den Energiezählern. Liefert EMS-ESP Wärmepumpenwerte (`hpcompon`, `hpbrinein`, `hptc1` …), wird automatisch das Wärmepumpen-Layout verwendet. Die Werteliste in der Wärmepumpe (Drehzahl, Strom, Wärme, Arbeitszahl, Heißgas) ist im Bearbeitungsmodus pro Zeile als `Beschriftung|Wert|Einheit|Nachkommastellen` einstellbar; Zeilen ohne Wert werden ausgeblendet.
+- Kennzahlen, Detailkarten je Baugruppe, Rohdaten-Ansicht mit Filter
+- Hell- und Dunkelmodus, für Handy optimiert (Schema vergrößerbar)
+- **Bearbeitungsmodus**: alle Elemente verschieben, Größe ändern, drehen, hinzufügen, löschen, Leitungen verbinden – das Layout wird auf dem Server gespeichert
+- Live-Updates per Server-Sent Events, keine externen Abhängigkeiten
+
+## Schnellstart
+
+```bash
+# EMSESP_HOST in docker-compose.yml anpassen
+docker compose up -d --build
+```
+
+Danach `http://<docker-host>:8080` öffnen. Ohne EMS-ESP ausprobieren: `DEMO: "true"` setzen, für das Wärmepumpen-Beispiel zusätzlich `DEMO_TYPE: "heatpump"`. Die `public/index.html` direkt im Browser geöffnet zeigt eine Vorschau, umschaltbar zwischen Kessel und Wärmepumpe (oder `index.html?demo=wp`).
+
+## Umgebungsvariablen
+
+| Variable | Standard | Beschreibung |
+|---|---|---|
+| `EMSESP_HOST` | – | Adresse von EMS-ESP, z. B. `http://192.168.1.50`. Leer = Demo |
+| `EMSESP_TOKEN` | – | Access Token (Bearer), nur bei geschütztem Lesezugriff |
+| `EMSESP_DEVICES` | `boiler,thermostat,mixer,solar` | Abgefragte Geräte (`/api/<gerät>`) |
+| `POLL_INTERVAL` | `10` | Abfrageintervall in Sekunden (min. 2) |
+| `EMSESP_TIMEOUT` | `8` | Timeout pro Anfrage in Sekunden |
+| `APP_TITLE` | `Heizungsanlage` | Titel in der Oberfläche |
+| `DEMO` | `false` | Simulierte Daten statt EMS-ESP |
+| `DEMO_TYPE` | `boiler` | Demo-Anlage: `boiler` (Gaskessel) oder `heatpump` (Erdwärmepumpe) |
+| `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern des Layouts |
+| `PORT` | `8080` | Port im Container |
+
+Geräte, die EMS-ESP nicht kennt, werden erkannt und nur noch gelegentlich erneut abgefragt.
+
+## Werte zuordnen (`config/mapping.json`)
+
+Beim ersten Start wird `config/mapping.json` aus der Vorlage `mapping.default.json` angelegt. Änderungen werden **ohne Neustart** übernommen.
+
+Schlüssel haben die Form `<gerät>.<shortname>`, verschachtelte Werte mit Punkt:
+
+- `boiler.curflowtemp`
+- `boiler.dhw.curtemp` (EMS-ESP 3.7+) bzw. `boiler.wwcurtemp` (ältere Versionen)
+- `thermostat.hc1.seltemp`
+- `mixer.hc2.valvestatus`
+
+Pro Wert sind mehrere Kandidaten möglich, der erste vorhandene gewinnt – so funktionieren ältere und neuere EMS-ESP-Versionen. **Alle verfügbaren Schlüssel** stehen in der Oberfläche unten unter „Rohdaten“.
+
+Heizkreise unter `circuits`:
+
+```json
+{ "id": "hc2", "name": "Fußbodenheizung", "type": "floor", "mixed": "auto", "values": { "...": [] } }
+```
+
+- `type`: `radiator` oder `floor`
+- `mixed`: `true`, `false` oder `auto` (gemischt, sobald eine Mischerstellung vorhanden ist)
+- `enabled: false` blendet einen Kreis aus; Kreise ohne Daten werden automatisch ausgeblendet
+
+Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch erkannt.
+
+> Läuft der Container als Benutzer `node` (UID 1000) und gehört `./config` root, kann die Vorlage nicht kopiert werden. Dann `cp mapping.default.json config/mapping.json` ausführen oder `chown 1000 config`.
+
+## Bearbeitungsmodus
+
+Oben rechts auf **Bearbeiten** tippen. Dann:
+
+- **Element ziehen** zum Verschieben (Raster 10 px, abschaltbar), **Ecke unten rechts** für die Größe, Pfeiltasten zum Feinjustieren (Umschalt = 10 px)
+- **Element antippen** öffnet die Eigenschaften: Position, Größe, Datenbindungen, Titel, Stil, *Drehen 90°*, *Duplizieren*, *Nach vorne/hinten*, *Löschen*
+- **+ Element** fügt Kessel, Pumpe, 3-Wege-Ventil/Mischer, Speicher, Heizkörper/Fußboden, Kollektor, Heizkreis-Info, Messwert, Text, Bereich oder Abzweig hinzu
+- **Verbinden**: erst einen Anschluss, dann einen zweiten antippen – die Leitung wird automatisch rechtwinklig mit runden Bögen verlegt und folgt beim Verschieben
+- **Leitung antippen**: Temperatur- und Strömungsbindung, Temperaturversatz, *Abzweig einfügen*, *Richtung umkehren* (Strömungsrichtung der Animation), Verlauf über den Punkt in der Mitte verschieben
+- **Rückgängig** (Strg+Z), **Standard** (automatisches Layout), **Export/Import** als JSON
+- **Speichern** schreibt `config/layout.json`; ohne gespeichertes Layout passt sich das Standard-Layout automatisch an die vorhandenen Heizkreise an
+
+**Datenbindungen** sind Namen aus dem normalisierten Datensatz, z. B. `flowTemp`, `returnTemp`, `dhwTemp`, `burnerPower`, abgeleitete Werte wie `heatOn`, `dhwOn`, `anyFlow`, `ret`, `tankBottom`, Heizkreiswerte wie `hc.hc2.flow`, `hc.hc2.active`, `hc.hc2.valve` oder beliebige Rohwerte mit `raw.` davor, z. B. `raw.boiler.exhausttemp`. Das Eingabefeld schlägt alle verfügbaren Namen vor. *Ausblenden ohne* blendet ein Element aus, solange der genannte Wert fehlt.
+
+## Endpunkte
+
+- `/` – Oberfläche
+- `/api/state` – aktueller Zustand als JSON (normalisiert und Rohdaten)
+- `/api/events` – Live-Stream (Server-Sent Events)
+- `/api/layout` – Layout lesen (GET), speichern (PUT), zurücksetzen (DELETE)
+- `/healthz` – Healthcheck
+
+## Fehlersuche
+
+- **Offline / Zeitüberschreitung**: IP statt `ems-esp.local` verwenden, vom Docker-Host prüfen: `curl http://IP/api/boiler`
+- **HTTP 401/403**: Lesezugriff in EMS-ESP geschützt → `EMSESP_TOKEN` setzen
+- **Wert fehlt („–“)**: Unter „Rohdaten“ den passenden Schlüssel suchen und in `config/mapping.json` eintragen
+
+## Hinweise zur Wärmepumpe
+
+Die Zuordnungen für elektrische Leistung (`boiler.hpcurrpower`) und Heißgas (`boiler.hphotgas`) sind Annahmen – je nach Gerät und EMS-ESP-Version heißen die Werte anders oder fehlen. Unter „Rohdaten“ prüfen und ggf. in `config/mapping.json` anpassen. Ohne elektrische Leistung wird die Arbeitszahl aus den Energiezählern (`nrgtotal` / `nrgconstotal`) berechnet.
+
+![Beispiel Erdwärmepumpe hell](docs/beispiel-erdwaermepumpe-light.png)

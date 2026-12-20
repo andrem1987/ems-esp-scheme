@@ -1,0 +1,247 @@
+{
+  "_info": "Zuordnung der EMS-ESP-Werte zur Darstellung. Schlüssel = <gerät>.<shortname> (verschachtelte Werte mit Punkt, z. B. boiler.dhw.curtemp oder thermostat.hc1.seltemp). Pro Wert werden die Kandidaten der Reihe nach probiert, der erste vorhandene gewinnt. Alle verfügbaren Schlüssel stehen in der Web-Oberfläche unter 'Rohdaten'. Änderungen werden ohne Neustart übernommen.",
+  "values": {
+    "outdoorTemp": [
+      "boiler.outdoortemp",
+      "thermostat.dampedoutdoortemp",
+      "thermostat.outdoortemp"
+    ],
+    "flowTemp": [
+      "boiler.curflowtemp",
+      "boiler.hptc1"
+    ],
+    "flowSet": [
+      "boiler.selflowtemp"
+    ],
+    "returnTemp": [
+      "boiler.rettemp",
+      "boiler.hptc0"
+    ],
+    "boilerTemp": [
+      "boiler.boiltemp"
+    ],
+    "exhaustTemp": [
+      "boiler.exhausttemp"
+    ],
+    "pressure": [
+      "boiler.syspress"
+    ],
+    "burner": [
+      "boiler.burngas"
+    ],
+    "burnerPower": [
+      "boiler.curburnpow"
+    ],
+    "flameCurrent": [
+      "boiler.flamecurr"
+    ],
+    "heatingActive": [
+      "boiler.heatingactive"
+    ],
+    "heatingPump": [
+      "boiler.heatingpump"
+    ],
+    "pumpMod": [
+      "boiler.heatingpumpmod",
+      "boiler.pumpmod"
+    ],
+    "dhwActive": [
+      "boiler.tapwateractive",
+      "boiler.dhw.tapwateractive"
+    ],
+    "dhwCharging": [
+      "boiler.dhw.charging",
+      "boiler.wwcharging"
+    ],
+    "threeWayValve": [
+      "boiler.dhw.3wayvalve",
+      "boiler.ww3wayvalve",
+      "boiler.hpswitchvalve"
+    ],
+    "dhwTemp": [
+      "boiler.dhw.curtemp",
+      "boiler.wwcurtemp",
+      "boiler.dhw.storagetemp1",
+      "boiler.wwstoragetemp1",
+      "boiler.dhw.curtemp2",
+      "boiler.wwcurtemp2"
+    ],
+    "dhwSet": [
+      "boiler.dhw.seltemp",
+      "boiler.wwseltemp",
+      "boiler.dhw.settemp",
+      "boiler.wwsettemp"
+    ],
+    "dhwCirc": [
+      "boiler.dhw.circpump",
+      "boiler.wwcircpump",
+      "boiler.dhw.circ",
+      "boiler.wwcirc"
+    ],
+    "tankBottomTemp": [
+      "solar.cylbottomtemp",
+      "solar.tankbottomtemp",
+      "boiler.dhw.storagetemp2",
+      "boiler.wwstoragetemp2"
+    ],
+    "collectorTemp": [
+      "solar.collectortemp"
+    ],
+    "solarPump": [
+      "solar.solarpump"
+    ],
+    "solarPumpMod": [
+      "solar.solarpumpmod"
+    ],
+    "burnerStarts": [
+      "boiler.burnstarts"
+    ],
+    "burnerMinutes": [
+      "boiler.burnworkmin"
+    ],
+    "serviceCode": [
+      "boiler.servicecode"
+    ],
+    "lastCode": [
+      "boiler.lastcode"
+    ],
+    "hpCompressor": [
+      "boiler.hpcompon"
+    ],
+    "hpActivity": [
+      "boiler.hpactivity"
+    ],
+    "hpCompSpeed": [
+      "boiler.hpcompspd"
+    ],
+    "hpPower": [
+      "boiler.hppower"
+    ],
+    "hpFlow": [
+      "boiler.hptc1"
+    ],
+    "hpReturn": [
+      "boiler.hptc0"
+    ],
+    "condenserTemp": [
+      "boiler.hptc3"
+    ],
+    "brineIn": [
+      "boiler.hpbrinein"
+    ],
+    "brineOut": [
+      "boiler.hpbrineout"
+    ],
+    "brinePumpSpeed": [
+      "boiler.hpbrinepumpspd"
+    ],
+    "hpCircSpeed": [
+      "boiler.hpcircspd"
+    ],
+    "energyTotal": [
+      "boiler.nrgtotal"
+    ],
+    "energyConsTotal": [
+      "boiler.nrgconstotal"
+    ],
+    "hpElecPower": [
+      "boiler.hpcurrpower",
+      "boiler.hpelpower"
+    ],
+    "hotGas": [
+      "boiler.hphotgas"
+    ]
+  },
+  "circuits": [
+    {
+      "id": "hc1",
+      "name": "Heizkreis 1",
+      "type": "radiator",
+      "mixed": "auto",
+      "values": {
+        "roomTemp": [
+          "thermostat.hc1.currtemp"
+        ],
+        "roomSet": [
+          "thermostat.hc1.seltemp"
+        ],
+        "mode": [
+          "thermostat.hc1.mode"
+        ],
+        "flowSet": [
+          "mixer.hc1.flowsettemp",
+          "thermostat.hc1.targetflowtemp"
+        ],
+        "flowTemp": [
+          "mixer.hc1.flowtemphc"
+        ],
+        "pump": [
+          "mixer.hc1.pumpstatus"
+        ],
+        "valve": [
+          "mixer.hc1.valvestatus"
+        ]
+      }
+    },
+    {
+      "id": "hc2",
+      "name": "Fußbodenheizung",
+      "type": "floor",
+      "mixed": "auto",
+      "values": {
+        "roomTemp": [
+          "thermostat.hc2.currtemp"
+        ],
+        "roomSet": [
+          "thermostat.hc2.seltemp"
+        ],
+        "mode": [
+          "thermostat.hc2.mode"
+        ],
+        "flowSet": [
+          "mixer.hc2.flowsettemp",
+          "thermostat.hc2.targetflowtemp"
+        ],
+        "flowTemp": [
+          "mixer.hc2.flowtemphc"
+        ],
+        "pump": [
+          "mixer.hc2.pumpstatus"
+        ],
+        "valve": [
+          "mixer.hc2.valvestatus"
+        ]
+      }
+    },
+    {
+      "id": "hc3",
+      "name": "Heizkreis 3",
+      "type": "radiator",
+      "mixed": "auto",
+      "values": {
+        "roomTemp": [
+          "thermostat.hc3.currtemp"
+        ],
+        "roomSet": [
+          "thermostat.hc3.seltemp"
+        ],
+        "mode": [
+          "thermostat.hc3.mode"
+        ],
+        "flowSet": [
+          "mixer.hc3.flowsettemp",
+          "thermostat.hc3.targetflowtemp"
+        ],
+        "flowTemp": [
+          "mixer.hc3.flowtemphc"
+        ],
+        "pump": [
+          "mixer.hc3.pumpstatus"
+        ],
+        "valve": [
+          "mixer.hc3.valvestatus"
+        ]
+      }
+    }
+  ]
+}

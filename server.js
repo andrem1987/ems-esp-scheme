@@ -1,0 +1,445 @@
+'use strict';
+/*
+ * EMS-ESP Heizungs-Schema – Backend
+ * Fragt die REST-API von EMS-ESP ab, normalisiert die Werte über eine
+ * Mapping-Datei und verteilt sie per Server-Sent Events an die Browser.
+ * Keine externen Abhängigkeiten (Node >= 18, nutzt eingebautes fetch).
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const env = process.env;
+const truthy = (v) => /^(1|true|yes|on|ja)$/i.test(String(v || '').trim());
+
+const cfg = {
+  host: (env.EMSESP_HOST || '').trim().replace(/\/+$/, ''),
+  token: (env.EMSESP_TOKEN || '').trim(),
+  devices: (env.EMSESP_DEVICES || 'boiler,thermostat,mixer,solar')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  interval: Math.max(2, Number(env.POLL_INTERVAL) || 10) * 1000,
+  timeout: Math.max(1, Number(env.EMSESP_TIMEOUT) || 8) * 1000,
+  port: Number(env.PORT) || 8080,
+  title: env.APP_TITLE || 'Heizungsanlage',
+  mappingFile: env.MAPPING_FILE || path.join(__dirname, 'config', 'mapping.json'),
+};
+cfg.demo = truthy(env.DEMO) || !cfg.host;
+cfg.demoType = /^(hp|heatpump|wp|waermepumpe|wärmepumpe)$/i.test(env.DEMO_TYPE || '') ? 'heatpump' : 'boiler';
+const baseUrl = cfg.host && !/^https?:\/\//i.test(cfg.host) ? 'http://' + cfg.host : cfg.host;
+const PUBLIC = path.join(__dirname, 'public');
+const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
+
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+/* ---------------------------------------------------------------- Mapping */
+let mapping = { values: {}, circuits: [] };
+
+function loadMapping() {
+  try {
+    if (!fs.existsSync(cfg.mappingFile)) {
+      try {
+        fs.mkdirSync(path.dirname(cfg.mappingFile), { recursive: true });
+        fs.copyFileSync(DEFAULT_MAPPING, cfg.mappingFile);
+        log(`Standard-Mapping nach ${cfg.mappingFile} kopiert – dort anpassbar.`);
+      } catch (e) {
+        log(`Hinweis: Mapping konnte nicht nach ${cfg.mappingFile} kopiert werden (${e.code || e.message}), nutze Standard.`);
+        mapping = JSON.parse(fs.readFileSync(DEFAULT_MAPPING, 'utf8'));
+        return;
+      }
+    }
+    mapping = JSON.parse(fs.readFileSync(cfg.mappingFile, 'utf8'));
+    // neue Werte aus der Vorlage ergänzen, eigene Zuordnungen haben Vorrang
+    const def = JSON.parse(fs.readFileSync(DEFAULT_MAPPING, 'utf8'));
+    mapping.values = { ...def.values, ...(mapping.values || {}) };
+    log(`Mapping geladen: ${cfg.mappingFile}`);
+  } catch (e) {
+    log(`Mapping fehlerhaft (${e.message}) – nutze Standard-Mapping.`);
+    mapping = JSON.parse(fs.readFileSync(DEFAULT_MAPPING, 'utf8'));
+  }
+}
+loadMapping();
+fs.watchFile(cfg.mappingFile, { interval: 5000 }, (cur, prev) => {
+  if (cur.mtimeMs !== prev.mtimeMs) loadMapping();
+});
+
+const BOOL = new Set(['burner', 'heatingActive', 'dhwActive', 'dhwCharging', 'threeWayValve',
+  'heatingPump', 'dhwCirc', 'solarPump', 'pump', 'hpCompressor']);
+const STR = new Set(['mode', 'serviceCode', 'lastCode', 'hpActivity']);
+const ON = new Set(['on', 'true', '1', 'an', 'ein', 'ja', 'yes', 'aktiv', 'active', 'offen', 'open']);
+
+const norm = (k) => String(k).toLowerCase().replace(/_/g, '.');
+
+function toBool(v) {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v > 0;
+  const s = String(v).trim().toLowerCase();
+  if (ON.has(s)) return true;
+  const n = parseFloat(s.replace(',', '.'));
+  return Number.isFinite(n) ? n > 0 : false;
+}
+function toNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  const n = parseFloat(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+function conv(name, v) {
+  if (v === undefined) return null;
+  if (BOOL.has(name)) return toBool(v);
+  if (STR.has(name)) return String(v);
+  return toNum(v);
+}
+function pick(raw, keys) {
+  for (const k of [].concat(keys || [])) {
+    const v = raw[norm(k)];
+    if (v !== undefined && v !== null && v !== '') return v;
+  }
+  return undefined;
+}
+function flatten(obj, prefix, out) {
+  if (!obj || typeof obj !== 'object') return out;
+  for (const [k, v] of Object.entries(obj)) {
+    const key = norm((prefix ? prefix + '.' : '') + k);
+    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out);
+    else out[key] = v;
+  }
+  return out;
+}
+
+function resolve(raw) {
+  const values = {};
+  for (const [name, keys] of Object.entries(mapping.values || {})) {
+    if (name.startsWith('_')) continue;
+    values[name] = conv(name, pick(raw, keys));
+  }
+  const circuits = [];
+  for (const c of mapping.circuits || []) {
+    if (!c || c.enabled === false) continue;
+    const v = {};
+    let found = false;
+    for (const [name, keys] of Object.entries(c.values || {})) {
+      const x = conv(name, pick(raw, keys));
+      v[name] = x;
+      if (x !== null) found = true;
+    }
+    if (!found && c.hideIfEmpty !== false) continue;
+    const mixed = c.mixed === true || (c.mixed !== false && v.valve != null);
+    circuits.push({ id: c.id, name: c.name || c.id, type: c.type || 'radiator', mixed, ...v });
+  }
+  return { values, circuits };
+}
+
+/* ------------------------------------------------------------ EMS-ESP-API */
+async function fetchDevice(dev) {
+  const headers = { Accept: 'application/json' };
+  if (cfg.token) headers.Authorization = 'Bearer ' + cfg.token;
+  const res = await fetch(`${baseUrl}/api/${encodeURIComponent(dev)}`, {
+    headers, signal: AbortSignal.timeout(cfg.timeout),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}${text ? ' – ' + text.slice(0, 120) : ''}`);
+    err.status = res.status;
+    throw err;
+  }
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('keine gültige JSON-Antwort'); }
+  if (data && typeof data === 'object' && typeof data.message === 'string' && Object.keys(data).length <= 2) {
+    const err = new Error(data.message);
+    err.status = 400;
+    throw err;
+  }
+  return data;
+}
+
+const missing = new Map(); // Gerät -> Zyklus, ab dem erneut versucht wird
+let cycle = 0;
+
+async function pollLive() {
+  cycle++;
+  const raw = {};
+  const devices = [];
+  const errors = [];
+  // nacheinander, um den ESP32 nicht mit parallelen Anfragen zu belasten
+  for (const dev of cfg.devices) {
+    const retryAt = missing.get(dev);
+    if (retryAt && cycle < retryAt) continue;
+    try {
+      flatten(await fetchDevice(dev), dev, raw);
+      devices.push(dev);
+      if (missing.has(dev)) { missing.delete(dev); log(`Gerät "${dev}" antwortet wieder.`); }
+    } catch (e) {
+      if (e.status === 400 || e.status === 404) {
+        if (!missing.has(dev)) log(`Gerät "${dev}" nicht vorhanden (${e.message}) – wird nur gelegentlich erneut abgefragt.`);
+        missing.set(dev, cycle + 30);
+      } else {
+        const why = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.cause?.code || e.message;
+        errors.push(`${dev}: ${why}`);
+      }
+    }
+  }
+  return { raw, devices, errors };
+}
+
+/* ------------------------------------------------------------- Demo-Modus */
+const sim = { flow: 42, ret: 36, boil: 44, dhw: 50, bottom: 38, r1: 20.6, r2: 21.2, r3: 20.4, mix: 30,
+  coll: 25, starts: 18342, work: 287654, up: 1250000, wasBurner: false, last: Date.now() };
+
+function demoRaw() {
+  const now = Date.now();
+  const dt = Math.min(10, (now - sim.last) / 1000);
+  sim.last = now;
+  const t = now / 1000;
+  const ph = t % 180;                       // 3-Minuten-Zyklus für die Vorführung
+  const dhw = ph < 35;                      // Speicherladung
+  const heat = ph >= 45 && ph < 140;        // Heizbetrieb mit Brenner
+  const burner = dhw || heat;
+  const power = dhw ? 100 : heat ? Math.round(48 + 22 * Math.sin(t / 9)) : 0;
+  const k = 1 - Math.exp(-dt / 8);
+  const flowSet = dhw ? 72 : heat ? 54 : 35;
+  sim.flow += (flowSet - sim.flow) * k;
+  sim.ret += (sim.flow - (dhw ? 14 : 9) - sim.ret) * k;
+  sim.boil += (sim.flow + 1.5 - sim.boil) * k;
+  sim.dhw = dhw ? Math.min(60, sim.dhw + 0.3 * dt) : Math.max(45, sim.dhw - 0.02 * dt);
+  sim.mix += (Math.min(sim.flow, 34) - sim.mix) * k;
+  sim.r1 += ((heat ? 21.4 : 20.7) - sim.r1) * k * 0.05;
+  sim.r2 += ((heat ? 22.1 : 21.6) - sim.r2) * k * 0.05;
+  sim.r3 += ((heat ? 20.8 : 20.1) - sim.r3) * k * 0.05;
+  const d = new Date();
+  const sun = Math.max(0, Math.sin(((d.getHours() + d.getMinutes() / 60) - 7) / 11 * Math.PI));
+  sim.coll += (8 + 62 * sun - sim.coll) * k * 0.3;
+  const solarPump = sim.coll > sim.bottom + 6;
+  sim.bottom = Math.min(58, Math.max(30, sim.bottom + (solarPump ? 0.03 : -0.004) * dt));
+  if (burner && !sim.wasBurner) sim.starts++;
+  sim.wasBurner = burner;
+  if (burner) sim.work += dt / 60;
+  sim.up += dt / 60;
+  const outdoor = 3 + 4 * Math.sin(t / 1800);
+  const onoff = (b) => (b ? 'on' : 'off');
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const pump = !(ph >= 140 && ph < 150) ? true : false;
+  const circ = (t % 600) < 200;
+
+  const data = {
+    boiler: {
+      curflowtemp: r1(sim.flow), selflowtemp: flowSet, rettemp: r1(sim.ret), boiltemp: r1(sim.boil),
+      exhausttemp: r1(burner ? sim.flow + 16 : sim.flow + 3), outdoortemp: r1(outdoor),
+      syspress: r1(1.6 + 0.05 * Math.sin(t / 60)), burngas: onoff(burner), flamecurr: burner ? r1(15 + power / 12) : 0,
+      curburnpow: power, selburnpow: power, heatingactive: onoff(heat), tapwateractive: onoff(dhw),
+      heatingpump: onoff(pump), heatingpumpmod: pump ? (burner ? 70 : 35) : 0,
+      burnstarts: sim.starts, burnworkmin: Math.round(sim.work), ubauptime: Math.round(sim.up),
+      servicecode: dhw ? '=H' : heat ? '-H' : '0Y', lastcode: '6A(227) 12.11.2026 08:13 (2 min)',
+      dhw: { seltemp: 55, curtemp: r1(sim.dhw), charging: onoff(dhw), '3wayvalve': onoff(dhw), circpump: onoff(circ) },
+    },
+    thermostat: {
+      dampedoutdoortemp: r1(outdoor + 0.6),
+      hc1: { seltemp: 21, currtemp: r1(sim.r1), mode: 'auto', targetflowtemp: 54 },
+      hc2: { seltemp: 22, currtemp: r1(sim.r2), mode: 'auto', targetflowtemp: 34 },
+    },
+    mixer: { hc2: { flowtemphc: r1(sim.mix), pumpstatus: onoff(pump && !dhw), valvestatus: heat ? Math.round(40 + 25 * Math.sin(t / 13)) : 12, flowsettemp: 34 } },
+    solar: { collectortemp: r1(sim.coll), cylbottomtemp: r1(sim.bottom), solarpump: onoff(solarPump), solarpumpmod: solarPump ? 60 : 0 },
+  };
+  const raw = {};
+  for (const [dev, obj] of Object.entries(data)) flatten(obj, dev, raw);
+  return { raw, devices: Object.keys(data), errors: [] };
+}
+
+/* Demo: Sole/Wasser-Wärmepumpe (Erdsonden) */
+const hps = { tc1: 32, tc0: 28, tc3: 34, bin: 9.5, bout: 6.5, dhw: 47, r1: 20.8, r2: 21.4, mix: 28,
+  nrg: 18450, cons: 4210, last: Date.now() };
+function demoRawHP() {
+  const now = Date.now();
+  const dt = Math.min(10, (now - hps.last) / 1000);
+  hps.last = now;
+  const t = now / 1000;
+  const ph = t % 240;                       // 4-Minuten-Zyklus
+  const dhw = ph < 50;                      // Warmwasserladung
+  const heat = ph >= 60 && ph < 200;        // Heizbetrieb
+  const comp = dhw || heat;
+  const spd = dhw ? 88 : heat ? Math.round(55 + 12 * Math.sin(t / 11)) : 0;
+  const k = 1 - Math.exp(-dt / 10);
+  const set = dhw ? 55 : heat ? 34 : 26;
+  hps.tc1 += (set - hps.tc1) * k;
+  hps.tc0 += (hps.tc1 - (comp ? (dhw ? 6 : 4.5) : 0.5) - hps.tc0) * k;
+  hps.tc3 += (hps.tc1 + (comp ? 3 : 0) - hps.tc3) * k;
+  hps.bin += ((comp ? 8.2 : 10.5) - hps.bin) * k * 0.4;
+  hps.bout += ((comp ? hps.bin - 3.2 : hps.bin - 0.3) - hps.bout) * k;
+  hps.dhw = dhw ? Math.min(52, hps.dhw + 0.12 * dt) : Math.max(44, hps.dhw - 0.01 * dt);
+  hps.mix += (Math.min(hps.tc1, 30) - hps.mix) * k;
+  hps.r1 += ((heat ? 21.3 : 20.8) - hps.r1) * k * 0.05;
+  hps.r2 += ((heat ? 22 : 21.5) - hps.r2) * k * 0.05;
+  const kw = comp ? spd / 100 * 7.5 : 0;
+  hps.nrg += kw * dt / 3600;
+  hps.cons += kw / 4.4 * dt / 3600;
+  const onoff = (b) => (b ? 'on' : 'off');
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const circOn = !(ph >= 200 && ph < 215);
+  const outdoor = 2 + 3 * Math.sin(t / 1800);
+  const data = {
+    boiler: {
+      hpcompon: onoff(comp), hpactivity: dhw ? 'hot water' : heat ? 'heating' : 'none', hpcompspd: spd,
+      hppower: r1(kw), hpcurrpower: comp ? Math.round(kw * 1000 / (dhw ? 3.2 : 5.1)) : 0, hphotgas: r1(comp ? hps.tc3 + (dhw ? 22 : 14) : hps.tc3), hptc1: r1(hps.tc1), hptc0: r1(hps.tc0), hptc3: r1(hps.tc3),
+      hpbrinein: r1(hps.bin), hpbrineout: r1(hps.bout), hpbrinepumpspd: comp ? (dhw ? 85 : 70) : 0,
+      hpcircspd: circOn ? (dhw ? 90 : comp ? 60 : 35) : 0, hpswitchvalve: onoff(dhw),
+      selflowtemp: set, outdoortemp: r1(outdoor), syspress: 1.8, heatingpump: onoff(circOn),
+      heatingactive: onoff(heat), tapwateractive: onoff(false),
+      nrgtotal: Math.round(hps.nrg), nrgconstotal: Math.round(hps.cons),
+      dhw: { seltemp: 50, curtemp: r1(hps.dhw), charging: onoff(dhw), circpump: onoff((t % 600) < 150) },
+    },
+    thermostat: {
+      dampedoutdoortemp: r1(outdoor + 0.4),
+      hc1: { seltemp: 21, currtemp: r1(hps.r1), mode: 'auto', targetflowtemp: 34 },
+      hc2: { seltemp: 21.5, currtemp: r1(hps.r2), mode: 'auto', targetflowtemp: 29 },
+    },
+    mixer: { hc2: { flowtemphc: r1(hps.mix), pumpstatus: onoff(circOn && !dhw), valvestatus: heat ? Math.round(55 + 20 * Math.sin(t / 15)) : 20, flowsettemp: 29 } },
+  };
+  const raw = {};
+  for (const [dev, obj] of Object.entries(data)) flatten(obj, dev, raw);
+  return { raw, devices: Object.keys(data), errors: [] };
+}
+
+/* ----------------------------------------------------------- Status/Poll */
+let state = { ok: false, ts: null, error: null, values: {}, circuits: [], raw: {}, devices: [] };
+let lastErr = '';
+
+function publicState() {
+  return {
+    ...state,
+    title: cfg.title,
+    mode: cfg.demo ? 'demo' : 'live',
+    interval: cfg.demo ? 2000 : cfg.interval,
+    source: cfg.demo ? null : baseUrl,
+  };
+}
+
+async function tick() {
+  let r;
+  try {
+    r = cfg.demo ? (cfg.demoType === 'heatpump' ? demoRawHP() : demoRaw()) : await pollLive();
+  } catch (e) {
+    r = { raw: {}, devices: [], errors: [e.message] };
+  }
+  const err = r.errors.join('; ') || null;
+  if (Object.keys(r.raw).length) {
+    const { values, circuits } = resolve(r.raw);
+    state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
+  } else {
+    state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
+  }
+  if ((state.error || '') !== lastErr) {
+    lastErr = state.error || '';
+    log(lastErr ? `Fehler: ${lastErr}` : 'Verbindung zu EMS-ESP ok.');
+  }
+  broadcast();
+  setTimeout(tick, cfg.demo ? 2000 : cfg.interval);
+}
+
+/* -------------------------------------------------------------- Webserver */
+const clients = new Set();
+function broadcast() {
+  const msg = `data: ${JSON.stringify(publicState())}\n\n`;
+  for (const res of clients) res.write(msg);
+}
+setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+/* ------------------------------------------------- Layout (Bearbeitung) */
+const layoutFile = env.LAYOUT_FILE || path.join(path.dirname(cfg.mappingFile), 'layout.json');
+const editPassword = (env.EDIT_PASSWORD || '').trim();
+
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(Object.assign(new Error('Layout zu groß'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function handleLayout(req, res) {
+  try {
+    if (req.method === 'GET') {
+      let layout = null;
+      try { layout = JSON.parse(fs.readFileSync(layoutFile, 'utf8')); } catch (e) {
+        if (e.code !== 'ENOENT') log(`layout.json fehlerhaft: ${e.message}`);
+      }
+      return sendJson(res, 200, { layout, protected: !!editPassword });
+    }
+    if (req.method === 'PUT' || req.method === 'DELETE') {
+      if (editPassword && req.headers['x-edit-token'] !== editPassword) {
+        return sendJson(res, 401, { error: 'Passwort für den Bearbeitungsmodus erforderlich' });
+      }
+      if (req.method === 'DELETE') {
+        try { fs.unlinkSync(layoutFile); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        log('Layout zurückgesetzt (Standard-Layout aktiv).');
+        return sendJson(res, 200, { ok: true });
+      }
+      const data = JSON.parse(await readBody(req, 2 * 1024 * 1024));
+      if (!data || !Array.isArray(data.elements) || !Array.isArray(data.pipes)) {
+        return sendJson(res, 400, { error: 'Ungültiges Layout' });
+      }
+      fs.mkdirSync(path.dirname(layoutFile), { recursive: true });
+      const tmp = layoutFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(data, null, 1));
+      fs.renameSync(tmp, layoutFile);
+      log(`Layout gespeichert (${data.elements.length} Elemente, ${data.pipes.length} Leitungen).`);
+      return sendJson(res, 200, { ok: true });
+    }
+    res.writeHead(405); res.end();
+  } catch (e) {
+    const code = e.status || (e instanceof SyntaxError ? 400 : 500);
+    sendJson(res, code, { error: e.code === 'EACCES' ? `Keine Schreibrechte auf ${path.dirname(layoutFile)}` : e.message });
+  }
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const p = url.pathname;
+
+  if (p === '/healthz') return sendJson(res, 200, { ok: true, ems: state.ok });
+  if (p === '/api/layout') return handleLayout(req, res);
+  if (p === '/api/state') return sendJson(res, 200, publicState());
+  if (p === '/api/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 5000\n\n');
+    res.write(`data: ${JSON.stringify(publicState())}\n\n`);
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+
+  const rel = p === '/' ? 'index.html' : decodeURIComponent(p).replace(/^\/+/, '');
+  const file = path.normalize(path.join(PUBLIC, rel));
+  if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Nicht gefunden'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+});
+
+server.listen(cfg.port, () => {
+  log(`EMS-ESP Heizungs-Schema läuft auf Port ${cfg.port}`);
+  log(cfg.demo ? `DEMO-Modus aktiv (${cfg.demoType === 'heatpump' ? 'Erdwärmepumpe' : 'Gaskessel'})`
+    : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
+  tick();
+});
+
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { server.close(); process.exit(0); });
