@@ -684,7 +684,7 @@ const TYPES = {
     },
   },
   value: {
-    name: 'Messwert', layer: 4, def: { w: 120, h: 24, label: '', bind: 'flowTemp', prefix: '', unit: '°C', dec: 1, style: 'chip', align: 'left' },
+    name: 'Messwert', layer: 4, rot: true, def: { w: 120, h: 24, label: '', bind: 'flowTemp', prefix: '', unit: '°C', dec: 1, style: 'chip', align: 'left' },
     fields: [
       { k: 'bind', label: 'Wert', t: 'bind' }, { k: 'prefix', label: 'Präfix', t: 'text' }, { k: 'unit', label: 'Einheit', t: 'text' },
       { k: 'dec', label: 'Nachkommast.', t: 'num' }, { k: 'label', label: 'Überschrift', t: 'text' },
@@ -715,7 +715,7 @@ const TYPES = {
     },
   },
   text: {
-    name: 'Text', layer: 4, def: { w: 120, h: 22, text: 'Text', size: 'sm', align: 'left' },
+    name: 'Text', layer: 4, rot: true, def: { w: 120, h: 22, text: 'Text', size: 'sm', align: 'left' },
     fields: [{ k: 'text', label: 'Text', t: 'text' },
       { k: 'size', label: 'Stil', t: 'select', opts: [['sm', 'Klein'], ['mid', 'Mittel'], ['lbl', 'Überschrift'], ['val', 'Groß']] },
       { k: 'align', label: 'Ausrichtung', t: 'select', opts: [['left', 'links'], ['center', 'mittig'], ['right', 'rechts']] }],
@@ -882,24 +882,21 @@ function defaultLayout(circs, kind) {
     add('zone', 20, 464, { w: 330, h: 386, title: 'ERDWÄRME', align: 'center' });
     flowY = 180;
     const HP = add('heatpump', 92, flowY - 90, { w: 250, h: 250 });
-    const GL = add('groundloop', 36, 524, { w: 274, h: 300 });
-    const BP = add('pump', 34, 392, { rot: 270, active: 'brinePumpOn' });
+    const GL = add('groundloop', 36, 560, { w: 274, h: 280 });
+    const BP = add('pump', 34, 354, { rot: 270, active: 'brinePumpOn' });
     const so = { temp: 'brineIn', active: 'brinePumpOn', speed: 'brinePumpSpeed' };
     pipe(GL, 'out', BP, 'in', so);
     pipe(BP, 'out', HP, 'brineIn', so);
     pipe(HP, 'brineOut', GL, 'in', { ...so, temp: 'brineOut' });
-    add('value', 94, 372, { w: 140, prefix: 'Sole ein', bind: 'brineIn', mark: 'brineIn' });
-    add('value', 94, 402, { w: 140, prefix: 'Sole aus', bind: 'brineOut', mark: 'brineOut' });
-    add('value', 348, flowY - 42, { w: 120, prefix: 'VL', bind: 'flowTemp', mark: 'flow' });
-    add('value', 390, flowY + 108, { w: 120, prefix: 'RL', bind: 'returnTemp', mark: 'ret' });
+    // Sole-Beschriftungen gedreht direkt auf dem jeweiligen Strang
+    add('value', 50 - 75, 478 - 12, { w: 150, rot: 270, align: 'center', prefix: 'Sole ein', bind: 'brineIn', mark: 'brineIn' });
+    add('value', 78 - 75, 478 - 12, { w: 150, rot: 270, align: 'center', prefix: 'Sole aus', bind: 'brineOut', mark: 'brineOut' });
     src = HP;
   } else {
     add('zone', 30, 26, { w: 300, h: 426, title: 'WÄRMEERZEUGER' });
     src = add('boiler', 50, 112);
     flowY = 180;
     add('value', 134, 118, { w: 130, prefix: 'Abgas', bind: 'exhaustTemp' });
-    add('value', 268, 138, { w: 130, prefix: 'VL', bind: 'flowTemp', mark: 'flow' });
-    add('value', 268, 392, { w: 130, prefix: 'RL', bind: 'returnTemp', mark: 'ret' });
   }
   add('zone', 530, 26, { w: 640, h: 426, title: 'HEIZKREISE' });
   add('zone', 500, 464, { w: 455, h: 386, title: 'WARMWASSER' });
@@ -940,6 +937,10 @@ function defaultLayout(circs, kind) {
   });
   for (let i = jr.length - 1; i >= 0; i--) pipe(jr[i], 'auto', i > 0 ? jr[i - 1] : RJ, 'auto', { temp: 'ret', active: 'heatOn' });
   pipe(RJ, 'auto', src, 'ret', { temp: 'ret', active: 'anyFlow' });
+  // VL/RL direkt auf den Sammelleitungen (zwischen Umschaltventil bzw. Warmwasserstrang und erstem Heizkreis)
+  const chipX = Math.round((440 + xs[0]) / 2);
+  add('value', chipX - 65, flowY - 12, { w: 130, align: 'center', prefix: 'VL', bind: 'flowTemp', mark: 'flow' });
+  add('value', Math.max(chipX, 500) - 65, 430 - 12, { w: 130, align: 'center', prefix: 'RL', bind: 'returnTemp', mark: 'ret' });
 
   const T = add('tank', 540, 510);
   pipe(V1, 'c', T, 'coilIn', { active: 'dhwOn' });
