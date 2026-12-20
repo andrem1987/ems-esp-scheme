@@ -150,6 +150,22 @@
     ],
     "hotGas": [
       "boiler.hphotgas"
+    ],
+    "auxHeater": [
+      "boiler.auxheaterstatus"
+    ],
+    "auxStep1": [
+      "boiler.elheatstep1"
+    ],
+    "auxStep2": [
+      "boiler.elheatstep2"
+    ],
+    "auxStep3": [
+      "boiler.elheatstep3"
+    ],
+    "auxEnergy": [
+      "boiler.auxelecheatnrgconstotal",
+      "boiler.metereheat"
     ]
   },
   "circuits": [

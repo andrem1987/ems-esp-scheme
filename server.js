@@ -63,7 +63,7 @@ fs.watchFile(cfg.mappingFile, { interval: 5000 }, (cur, prev) => {
 });
 
 const BOOL = new Set(['burner', 'heatingActive', 'dhwActive', 'dhwCharging', 'threeWayValve',
-  'heatingPump', 'dhwCirc', 'solarPump', 'pump', 'hpCompressor']);
+  'heatingPump', 'dhwCirc', 'solarPump', 'pump', 'hpCompressor', 'auxHeater', 'auxStep1', 'auxStep2', 'auxStep3']);
 const STR = new Set(['mode', 'serviceCode', 'lastCode', 'hpActivity']);
 const ON = new Set(['on', 'true', '1', 'an', 'ein', 'ja', 'yes', 'aktiv', 'active', 'offen', 'open']);
 
@@ -246,7 +246,7 @@ function demoRaw() {
 
 /* Demo: Sole/Wasser-Wärmepumpe (Erdsonden) */
 const hps = { tc1: 32, tc0: 28, tc3: 34, bin: 9.5, bout: 6.5, dhw: 47, r1: 20.8, r2: 21.4, mix: 28,
-  nrg: 18450, cons: 4210, last: Date.now() };
+  nrg: 18450, cons: 4210, aux: 312, last: Date.now() };
 function demoRawHP() {
   const now = Date.now();
   const dt = Math.min(10, (now - hps.last) / 1000);
@@ -275,6 +275,9 @@ function demoRawHP() {
   const r1 = (x) => Math.round(x * 10) / 10;
   const circOn = !(ph >= 200 && ph < 215);
   const outdoor = 2 + 3 * Math.sin(t / 1800);
+  // Heizstab: in jedem zweiten Zyklus zugeschaltet (Stufe 2 bei Warmwasser, sonst Stufe 1)
+  const aux = Math.floor(t / 240) % 2 === 0 && comp ? (dhw ? 2 : 1) : 0;
+  hps.aux += aux * 3 * dt / 3600;
   const data = {
     boiler: {
       hpcompon: onoff(comp), hpactivity: dhw ? 'hot water' : heat ? 'heating' : 'none', hpcompspd: spd,
@@ -284,6 +287,8 @@ function demoRawHP() {
       selflowtemp: set, outdoortemp: r1(outdoor), syspress: 1.8, heatingpump: onoff(circOn),
       heatingactive: onoff(heat), tapwateractive: onoff(false),
       nrgtotal: Math.round(hps.nrg), nrgconstotal: Math.round(hps.cons),
+      auxheaterstatus: onoff(aux > 0), elheatstep1: onoff(aux >= 1), elheatstep2: onoff(aux >= 2), elheatstep3: onoff(false),
+      auxelecheatnrgconstotal: Math.round(hps.aux),
       dhw: { seltemp: 50, curtemp: r1(hps.dhw), charging: onoff(dhw), circpump: onoff((t % 600) < 150) },
     },
     thermostat: {
