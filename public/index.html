@@ -1173,7 +1173,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.5.2';
+const UI_VERSION = '1.5.3';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1391,15 +1391,26 @@ function computeCrossings() {
     return l > 0.5 ? { u: [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l], len: l, J: p0 } : null;
   };
   for (const jid in ends) {
-    const list = ends[jid];
-    if (list.length !== 2 || list[0].o === list[1].o) continue;
-    const [X, Y] = list;
-    const ox = out(X.o.pts, X.end), oy = out(Y.o.pts, Y.end);
-    if (!ox || !oy || Math.abs(ox.u[0] * oy.u[0] + ox.u[1] * oy.u[1]) > 0.1) continue;
-    const ext = Math.min(36, oy.len - 1);
+    // Alle Leitungen eines Abzweigs nach ihrer Abgangsrichtung gruppieren. Gibt es nur zwei
+    // rechtwinklige Richtungen (z. B. zwei übereinanderliegende Rücklaufleitungen + eine nach oben),
+    // ist der Abzweig optisch eine Ecke und wird als Bogen gezeichnet.
+    const list = ends[jid].map((x) => ({ ...x, d: out(x.o.pts, x.end) }));
+    if (list.length < 2 || list.some((x) => !x.d)) continue;
+    const groups = [];
+    for (const x of list) {
+      const g = groups.find((q) => q.u[0] * x.d.u[0] + q.u[1] * x.d.u[1] > 0.9);
+      if (g) g.m.push(x); else groups.push({ u: x.d.u, m: [x] });
+    }
+    if (groups.length !== 2 || Math.abs(groups[0].u[0] * groups[1].u[0] + groups[0].u[1] * groups[1].u[1]) > 0.1) continue;
+    const gy = groups.find((q) => q.m.length === 1);
+    if (!gy) continue;
+    const gx = groups[0] === gy ? groups[1] : groups[0];
+    const Y = gy.m[0];
+    if (new Set(list.map((x) => x.o)).size !== list.length) continue;
+    const ext = Math.min(36, Y.d.len - 1);
     if (ext < 8) continue;
-    const Pn = [ox.J[0] + oy.u[0] * ext, ox.J[1] + oy.u[1] * ext];
-    if (X.end === 'b') X.o.pts.push(Pn); else X.o.pts.unshift(Pn);
+    const J = Y.d.J, Pn = [J[0] + gy.u[0] * ext, J[1] + gy.u[1] * ext];
+    for (const X of gx.m) { if (X.end === 'b') X.o.pts.push(Pn); else X.o.pts.unshift(Pn); }
     if (Y.end === 'a') Y.o.pts[0] = Pn; else Y.o.pts[Y.o.pts.length - 1] = Pn;
   }
   // 2) Kreuzungen -> Brückenbögen auf der waagerechten Leitung
