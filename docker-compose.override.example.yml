@@ -1,0 +1,10 @@
+# Beispiel für Traefik. Kopieren nach docker-compose.override.yml (wird von Git
+# ignoriert und von "docker compose" automatisch mitgeladen).
+services:
+  ems-heizung:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.heizung.rule=Host(`heizung.example.lan`)
+      - traefik.http.routers.heizung.entrypoints=websecure
+      - traefik.http.routers.heizung.tls=true
+      - traefik.http.services.heizung.loadbalancer.server.port=8080

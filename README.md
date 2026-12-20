@@ -18,13 +18,19 @@ Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API li
 ## Schnellstart
 
 ```bash
-# EMSESP_HOST in docker-compose.yml anpassen
+git clone https://github.com/andrem1987/ems-esp-scheme.git
+cd ems-esp-scheme
+cp .env.example .env      # EMSESP_HOST usw. in .env eintragen
 docker compose up -d --build
 ```
+
+Eigene Einstellungen gehören in `.env` (von Git ignoriert), nicht in die `docker-compose.yml`. Updates dann einfach mit `git pull && docker compose up -d --build`. Traefik-Labels o. Ä. in `docker-compose.override.yml` (Vorlage: `docker-compose.override.example.yml`).
 
 Danach `http://<docker-host>:8080` öffnen. Ohne EMS-ESP ausprobieren: `DEMO: "true"` setzen, für das Wärmepumpen-Beispiel zusätzlich `DEMO_TYPE: "heatpump"`. Die `public/index.html` direkt im Browser geöffnet zeigt eine Vorschau, umschaltbar zwischen Kessel und Wärmepumpe (oder `index.html?demo=wp`).
 
 ## Umgebungsvariablen
+
+Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port auf dem Host).
 
 | Variable | Standard | Beschreibung |
 |---|---|---|
@@ -106,6 +112,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - **Offline / Zeitüberschreitung**: IP statt `ems-esp.local` verwenden, vom Docker-Host prüfen: `curl http://IP/api/boiler`
 - **HTTP 401/403**: Lesezugriff in EMS-ESP geschützt → `EMSESP_TOKEN` setzen
 - **„Speichern fehlgeschlagen: Keine Schreibrechte auf /app/config“**: Image neu bauen (`docker compose up -d --build`) – der Container korrigiert die Rechte dann selbst. Sofort-Lösung ohne Neubau: auf dem Host `sudo chown -R 1000:1000 ./config`.
+- **`git pull` meldet „lokale Änderungen … docker-compose.yml“**: eigene Werte nach `.env` übernehmen, dann `git checkout -- docker-compose.yml && git pull` (siehe unten).
 - **Es wird noch die alte Ansicht angezeigt**: 1) Image neu bauen (`git pull && docker compose up -d --build`) – die Version steht unten auf der Seite und im Container-Log. 2) Ein im Bearbeitungsmodus gespeichertes Layout (`config/layout.json`) bleibt bei Updates erhalten; ist es älter als das aktuelle Standard-Layout, erscheint oben ein Hinweis mit „Neues Standard-Layout übernehmen“. 3) Browser-Cache: Strg+F5.
 - **Wert fehlt („–“)**: Unter „Rohdaten“ den passenden Schlüssel suchen und in `config/mapping.json` eintragen
 

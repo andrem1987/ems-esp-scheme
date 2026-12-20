@@ -2,3 +2,5 @@ config/
 node_modules/
 *.zip
 .DS_Store
+.env
+docker-compose.override.yml

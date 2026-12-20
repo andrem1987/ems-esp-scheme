@@ -1,36 +1,27 @@
+# Eigene Einstellungen bitte NICHT hier, sondern in der Datei .env eintragen
+# (Vorlage: .env.example). So bleibt diese Datei unverändert und
+# "git pull" funktioniert ohne Konflikte.
 services:
   ems-heizung:
     build: .
     image: ems-heizung:latest
-    container_name: ems-heizung
+    container_name: ${CONTAINER_NAME:-ems-heizung}
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${HTTP_PORT:-8080}:8080"
     environment:
-      # IP oder Hostname von EMS-ESP (mDNS wie ems-esp.local löst im Container meist NICHT auf)
-      EMSESP_HOST: "http://192.168.1.50"
-      # Nur nötig, wenn der Lesezugriff in EMS-ESP geschützt ist (Access Token aus EMS-ESP)
-      EMSESP_TOKEN: ""
-      # Abgefragte Geräte (z. B. heatpump ergänzen)
-      EMSESP_DEVICES: "boiler,thermostat,mixer,solar"
-      POLL_INTERVAL: "10"
-      APP_TITLE: "Heizungsanlage"
-      # true = Simulation ohne EMS-ESP
-      DEMO: "false"
-      # Demo-Anlage: boiler oder heatpump
-      DEMO_TYPE: "boiler"
-      # Optional: Passwort für den Bearbeitungsmodus (leer = jeder im Netz darf das Layout speichern)
-      EDIT_PASSWORD: ""
-      TZ: "Europe/Berlin"
-      # Benutzer/Gruppe, unter dem die App läuft und dem ./config gehört
-      PUID: "1000"
-      PGID: "1000"
+      EMSESP_HOST: ${EMSESP_HOST:-}
+      EMSESP_TOKEN: ${EMSESP_TOKEN:-}
+      EMSESP_DEVICES: ${EMSESP_DEVICES:-boiler,thermostat,mixer,solar}
+      POLL_INTERVAL: ${POLL_INTERVAL:-10}
+      APP_TITLE: ${APP_TITLE:-Heizungsanlage}
+      DEMO: ${DEMO:-false}
+      DEMO_TYPE: ${DEMO_TYPE:-boiler}
+      EDIT_PASSWORD: ${EDIT_PASSWORD:-}
+      TZ: ${TZ:-Europe/Berlin}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
     volumes:
       - ./config:/app/config
-    # Beispiel für Traefik statt Port-Freigabe:
-    # labels:
-    #   - traefik.enable=true
-    #   - traefik.http.routers.heizung.rule=Host(`heizung.example.lan`)
-    #   - traefik.http.routers.heizung.entrypoints=websecure
-    #   - traefik.http.routers.heizung.tls=true
-    #   - traefik.http.services.heizung.loadbalancer.server.port=8080
+    # Für Traefik o. Ä.: eigene Labels/Netzwerke in docker-compose.override.yml
+    # ablegen (wird von Docker Compose automatisch mitgeladen und von Git ignoriert).
