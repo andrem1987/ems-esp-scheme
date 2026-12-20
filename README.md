@@ -83,6 +83,8 @@ Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfas
 
 Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_LOG_MAX`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
 
+**Kreuzungen:** Wo sich zwei Leitungen ohne Verbindung kreuzen, springt standardmäßig die waagerechte in einem Bogen über die senkrechte. Bei einer Leitung lässt sich unter *Bei Kreuzungen* festlegen, dass sie selbst springt (auch senkrecht) oder die andere Leitung springt.
+
 ## Schaltprotokoll
 
 Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Zu jedem Eintrag gehören:
