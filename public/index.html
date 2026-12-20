@@ -22,6 +22,7 @@
   --text:#0f172a;--muted:#5b677a;--faint:#94a0b2;--sel:#2563eb;--pipe-base:#cdd4df;--pipe-idle:#aab4c3;--chip:#ffffff;--chip-b:rgba(15,23,42,.12);
   --metal:#e9edf3;--metal-b:#c9d1dd;--chamber:#111827;--grid:rgba(15,23,42,.06);--shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
@@ -66,6 +67,8 @@ main>*{min-width:0}
 .scale span.sb{display:block;width:140px;height:6px;border-radius:99px}
 .leg{display:inline-flex;align-items:center;gap:7px}
 .dotflow{width:26px;height:6px;border-radius:99px;background:repeating-linear-gradient(90deg,var(--muted) 0 3px,transparent 3px 9px)}
+.legroles{display:inline-flex;flex-wrap:wrap;gap:6px 14px}
+.sw{display:inline-block;width:22px;height:6px;border-radius:99px;margin-right:6px;vertical-align:middle}
 .dotpump{width:12px;height:12px;border-radius:50%;border:2px solid var(--text)}
 .pill-btn{font-size:12.5px;font-weight:600;color:var(--text);background:var(--panel-2);border:1px solid var(--border);border-radius:99px;padding:5px 12px;cursor:pointer}
 .zoombtn{display:none;margin-left:auto}
@@ -234,9 +237,11 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
     </div>
     <div class="svgwrap"><svg id="svg" viewBox="0 0 1200 862" role="img" aria-label="Animiertes Schema der Heizungsanlage"></svg></div>
     <div class="legend">
-      <span class="scale">Temperatur <span>15°</span><span class="sb" id="scaleBar"></span><span>70°</span></span>
+      <span class="scale" id="legTemp">Temperatur <span>15°</span><span class="sb" id="scaleBar"></span><span>70°</span></span>
+      <span class="legroles" id="legRoles"></span>
       <span class="leg"><span class="dotflow"></span>Strömung</span>
       <span class="leg"><span class="dotpump"></span>Pumpe läuft</span>
+      <button class="pill-btn" id="colorBtn" type="button" title="Leitungsfarben umschalten"></button>
       <button class="pill-btn" id="demoSwitch" type="button" hidden></button>
       <button class="pill-btn zoombtn" id="zoom" type="button">Vergrößern</button>
     </div>
@@ -451,8 +456,42 @@ function innerPipe(g, d, cls) {
 }
 const ACT = { none: 'Bereit', heating: 'Heizen', 'hot water': 'Warmwasser', cooling: 'Kühlen', pool: 'Pool', defrost: 'Abtauen' };
 const activityName = (a) => (a == null ? '' : ACT[String(a).toLowerCase()] || String(a).charAt(0).toUpperCase() + String(a).slice(1));
-function paintPipe(r, temp, active, dur) {
-  r.col.style.stroke = tColor(temp) || '';
+/* Medien-Farben: Vorlauf rot, Rücklauf blau, Sole grün/hellblau, Warmwasser orange … */
+const ROLES = {
+  flow: { n: 'Vorlauf', c: '#ef4444' }, ret: { n: 'Rücklauf', c: '#3b82f6' },
+  brineIn: { n: 'Sole warm', c: '#22c55e' }, brineOut: { n: 'Sole kalt', c: '#06b6d4' },
+  dhw: { n: 'Warmwasser', c: '#f97316' }, circ: { n: 'Zirkulation', c: '#fdba74' }, cold: { n: 'Kaltwasser', c: '#7dd3fc' },
+  solar: { n: 'Solar', c: '#eab308' }, refHot: { n: 'Kältemittel heiß', c: '#f87171' }, refCold: { n: 'Kältemittel kalt', c: '#60a5fa' },
+};
+const LEGEND_ROLES = ['flow', 'ret', 'brineIn', 'brineOut', 'dhw', 'cold', 'solar'];
+let colorMode = 'medium';
+try { colorMode = localStorage.getItem('ems-colormode') || 'medium'; } catch (_) {}
+function inferRole(t) {
+  const s = String(t || '');
+  if (/^(flowTemp|hpFlow|condenserTemp)$|^hc\.[^.]+\.flow(Temp)?$/.test(s)) return 'flow';
+  if (/^(ret|returnTemp|hpReturn|tankBottom)$/.test(s)) return 'ret';
+  if (s === 'brineIn') return 'brineIn';
+  if (s === 'brineOut') return 'brineOut';
+  if (s === 'dhwTemp') return 'dhw';
+  if (s === 'dhwCircTemp') return 'circ';
+  if (s === 'cold') return 'cold';
+  if (s === 'collectorTemp') return 'solar';
+  return null;
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+// Füllfarbe für Flächen (Tauscher, Heizkörper): Medium oder Temperatur
+function fillColor(role, temp, a) {
+  if (colorMode !== 'temp' && role && ROLES[role]) return hexA(ROLES[role].c, a * 0.8);
+  return tColor(temp, a) || '';
+}
+function paintPipe(r, temp, active, dur, role) {
+  if (colorMode !== 'temp' && role && ROLES[role]) {
+    const c = ROLES[role].c;
+    r.col.style.stroke = active ? c : `color-mix(in srgb, ${c} 42%, var(--pipe-idle))`;
+  } else r.col.style.stroke = tColor(temp) || '';
   r.flow.classList.toggle('on', !!active);
   r.flow.style.animationDuration = (dur || 1.1) + 's';
 }
@@ -464,10 +503,12 @@ function setChipText(chip, s, w, align) {
     let tw = 0;
     try { tw = chip.t.getComputedTextLength(); } catch (_) {}
     if (!tw) tw = s.length * 7;
-    const cw = tw + 20;
+    const mk = chip.dot ? 14 : 0;
+    const cw = tw + 20 + mk;
     const left = align === 'center' ? (w - cw) / 2 : align === 'right' ? w - cw : 0;
     chip.r.setAttribute('x', left); chip.r.setAttribute('width', cw);
-    chip.t.setAttribute('x', left + cw / 2);
+    chip.t.setAttribute('x', left + mk + (cw - mk) / 2);
+    if (chip.dot) chip.dot.setAttribute('cx', left + 14);
     chip.lastW = w; chip.lastA = align;
   }
 }
@@ -588,10 +629,10 @@ const TYPES = {
       r.s1.setAttribute('stop-color', tColor(top, 0.5) || 'transparent');
       r.s2.setAttribute('stop-color', tColor(bot != null ? bot : top, 0.3) || 'transparent');
       r.t.textContent = top != null ? fmt(top) + ' °C' : '–';
-      paintPipe(r.c1, toNum(resolve(e.coilTemp)), toBool(resolve(e.coilActive)), pipeDur('circSpeed'));
+      paintPipe(r.c1, toNum(resolve(e.coilTemp)), toBool(resolve(e.coilActive)), pipeDur('circSpeed'), 'flow');
       const showS = e.solar === 'on' || (e.solar !== 'off' && hasVal(e.solarTemp));
       r.c2g.style.display = showS ? '' : 'none';
-      if (showS) paintPipe(r.c2, toNum(resolve(e.solarTemp)), toBool(resolve(e.solarActive)), pipeDur('solarPumpMod'));
+      if (showS) paintPipe(r.c2, toNum(resolve(e.solarTemp)), toBool(resolve(e.solarActive)), pipeDur('solarPumpMod'), 'solar');
     },
   },
   emitter: {
@@ -614,7 +655,7 @@ const TYPES = {
     },
     update(r, e) {
       const c = (ctx.hc || {})[e.circuit];
-      r.body.style.fill = c && c.active ? tColor(c.flow, 0.28) : '';
+      r.body.style.fill = c && c.active ? fillColor('flow', c.flow, 0.28) : '';
     },
   },
   collector: {
@@ -648,6 +689,7 @@ const TYPES = {
       { k: 'bind', label: 'Wert', t: 'bind' }, { k: 'prefix', label: 'Präfix', t: 'text' }, { k: 'unit', label: 'Einheit', t: 'text' },
       { k: 'dec', label: 'Nachkommast.', t: 'num' }, { k: 'label', label: 'Überschrift', t: 'text' },
       { k: 'style', label: 'Stil', t: 'select', opts: [['chip', 'Chip'], ['big', 'Groß'], ['small', 'Klein']] },
+      { k: 'mark', label: 'Markierung', t: 'select', opts: [['', 'keine'], ...Object.entries(ROLES).map(([k, v]) => [k, v.n])] },
       { k: 'align', label: 'Ausrichtung', t: 'select', opts: [['left', 'links'], ['center', 'mittig'], ['right', 'rechts']] },
     ],
     draw(g, e) {
@@ -655,6 +697,7 @@ const TYPES = {
       if (e.style === 'chip') {
         const c = el('g', { class: 'chip' }, g);
         r.chip = { g: c, r: el('rect', { y: e.h / 2 - 12, height: 24, rx: 12 }, c), t: el('text', { y: e.h / 2 + 4.5, 'text-anchor': 'middle' }, c) };
+        if (e.mark && ROLES[e.mark]) r.chip.dot = el('circle', { cy: e.h / 2, r: 5, fill: ROLES[e.mark].c }, c);
       } else if (e.style === 'big') {
         if (e.label) txt(g, alignX(e.align, e.w), 16, 'lbl', e.label, anchorOf(e.align));
         r.t = txt(g, alignX(e.align, e.w), e.h - 12, 'val', '–', anchorOf(e.align));
@@ -752,12 +795,12 @@ const TYPES = {
       const circ = toBool(resolve(e.circActive)), brine = toBool(resolve(e.brineActive));
       const cd = pipeDur('circSpeed'), bd = pipeDur('brinePumpSpeed');
       const hg = ct != null ? ct : ctx.condenserTemp != null ? ctx.condenserTemp + 12 : ft != null ? ft + 15 : null;
-      paintPipe(r.hot, hg, on, 1.7);
-      paintPipe(r.cold, bo != null ? bo - 4 : null, on, 1.7);
-      paintPipe(r.bi, bi, brine, bd); paintPipe(r.bo, bo, brine, bd);
-      paintPipe(r.fo, ft, circ, cd); paintPipe(r.ri, rt, circ, cd);
-      r.ev.style.fill = tColor(bi != null && bo != null ? (bi + bo) / 2 : bi, 0.45) || '';
-      r.co.style.fill = tColor(ft != null && rt != null ? (ft + rt) / 2 : ft, 0.45) || '';
+      paintPipe(r.hot, hg, on, 1.7, 'refHot');
+      paintPipe(r.cold, bo != null ? bo - 4 : null, on, 1.7, 'refCold');
+      paintPipe(r.bi, bi, brine, bd, 'brineIn'); paintPipe(r.bo, bo, brine, bd, 'brineOut');
+      paintPipe(r.fo, ft, circ, cd, 'flow'); paintPipe(r.ri, rt, circ, cd, 'ret');
+      r.ev.style.fill = fillColor('brineOut', bi != null && bo != null ? (bi + bo) / 2 : bi, 0.45);
+      r.co.style.fill = fillColor('flow', ft != null && rt != null ? (ft + rt) / 2 : ft, 0.45);
       let n = 0;
       for (let i = 1; i <= 5; i++) {
         const spec = String(e['row' + i] || '').split('|');
@@ -806,8 +849,8 @@ const TYPES = {
     update(r, e) {
       const a = toBool(resolve(e.active)), d = pipeDur('brinePumpSpeed');
       const ti = toNum(resolve(e.brineIn)), to = toNum(resolve(e.brineOut));
-      r.cold.forEach((p) => paintPipe(p, to, a, d));
-      r.warm.forEach((p) => paintPipe(p, ti, a, d));
+      r.cold.forEach((p) => paintPipe(p, to, a, d, 'brineOut'));
+      r.warm.forEach((p) => paintPipe(p, ti, a, d, 'brineIn'));
     },
   },
   junction: {
@@ -845,18 +888,18 @@ function defaultLayout(circs, kind) {
     pipe(GL, 'out', BP, 'in', so);
     pipe(BP, 'out', HP, 'brineIn', so);
     pipe(HP, 'brineOut', GL, 'in', { ...so, temp: 'brineOut' });
-    add('value', 94, 372, { w: 130, prefix: 'Sole ein', bind: 'brineIn' });
-    add('value', 94, 402, { w: 130, prefix: 'Sole aus', bind: 'brineOut' });
-    add('value', 348, flowY - 42, { w: 110, prefix: 'VL', bind: 'flowTemp' });
-    add('value', 390, flowY + 108, { w: 110, prefix: 'RL', bind: 'returnTemp' });
+    add('value', 94, 372, { w: 140, prefix: 'Sole ein', bind: 'brineIn', mark: 'brineIn' });
+    add('value', 94, 402, { w: 140, prefix: 'Sole aus', bind: 'brineOut', mark: 'brineOut' });
+    add('value', 348, flowY - 42, { w: 120, prefix: 'VL', bind: 'flowTemp', mark: 'flow' });
+    add('value', 390, flowY + 108, { w: 120, prefix: 'RL', bind: 'returnTemp', mark: 'ret' });
     src = HP;
   } else {
     add('zone', 30, 26, { w: 300, h: 426, title: 'WÄRMEERZEUGER' });
     src = add('boiler', 50, 112);
     flowY = 180;
     add('value', 134, 118, { w: 130, prefix: 'Abgas', bind: 'exhaustTemp' });
-    add('value', 268, 138, { w: 120, prefix: 'VL', bind: 'flowTemp' });
-    add('value', 268, 392, { w: 120, prefix: 'RL', bind: 'returnTemp' });
+    add('value', 268, 138, { w: 130, prefix: 'VL', bind: 'flowTemp', mark: 'flow' });
+    add('value', 268, 392, { w: 130, prefix: 'RL', bind: 'returnTemp', mark: 'ret' });
   }
   add('zone', 530, 26, { w: 640, h: 426, title: 'HEIZKREISE' });
   add('zone', 500, 464, { w: 455, h: 386, title: 'WARMWASSER' });
@@ -886,10 +929,10 @@ function defaultLayout(circs, kind) {
       pipe(Vm, 'b', Pm, 'in', { temp: flow, active: act });
       pipe(Pm, 'out', Em, 'in', { temp: flow, active: act });
       add('value', x + 22, flowY + 20, { w: 130, prefix: 'Mischer', bind: `hc.${id}.valve`, unit: '%', dec: 0 });
-      add('value', x + 22, flowY + 58, { w: 120, prefix: 'VL', bind: flow });
+      add('value', x + 22, flowY + 58, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
     } else {
       pipe(Jf, 'auto', Em, 'in', { temp: flow, active: act });
-      add('value', x + 14, flowY + 40, { w: 120, prefix: 'VL', bind: flow });
+      add('value', x + 14, flowY + 40, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
     }
     const Jr = add('junction', x - 6, 424);
     pipe(Em, 'out', Jr, 'auto', { temp: 'ret', active: act });
@@ -982,6 +1025,7 @@ function buildAll() {
   for (const p of L.pipes) buildPipe(p);
   applyData();
   drawOverlay();
+  if (typeof renderLegend === 'function') renderLegend();
 }
 
 /* ---------- Anschlüsse & Routing */
@@ -1062,7 +1106,8 @@ function applyData() {
     r.g.classList.toggle('hidden', hid && !editing);
     r.g.classList.toggle('hidden-edit', hid && editing);
     const t = toNum(resolve(p.temp));
-    paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, toBool(resolve(p.active)), pipeDur(p.speed));
+    const role = p.role && p.role !== 'auto' ? (p.role === 'none' ? null : p.role) : inferRole(p.temp);
+    paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, toBool(resolve(p.active)), pipeDur(p.speed), role);
   }
 }
 
@@ -1075,6 +1120,7 @@ function render(s) {
   if (L && L.auto && !editing && sig !== L.sig && s.circuits && s.circuits.length) { L = defaultLayout(s.circuits, kindOf(s.values)); buildAll(); }
   lastCircSig = sig;
   applyData();
+  renderLegend();
   const v = s.values || {};
   let phase = 'Standby', cls = '';
   if (ctx.dhwOn && ctx.genOn) { phase = 'Warmwasserbereitung'; cls = 'dhw'; }
@@ -1180,6 +1226,26 @@ function renderRaw() {
 }
 $('rawFilter').addEventListener('input', renderRaw);
 $('rawBox').addEventListener('toggle', renderRaw);
+function renderLegend() {
+  const temp = colorMode === 'temp';
+  $('legTemp').hidden = !temp;
+  $('legRoles').hidden = temp;
+  const used = new Set();
+  if (L) {
+    for (const p of L.pipes) {
+      if (isHidden(byId[p.a.el]) || isHidden(byId[p.b.el]) || isHidden(p)) continue;
+      used.add(p.role && p.role !== 'auto' ? p.role : inferRole(p.temp));
+    }
+    for (const e of L.elements) { if (e.type === 'heatpump' || e.type === 'groundloop') { used.add('brineIn'); used.add('brineOut'); } if (e.type === 'tank') used.add('flow'); }
+  }
+  $('legRoles').innerHTML = LEGEND_ROLES.filter((k) => used.has(k)).map((k) => `<span class="leg"><span class="sw" style="background:${ROLES[k].c}"></span>${ROLES[k].n}</span>`).join('');
+  $('colorBtn').textContent = temp ? 'Farben: Medium' : 'Farben: Temperatur';
+}
+$('colorBtn').addEventListener('click', () => {
+  colorMode = colorMode === 'temp' ? 'medium' : 'temp';
+  try { localStorage.setItem('ems-colormode', colorMode); } catch (_) {}
+  renderLegend(); applyData();
+});
 $('zoom').addEventListener('click', () => {
   const on = $('schema').classList.toggle('zoom');
   $('zoom').textContent = on ? 'Verkleinern' : 'Vergrößern';
@@ -1509,6 +1575,7 @@ function fieldHtml(f, val) {
   return `<input class="inp" data-k="${f.k}" value="${esc(v)}">`;
 }
 const PIPE_FIELDS = [
+  { k: 'role', label: 'Medium', t: 'select', opts: [['auto', 'automatisch'], ...Object.entries(ROLES).map(([k, v]) => [k, v.n]), ['none', 'nur Temperatur']] },
   { k: 'temp', label: 'Temperatur', t: 'bind' }, { k: 'offset', label: 'Temp.-Versatz', t: 'num' },
   { k: 'active', label: 'Strömt wenn', t: 'bind' }, { k: 'speed', label: 'Tempo aus', t: 'bind' },
   { k: 'hideIf', label: 'Ausblenden ohne', t: 'bind' },

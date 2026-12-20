@@ -5,7 +5,7 @@
 Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API liest und die Heizungsanlage als **animiertes Schema live** darstellt.
 
 - Brenner mit Flamme (Größe nach Modulation), drehende Pumpen, Strömung in den Leitungen
-- Leitungen und Speicher nach Temperatur eingefärbt (Blau → Orange → Rot)
+- Leitungen nach Medium eingefärbt – **Vorlauf rot, Rücklauf blau**, Sole grün/türkis, Warmwasser orange, Solar gelb; ruhende Leitungen blass, strömende mit Animation. Werte-Chips tragen den passenden Farbpunkt. Per Knopf in der Legende umschaltbar auf Temperaturfarben (Blau → Orange → Rot)
 - 3-Wege-Ventil zeigt Heizbetrieb oder Warmwasserladung
 - Heizkreise automatisch (hc1–hc3): gemischt oder ungemischt, Heizkörper oder Fußboden
 - Warmwasserspeicher mit Zirkulation; Solar wird nur angezeigt, wenn Daten vorhanden sind
@@ -76,7 +76,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - **Element antippen** öffnet die Eigenschaften: Position, Größe, Datenbindungen, Titel, Stil, *Drehen 90°*, *Duplizieren*, *Nach vorne/hinten*, *Löschen*
 - **+ Element** fügt Kessel, Pumpe, 3-Wege-Ventil/Mischer, Speicher, Heizkörper/Fußboden, Kollektor, Heizkreis-Info, Messwert, Text, Bereich oder Abzweig hinzu
 - **Verbinden**: erst einen Anschluss, dann einen zweiten antippen – die Leitung wird automatisch rechtwinklig mit runden Bögen verlegt und folgt beim Verschieben
-- **Leitung antippen**: Temperatur- und Strömungsbindung, Temperaturversatz, *Abzweig einfügen*, *Richtung umkehren* (Strömungsrichtung der Animation), Verlauf über den Punkt in der Mitte verschieben
+- **Leitung antippen**: Medium (Vorlauf, Rücklauf, Sole …; „automatisch“ erkennt es an der Temperaturbindung), Temperatur- und Strömungsbindung, Temperaturversatz, *Abzweig einfügen*, *Richtung umkehren* (Strömungsrichtung der Animation), Verlauf über den Punkt in der Mitte verschieben
 - **Rückgängig** (Strg+Z), **Standard** (automatisches Layout), **Export/Import** als JSON
 - **Speichern** schreibt `config/layout.json`; ohne gespeichertes Layout passt sich das Standard-Layout automatisch an die vorhandenen Heizkreise an
 
@@ -101,3 +101,5 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 Die Zuordnungen für elektrische Leistung (`boiler.hpcurrpower`) und Heißgas (`boiler.hphotgas`) sind Annahmen – je nach Gerät und EMS-ESP-Version heißen die Werte anders oder fehlen. Unter „Rohdaten“ prüfen und ggf. in `config/mapping.json` anpassen. Ohne elektrische Leistung wird die Arbeitszahl aus den Energiezählern (`nrgtotal` / `nrgconstotal`) berechnet.
 
 ![Beispiel Erdwärmepumpe hell](docs/beispiel-erdwaermepumpe-light.png)
+
+![Beispiel Gaskessel](docs/beispiel-gaskessel-dark.png)
