@@ -232,6 +232,11 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 .hx{fill:var(--metal);stroke:var(--metal-b);stroke-width:1.5;transition:fill 1.5s}
 .xhalo{fill:none;stroke:var(--panel);stroke-width:19;stroke-linecap:butt}
 .hx-lbl{fill:var(--muted);font-size:12px;font-weight:650;letter-spacing:.3px}
+.liq{transition:fill 1.5s,opacity 1s}
+.vap{stroke-width:2.4!important;stroke-dasharray:.1 7!important}
+.vchev{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.35;transition:opacity .6s}
+.vchev.on{opacity:.8}
+.p-col.gas{stroke-dasharray:.1 4.2;stroke-linecap:round}
 .hx-zig{fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .heater-body{fill:var(--panel);stroke:var(--muted);stroke-width:1.8;transition:fill .5s,stroke .5s}
 .heater-zig{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
@@ -620,6 +625,141 @@ function hopOutline(hops, hr = 9) {
 }
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
+/* Wärmepumpe – Darstellungen nach dem Vorbild „Gefäß mit Rohrschlange“:
+   Verdampfer links / Verflüssiger rechts als Gefäß mit Kältemittel (Flüssigkeit unten, Dampf darüber),
+   Sole bzw. Heizwasser laufen außen um das Gefäß, oben Sauggas → Verdichter → Heißgas,
+   unten Flüssigkeit → Expansionsventil. style: schlange | wendel | kompakt */
+function splitHalf(pts) {
+  const L = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; }
+  let acc = 0;
+  for (let i = 0; i < L.length; i++) {
+    if (acc + L[i] >= tot / 2) {
+      const t = (tot / 2 - acc) / L[i], a = pts[i], b = pts[i + 1];
+      const m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      return [[...pts.slice(0, i + 1), m], [m, ...pts.slice(i + 1)]];
+    }
+    acc += L[i];
+  }
+  return [pts, pts];
+}
+function vesselPath(x, y, w, h, r) {
+  return `M${x + r},${y} H${x + w - r} A${r},${r} 0 0 1 ${x + w},${y + r} V${y + h - r} A${r},${r} 0 0 1 ${x + w - r},${y + h} H${x + r} A${r},${r} 0 0 1 ${x},${y + h - r} V${y + r} A${r},${r} 0 0 1 ${x + r},${y} Z`;
+}
+function liquidPath(x, top, w, bottom, r) {
+  return `M${x},${top} H${x + w} V${bottom - r} A${r},${r} 0 0 1 ${x + w - r},${bottom} H${x + r} A${r},${r} 0 0 1 ${x},${bottom - r} Z`;
+}
+function hpDraw2(g, e, style) {
+  const w = e.w, h = e.h, r = { v2: true, coilE: [], coilC: [], alpha: style === 'wendel' ? .75 : .25 };
+  el('rect', { width: w, height: h, rx: 16, class: 'boiler' }, g);
+  r.st = txt(g, w / 2, 24, 'mid', '');
+  const pin = Math.round(.36 * h), pout = Math.round(.7 * h);
+  const vw = style === 'kompakt' ? 40 : 46, vr = 12;
+  const cx1 = Math.max(44, Math.round(w * .2)), cx2 = w - cx1;
+  const vt = pin - 26, vb = pout + 34;
+  const yT = Math.max(57, vt - 22), yB = Math.min(h - 30, vb + 26);
+  const xa = cx1 - vw / 2 - 10, xb = cx1 + vw / 2 + 10;
+  // Rohrführung Sole (Verdampfer) – Verflüssiger gespiegelt und in Gegenrichtung (Rücklauf unten rein, Vorlauf oben raus)
+  let E, R = 14, fronts = [];
+  if (style === 'kompakt') E = [[0, pin], [xb, pin], [xb, pout], [0, pout]];
+  else if (style === 'wendel') {
+    const n = 3, s = (pout - pin) / n;
+    E = [[0, pin], [xa, pin]];
+    for (let i = 0; i < n; i++) {
+      E.push([xb, pin + i * s + s / 2], [xa, pin + (i + 1) * s]);
+      fronts.push([[xa, pin + i * s], [xb, pin + i * s + s / 2]]);
+    }
+    E.push([0, pout]); R = 5;
+  } else {
+    const s = (pout - pin) / 3;
+    E = [[0, pin], [xb, pin], [xb, pin + s], [xa, pin + s], [xa, pin + 2 * s], [xb, pin + 2 * s], [xb, pout], [0, pout]];
+    R = s / 2;
+  }
+  const mir = (P) => P.map(([x, y]) => [w - x, y]);
+  const C = mir(E).reverse();
+  const back = style === 'wendel' ? el('g', null, g) : g;     // Wendel: Rückseite liegt hinter dem Gefäß
+  const vessel = (cx, cls) => {
+    const x = cx - vw / 2;
+    const v = el('path', { d: vesselPath(x, vt, vw, vb - vt, vr), class: 'hx' + (cls ? ' ' + cls : '') }, g);
+    return { v, x };
+  };
+  if (style === 'wendel') {
+    // Rückseite zuerst, damit das Gefäß sie verdeckt
+    const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
+    r.coilE.push(innerPipe(back, rp(e1, R)), innerPipe(back, rp(e2, R)));
+    r.coilC.push(innerPipe(back, rp(c1, R)), innerPipe(back, rp(c2, R)));
+  }
+  const ve = vessel(cx1), vc = vessel(cx2);
+  r.ev = ve.v; r.co = vc.v;
+  // Kältemittel: Flüssigkeit unten, Dampf steigt (Verdampfer) bzw. kondensiert und fällt (Verflüssiger)
+  const lqE = vb - (vb - vt) * .24, lqC = vb - (vb - vt) * .3;
+  r.liqE = el('path', { d: liquidPath(ve.x, lqE, vw, vb, vr), class: 'liq' }, g);
+  r.liqC = el('path', { d: liquidPath(vc.x, lqC, vw, vb, vr), class: 'liq' }, g);
+  r.vap = [];
+  for (const dx of [-12, 0, 12]) {
+    r.vap.push(el('path', { d: `M${cx1 + dx},${lqE - 3} V${vt + 9}`, class: 'p-flow thin vap' }, g));
+    r.vap.push(el('path', { d: `M${cx2 + dx},${vt + 9} V${lqC - 3}`, class: 'p-flow thin vap' }, g));
+  }
+  r.chev = [];
+  for (const yy of [vt + 26, vt + 52]) {
+    r.chev.push(el('path', { d: `M${cx1 - 6},${yy + 3} L${cx1},${yy - 3} L${cx1 + 6},${yy + 3}`, class: 'vchev' }, g));
+    r.chev.push(el('path', { d: `M${cx2 - 6},${yy - 3} L${cx2},${yy + 3} L${cx2 + 6},${yy - 3}`, class: 'vchev' }, g));
+  }
+  // Kältekreis
+  r.suc = innerPipe(g, rp([[cx1, vt], [cx1, yT], [w / 2 - 22, yT]], 14), 'thin gas');
+  r.hot = innerPipe(g, rp([[w / 2 + 22, yT], [cx2, yT], [cx2, vt]], 14), 'thin gas');
+  r.liqHot = innerPipe(g, rp([[cx2, vb], [cx2, yB], [w / 2 + 12, yB]], 14), 'thin');
+  r.cold = innerPipe(g, rp([[w / 2 - 12, yB], [cx1, yB], [cx1, vb]], 14), 'thin');
+  // Sole / Heizwasser
+  if (style === 'wendel') {
+    for (const [i, f] of fronts.entries()) {
+      const first = (i + .5) / fronts.length < .5;
+      r.coilE.push(Object.assign(innerPipe(g, rp(f, 3)), { half: first ? 0 : 1 }));
+      r.coilC.push(Object.assign(innerPipe(g, rp(mir(f).reverse(), 3)), { half: first ? 1 : 0 }));
+    }
+    r.coilE[0].half = 0; r.coilE[1].half = 1; r.coilC[0].half = 0; r.coilC[1].half = 1;
+  } else {
+    const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
+    r.coilE.push(Object.assign(innerPipe(g, rp(e1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(e2, R)), { half: 1 }));
+    r.coilC.push(Object.assign(innerPipe(g, rp(c1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(c2, R)), { half: 1 }));
+  }
+  // Beschriftung, Verdichter, Expansionsventil
+  txt(g, 8, h - 9, 'hx-lbl', 'Verdampfer', 'start');
+  txt(g, w - 8, h - 9, 'hx-lbl', 'Verflüssiger', 'end');
+  txt(g, w / 2, yT + 38, 'hx-lbl', 'Verdichten');
+  txt(g, w / 2, yB - 16, 'hx-lbl', 'Entspannen');
+  r.comp = el('g', { class: 'comp', transform: `translate(${w / 2} ${yT})` }, g);
+  el('circle', { r: 23, class: 'comp-ring' }, r.comp);
+  el('circle', { r: 17, class: 'comp-body' }, r.comp);
+  el('path', { d: 'M-13,-9 L14,-4 M-13,9 L14,4', class: 'comp-line' }, r.comp);
+  const x = el('g', { class: 'xv', transform: `translate(${w / 2} ${yB})` }, g);
+  r.xvL = el('path', { d: 'M-12,-8 L0,0 L-12,8 Z' }, x); r.xvR = el('path', { d: 'M12,-8 L0,0 L12,8 Z' }, x);
+  // Werte (zweizeilig in der Mitte)
+  r.rows = [];
+  const top = yT + 58, step = Math.min(30, (yB - yT - 90) / 4);
+  for (let i = 0; i < 5; i++) r.rows.push({ l: txt(g, w / 2, top + i * step, 'sm', ''), v: txt(g, w / 2, top + i * step + 13, 'mid', '') });
+  r.rowTop = yT + 58; r.rowStep = step;
+  return r;
+}
+function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
+  for (const c of r.coilE) paintPipe(c, c.half ? bo : bi, brine, bd, c.half ? 'brineOut' : 'brineIn');
+  for (const c of r.coilC) paintPipe(c, c.half ? ft : rt, circ, cd, c.half ? 'flow' : 'ret');
+  paintPipe(r.suc, bo != null ? bo - 2 : null, on, 1.7, 'refCold');
+  paintPipe(r.hot, hg, on, 1.7, 'refHot');
+  paintPipe(r.liqHot, ft != null ? ft - 3 : null, on, 1.7, 'refHot');
+  paintPipe(r.cold, bo != null ? bo - 4 : null, on, 1.7, 'refCold');
+  const cCold = colorMode !== 'temp' ? ROLES.refCold.c : tColor(bo != null ? bo - 4 : null) || ROLES.refCold.c;
+  const cHot = colorMode !== 'temp' ? ROLES.refHot.c : tColor(hg) || ROLES.refHot.c;
+  r.liqE.style.fill = cCold; r.liqC.style.fill = cHot;
+  r.liqE.style.opacity = r.liqC.style.opacity = on ? .55 : .28;
+  r.vap.forEach((p, i) => { p.classList.toggle('on', on); p.style.stroke = i % 2 ? cHot : cCold; });
+  r.chev.forEach((p) => p.classList.toggle('on', on));
+  r.xvL.style.fill = on ? `color-mix(in srgb, ${cCold} 70%, var(--panel))` : '';
+  r.xvR.style.fill = on ? `color-mix(in srgb, ${cHot} 70%, var(--panel))` : '';
+  r.ev.style.fill = fillColor('brineOut', bi != null && bo != null ? (bi + bo) / 2 : bi, r.alpha);
+  r.co.style.fill = fillColor('flow', ft != null && rt != null ? (ft + rt) / 2 : ft, r.alpha);
+}
+
 function innerPipe(g, geo, cls) {
   if (!g._pl) g._pl = { b: el('g', null, g), c: el('g', null, g), f: el('g', null, g) };
   const k = cls ? ' ' + cls : '';
@@ -903,6 +1043,7 @@ const TYPES = {
       brineIn: 'brineIn', brineOut: 'brineOut', brineActive: 'brinePumpOn', circActive: 'pumpOn',
       row1: '', row2: '', row3: '', row4: '', row5: '' },
     fields: [
+      { k: 'style', label: 'Darstellung', t: 'select', opts: [['klassisch', 'Klassisch (Zylinder)'], ['schlange', 'Gefäß mit Rohrschlange'], ['wendel', 'Gefäß mit Wendel'], ['kompakt', 'Gefäß mit U-Rohr']] },
       { k: 'compressor', label: 'Kompressor an', t: 'bind' }, { k: 'condT', label: 'Heißgas', t: 'bind' },
       { k: 'flowT', label: 'Kondensator VL', t: 'bind' }, { k: 'retT', label: 'Kondensator RL', t: 'bind' },
       { k: 'circActive', label: 'Heizwasser strömt', t: 'bind' },
@@ -918,6 +1059,7 @@ const TYPES = {
       { id: 'ret', x: e.w, y: Math.round(.7 * e.h), d: 'r', n: 'Rücklauf (Kondensator)' },
     ],
     draw(g, e) {
+      if (e.style && e.style !== 'klassisch') return hpDraw2(g, e, e.style);
       const w = e.w, h = e.h, r = {};
       el('rect', { width: w, height: h, rx: 16, class: 'boiler' }, g);
       r.st = txt(g, w / 2, 24, 'mid', '');
@@ -973,12 +1115,15 @@ const TYPES = {
       const circ = toBool(resolve(e.circActive)), brine = toBool(resolve(e.brineActive));
       const cd = pipeDur('circSpeed'), bd = pipeDur('brinePumpSpeed');
       const hg = ct != null ? ct : ctx.condenserTemp != null ? ctx.condenserTemp + 12 : ft != null ? ft + 15 : null;
+      if (r.v2) hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd);
+      else {
       paintPipe(r.hot, hg, on, 1.7, 'refHot');
       paintPipe(r.cold, bo != null ? bo - 4 : null, on, 1.7, 'refCold');
       paintPipe(r.bi, bi, brine, bd, 'brineIn'); paintPipe(r.bo, bo, brine, bd, 'brineOut');
       paintPipe(r.fo, ft, circ, cd, 'flow'); paintPipe(r.ri, rt, circ, cd, 'ret');
       r.ev.style.fill = fillColor('brineOut', bi != null && bo != null ? (bi + bo) / 2 : bi, 0.45);
       r.co.style.fill = fillColor('flow', ft != null && rt != null ? (ft + rt) / 2 : ft, 0.45);
+      }
       let n = 0;
       for (let i = 1; i <= 5; i++) {
         const spec = String(e['row' + i] || '').split('|');
@@ -987,7 +1132,7 @@ const TYPES = {
         const row = r.rows[i - 1];
         if (!label || v === undefined || v === null || v === '') { row.l.textContent = ''; row.v.textContent = ''; continue; }
         const y = r.rowTop + n * r.rowStep; n++;
-        row.l.setAttribute('y', y); row.v.setAttribute('y', y);
+        row.l.setAttribute('y', y); row.v.setAttribute('y', r.v2 ? y + 13 : y);
         row.l.textContent = label;
         row.v.textContent = fmtAny(v, dec !== undefined && dec !== '' ? Number(dec) : 1) + (unit && numOf(v) != null ? ' ' + unit : '');
       }
@@ -1230,7 +1375,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.6.3';
+const UI_VERSION = '1.7.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
