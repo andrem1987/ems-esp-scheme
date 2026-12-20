@@ -422,10 +422,23 @@ function rotPt(px, py, cx, cy, rot) {
 }
 const f2 = (n) => Math.round(n * 100) / 100;
 // Polylinie mit weich gerundeten Ecken (tangentenstetig)
-function roundPath(pts, R = 18) {
+// hops: Punkte auf waagerechten Abschnitten, an denen die Leitung in einem Halbkreis
+// über eine kreuzende senkrechte Leitung springt (Leitungsbrücke wie im Schaltplan)
+function roundPath(pts, R = 18, hops, hopR = 9) {
   const P = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.5);
   if (P.length < 2) return '';
-  let d = `M${f2(P[0][0])},${f2(P[0][1])}`;
+  let d = `M${f2(P[0][0])},${f2(P[0][1])}`, cx = P[0][0], cy = P[0][1];
+  const lineTo = (tx, ty) => {
+    if (hops && hops.length && Math.abs(ty - cy) < 0.5) {
+      const dir = Math.sign(tx - cx);
+      if (dir) {
+        const hs = hops.filter((h) => Math.abs(h[1] - cy) < 0.5 && (h[0] - cx) * dir > hopR + 0.5 && (tx - h[0]) * dir > hopR + 0.5)
+          .sort((a, b) => (a[0] - b[0]) * dir);
+        for (const h of hs) d += ` L${f2(h[0] - dir * hopR)},${f2(cy)} A${hopR},${hopR} 0 0 ${dir > 0 ? 1 : 0} ${f2(h[0] + dir * hopR)},${f2(cy)}`;
+      }
+    }
+    d += ` L${f2(tx)},${f2(ty)}`; cx = tx; cy = ty;
+  };
   for (let i = 1; i < P.length - 1; i++) {
     const [x0, y0] = P[i - 1], [x1, y1] = P[i], [x2, y2] = P[i + 1];
     const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1);
@@ -434,10 +447,13 @@ function roundPath(pts, R = 18) {
     const bx = x1 + (x2 - x1) / l2 * r, by = y1 + (y2 - y1) / l2 * r;
     // Kreisbogen-Näherung über kubische Bézierkurve (k = 0.5523)
     const k = 0.5523;
-    d += ` L${f2(ax)},${f2(ay)} C${f2(ax + (x1 - ax) * k)},${f2(ay + (y1 - ay) * k)} ${f2(bx + (x1 - bx) * k)},${f2(by + (y1 - by) * k)} ${f2(bx)},${f2(by)}`;
+    lineTo(ax, ay);
+    d += ` C${f2(ax + (x1 - ax) * k)},${f2(ay + (y1 - ay) * k)} ${f2(bx + (x1 - bx) * k)},${f2(by + (y1 - by) * k)} ${f2(bx)},${f2(by)}`;
+    cx = bx; cy = by;
   }
   const L = P[P.length - 1];
-  return d + ` L${f2(L[0])},${f2(L[1])}`;
+  lineTo(L[0], L[1]);
+  return d;
 }
 // Wendel im Speicher: weiche Zickzacklinie
 function coilPts(xEnter, y1, y2, legs, xa, xb) {
@@ -522,7 +538,7 @@ function fmtAny(v, dec) {
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
 // Richtungspfeile entlang einer Polylinie (nur auf geraden Abschnitten, mit Abstand zu den Bögen)
-function arrowsPath(pts, size = 4.2, step = 90, edge = 22) {
+function arrowsPath(pts, size = 4.2, step = 90, edge = 22, hops) {
   let d = '';
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
@@ -532,30 +548,23 @@ function arrowsPath(pts, size = 4.2, step = 90, edge = 22) {
     const n = Math.max(1, Math.floor(usable / step));
     for (let k = 0; k < n; k++) {
       const t = edge + usable * (k + 0.5) / n, x = x0 + ux * t, y = y0 + uy * t;
+      if (hops && hops.some((h) => Math.hypot(h[0] - x, h[1] - y) < 20)) continue;
       const P = (dx, dy) => `${f2(x + dx * ux - dy * uy)},${f2(y + dx * uy + dy * ux)}`;
       d += `M${P(-size, -size * 1.15)} L${P(size * 0.7, 0)} L${P(-size, size * 1.15)} `;
     }
   }
   return d.trim();
 }
-const rp = (pts, R = 12) => ({ pts, R });
-// senkrechtes Brückenstück über eine waagerechte Leitung (innerhalb eines Elements)
-function innerBridge(g, x, y, cls) {
-  if (!g._ov) g._ov = el('g', null, g);
-  const k = cls ? ' ' + cls : '', d = `M${x},${y - 10} V${y + 10}`;
-  el('path', { d, class: 'xhalo', style: cls ? 'stroke-width:13' : '' }, g._ov);
-  el('path', { d, class: 'p-base' + k, 'stroke-linecap': 'butt' }, g._ov);
-  return { col: el('path', { d, class: 'p-col' + k, 'stroke-linecap': 'butt' }, g._ov), flow: el('path', { d: '' }, g._ov) };
-}
+const rp = (pts, R = 12, hops, hopR) => ({ pts, R, hops, hopR });
 // Zwei-Pass-Zeichnung: erst alle Konturen, dann alle Farben, dann die Strömung –
 // so überdeckt keine Kontur die Farbe einer anschließenden Leitung.
 function innerPipe(g, geo, cls) {
   if (!g._pl) g._pl = { b: el('g', null, g), c: el('g', null, g), f: el('g', null, g) };
   const k = cls ? ' ' + cls : '';
-  const d = typeof geo === 'string' ? geo : roundPath(geo.pts, geo.R);
+  const d = typeof geo === 'string' ? geo : roundPath(geo.pts, geo.R, geo.hops, geo.hopR);
   el('path', { d, class: 'p-base' + k }, g._pl.b);
   const col = el('path', { d, class: 'p-col' + k }, g._pl.c);
-  if (typeof geo !== 'string') el('path', { d: arrowsPath(geo.pts, cls === 'thin' ? 2.8 : 4.2, cls === 'thin' ? 60 : 90, cls === 'thin' ? 12 : 22), class: 'p-arrow' + k }, g._pl.c);
+  if (typeof geo !== 'string') el('path', { d: arrowsPath(geo.pts, cls === 'thin' ? 2.8 : 4.2, cls === 'thin' ? 60 : 90, cls === 'thin' ? 12 : 22, geo.hops), class: 'p-arrow' + k }, g._pl.c);
   return { col, flow: el('path', { d, class: 'p-flow' + k }, g._pl.f) };
 }
 const ACT = { none: 'Bereit', heating: 'Heizen', 'hot water': 'Warmwasser', cooling: 'Kühlen', pool: 'Pool', defrost: 'Abtauen' };
@@ -948,14 +957,12 @@ const TYPES = {
       const bottom = h - 20, r = { cold: [], warm: [] };
       // Kalt: Zuleitung -> Sammler -> alle Sonden abwärts; die rechte Sonde schließt nahtlos an den Sammler an
       const xr = xs[n - 1];
-      r.cold.push(innerPipe(g, rp([[42, 0], [42, yc], [xr - 7, yc], [xr - 7, bottom], [xr + 7, bottom], [xr + 7, bottom - 50]], 7), 'thin'));
+      // Die waagerechten Sammler springen in kleinen Bögen über die kreuzenden senkrechten Rohre
       for (const x of xs.slice(0, -1)) r.cold.push(innerPipe(g, rp([[x - 7, yc], [x - 7, bottom], [x + 7, bottom], [x + 7, bottom - 50]], 7), 'thin'));
-      // Warm: alle Sonden aufwärts -> Sammler -> Ableitung; die rechte Sonde geht nahtlos in den Sammler über
       for (const x of xs.slice(0, -1)) r.warm.push(innerPipe(g, rp([[x + 7, bottom - 50], [x + 7, yw]], 7), 'thin'));
-      r.warm.push(innerPipe(g, rp([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7), 'thin'));
-      // Brücken: aufsteigende Sondenrohre über den kalten Sammler, Zuleitung über den warmen Sammler
-      for (const x of xs.slice(0, -1)) r.warm.push(innerBridge(g, x + 7, yc, 'thin'));
-      r.cold.push(innerBridge(g, 42, yw));
+      r.cold.push(innerPipe(g, rp([[42, 0], [42, yc], [xr - 7, yc], [xr - 7, bottom], [xr + 7, bottom], [xr + 7, bottom - 50]], 7,
+        xs.slice(0, -1).map((x) => [x + 7, yc]), 6), 'thin'));
+      r.warm.push(innerPipe(g, rp([[xr + 7, bottom - 50], [xr + 7, yw], [14, yw], [14, 0]], 7, [[42, yw]], 6), 'thin'));
       return r;
     },
     update(r, e) {
@@ -1160,7 +1167,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.5.0';
+const UI_VERSION = '1.5.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1181,7 +1188,6 @@ const LpBase = el('g', null, svg);   // Konturen aller Leitungen (unter den Baut
 layers[1] = el('g', null, svg);
 const LpCol = el('g', null, svg);    // Farben aller Leitungen
 const LpFlow = el('g', null, svg);   // Strömungspunkte + Klickflächen
-const Lcross = el('g', null, svg);   // Brücken an Kreuzungen ohne Verbindung
 layers[3] = el('g', null, svg);
 layers[4] = el('g', null, svg);
 layers[2] = LpCol;
@@ -1312,6 +1318,13 @@ function geomPipe(p) {
   const d = gm ? roundPath(gm.pts) : '';
   for (const k of ['base', 'col', 'flow', 'hit']) r[k].setAttribute('d', d);
   r.arr.setAttribute('d', gm ? arrowsPath(gm.pts) : '');
+  scheduleGeo();
+}
+let geoPending = false;
+function scheduleGeo() {
+  if (geoPending) return;
+  geoPending = true;
+  requestAnimationFrame(() => { geoPending = false; computeCrossings(); });
 }
 const pipesOf = (id) => L.pipes.filter((p) => p.a.el === id || p.b.el === id);
 
@@ -1342,37 +1355,70 @@ function applyData() {
     const role = p.role && p.role !== 'auto' ? (p.role === 'none' ? null : p.role) : inferRole(p.temp);
     paintPipe(r, t != null ? t + (Number(p.offset) || 0) : null, toBool(resolve(p.active)), pipeDur(p.speed), role);
   }
-  for (const c of crossRefs) { const r = R.pipe[c.pid]; if (r) c.col.style.stroke = r.col.style.stroke; }
 }
 
-/* Kreuzungen: wo sich zwei Leitungen ohne Verbindung kreuzen, läuft die senkrechte mit
-   einer Lücke über die waagerechte (wie im Rohrleitungsplan) */
-let crossRefs = [];
+/* Feinschliff der Leitungsgeometrie für alle Leitungen:
+   1) Abzweig-Punkte mit genau zwei rechtwinklig anschließenden Leitungen werden als runder Bogen durchlaufen
+   2) Kreuzungen ohne Verbindung: die waagerechte Leitung springt in einem Halbkreis über die senkrechte */
 function computeCrossings() {
-  Lcross.replaceChildren(); crossRefs = [];
   if (!L) return;
-  const H = [], V = [], M = 16;
+  const P = {};
   for (const p of L.pipes) {
     const r = R.pipe[p.id];
-    if (!r || !r.gm || r.gs[1].classList.contains('hidden')) continue;
-    const pts = r.gm.pts;
-    for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-      if (Math.abs(y0 - y1) < .5) H.push({ id: p.id, y: y0, a: Math.min(x0, x1), b: Math.max(x0, x1) });
-      else if (Math.abs(x0 - x1) < .5) V.push({ id: p.id, x: x0, a: Math.min(y0, y1), b: Math.max(y0, y1) });
+    if (!r) continue;
+    P[p.id] = { p, r, pts: r.gm ? r.gm.pts.map((q) => [q[0], q[1]]) : null, hidden: r.gs[1].classList.contains('hidden'), hops: [] };
+  }
+  // 1) Bögen an Zwei-Wege-Abzweigen
+  const ends = {};
+  for (const id in P) {
+    const o = P[id];
+    if (!o.pts || o.hidden) continue;
+    for (const end of ['a', 'b']) {
+      const e = byId[o.p[end].el];
+      if (e && e.type === 'junction') (ends[e.id] = ends[e.id] || []).push({ o, end });
     }
   }
-  for (const v of V) for (const hz of H) {
-    if (v.id === hz.id) continue;
-    if (v.x <= hz.a + M || v.x >= hz.b - M || hz.y <= v.a + M || hz.y >= v.b - M) continue;
-    const g = el('g', { class: 'xover' }, Lcross);
-    const d = `M${v.x},${hz.y - 13} V${hz.y + 13}`;
-    el('path', { d, class: 'xhalo' }, g);
-    el('path', { d, class: 'p-base', 'stroke-linecap': 'butt' }, g);
-    const col = el('path', { d, class: 'p-col', 'stroke-linecap': 'butt' }, g);
-    crossRefs.push({ pid: v.id, col });
+  const out = (pts, end) => {
+    const p0 = end === 'a' ? pts[0] : pts[pts.length - 1], p1 = end === 'a' ? pts[1] : pts[pts.length - 2];
+    const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    return l > 0.5 ? { u: [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l], len: l, J: p0 } : null;
+  };
+  for (const jid in ends) {
+    const list = ends[jid];
+    if (list.length !== 2 || list[0].o === list[1].o) continue;
+    const [X, Y] = list;
+    const ox = out(X.o.pts, X.end), oy = out(Y.o.pts, Y.end);
+    if (!ox || !oy || Math.abs(ox.u[0] * oy.u[0] + ox.u[1] * oy.u[1]) > 0.1) continue;
+    const ext = Math.min(36, oy.len - 1);
+    if (ext < 8) continue;
+    const Pn = [ox.J[0] + oy.u[0] * ext, ox.J[1] + oy.u[1] * ext];
+    if (X.end === 'b') X.o.pts.push(Pn); else X.o.pts.unshift(Pn);
+    if (Y.end === 'a') Y.o.pts[0] = Pn; else Y.o.pts[Y.o.pts.length - 1] = Pn;
   }
-  for (const c of crossRefs) { const r = R.pipe[c.pid]; if (r) c.col.style.stroke = r.col.style.stroke; }
+  // 2) Kreuzungen -> Brückenbögen auf der waagerechten Leitung
+  const H = [], V = [], M = 14;
+  for (const id in P) {
+    const o = P[id];
+    if (!o.pts || o.hidden) continue;
+    for (let i = 1; i < o.pts.length; i++) {
+      const [x0, y0] = o.pts[i - 1], [x1, y1] = o.pts[i];
+      if (Math.abs(y0 - y1) < .5 && Math.abs(x0 - x1) > .5) H.push({ id, y: y0, a: Math.min(x0, x1), b: Math.max(x0, x1) });
+      else if (Math.abs(x0 - x1) < .5 && Math.abs(y0 - y1) > .5) V.push({ id, x: x0, a: Math.min(y0, y1), b: Math.max(y0, y1) });
+    }
+  }
+  for (const h of H) for (const v of V) {
+    if (h.id === v.id) continue;
+    if (v.x <= h.a + M || v.x >= h.b - M || h.y <= v.a + M || h.y >= v.b - M) continue;
+    P[h.id].hops.push([v.x, h.y]);
+  }
+  // 3) Pfade setzen; Leitungen mit Brücken nach oben legen
+  for (const id in P) {
+    const o = P[id];
+    const d = o.pts ? roundPath(o.pts, 18, o.hops) : '';
+    for (const k of ['base', 'col', 'flow', 'hit']) o.r[k].setAttribute('d', d);
+    o.r.arr.setAttribute('d', o.pts ? arrowsPath(o.pts, 4.2, 90, 22, o.hops) : '');
+    if (o.hops.length) { LpCol.appendChild(o.r.gs[1]); LpFlow.appendChild(o.r.gs[2]); }
+  }
 }
 
 /* ================================================================ Seite (KPIs, Details) */
