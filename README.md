@@ -85,6 +85,8 @@ Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_L
 
 **Kreuzungen:** Wo sich zwei Leitungen ohne Verbindung kreuzen, springt standardmäßig die waagerechte in einem Bogen über die senkrechte. Bei einer Leitung lässt sich unter *Bei Kreuzungen* festlegen, dass sie selbst springt (auch senkrecht) oder die andere Leitung springt.
 
+**T-Stücke:** Verlassen zwei Leitungen einen Abzweig in dieselbe Richtung und liegen ein Stück übereinander, mündet die kürzere automatisch mit einem T-Stück in die andere. Das gemeinsame Stück zeigt die Strömung der Leitung, die gerade strömt.
+
 ## Schaltprotokoll
 
 Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Zu jedem Eintrag gehören:

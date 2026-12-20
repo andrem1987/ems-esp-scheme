@@ -1230,7 +1230,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.6.2';
+const UI_VERSION = '1.6.3';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1474,6 +1474,25 @@ function computeCrossings() {
     const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
     return l > 0.5 ? { u: [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l], len: l, J: p0 } : null;
   };
+  // 0) T-Stücke: Zwei Leitungen verlassen einen Abzweig in derselben Richtung und liegen ein Stück
+  //    übereinander. Die kürzere („Einmünder“) endet dort, wo sie auf die andere trifft, als T-Stück;
+  //    das gemeinsame Stück zeichnet sie nur noch als Überlagerung (sichtbar, wenn nur sie strömt).
+  const tees = [];
+  for (const jid in ends) {
+    const list = ends[jid].map((x) => ({ ...x, d: out(x.o.pts, x.end) })).filter((x) => x.d);
+    const used = new Set();
+    for (const A of list) for (const B of list) {
+      if (A === B || A.o === B.o || used.has(A.o) || used.has(B.o)) continue;
+      if (A.d.u[0] * B.d.u[0] + A.d.u[1] * B.d.u[1] < 0.99 || A.d.len > B.d.len - 4) continue;
+      const pts = A.o.pts;
+      if (pts.length < 3) continue;        // Einmünder braucht einen Knick, um abzubiegen
+      const T = A.end === 'a' ? pts[1] : pts[pts.length - 2];
+      if (A.end === 'a') pts.shift(); else pts.pop();
+      used.add(A.o);
+      tees.push({ j: A.o, run: B.o, T, J: A.d.J });
+      ends[jid] = ends[jid].filter((x) => x.o !== A.o);
+    }
+  }
   for (const jid in ends) {
     // Alle Leitungen eines Abzweigs nach ihrer Abgangsrichtung gruppieren. Gibt es nur zwei
     // rechtwinklige Richtungen (z. B. zwei übereinanderliegende Rücklaufleitungen + eine nach oben),
@@ -1528,13 +1547,29 @@ function computeCrossings() {
     if (vert) { P[v.id].hops.push([v.x, h.y, 'v']); pipeRel.hop.push([v.id, h.id]); }
     else { P[h.id].hops.push([v.x, h.y]); pipeRel.hop.push([h.id, v.id]); }
   }
+  // Gemeinsames Stück der T-Stücke: Verlauf der durchgehenden Leitung ab dem T bis zu ihrem Abzweig-Ende
+  const onSeg = (p, a, b) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) < 0.6
+    && p[0] >= Math.min(a[0], b[0]) - 0.6 && p[0] <= Math.max(a[0], b[0]) + 0.6 && p[1] >= Math.min(a[1], b[1]) - 0.6 && p[1] <= Math.max(a[1], b[1]) + 0.6;
+  for (const t of tees) {
+    let rp_ = t.run.pts;
+    // durchgehende Leitung so ausrichten, dass ihr Abzweig-Ende hinten liegt
+    const near = (q) => Math.hypot(q[0] - t.J[0], q[1] - t.J[1]);
+    if (near(rp_[0]) < near(rp_[rp_.length - 1])) rp_ = rp_.slice().reverse();
+    let trunk = null;
+    for (let i = rp_.length - 2; i >= 0; i--) if (onSeg(t.T, rp_[i], rp_[i + 1])) { trunk = [t.T, ...rp_.slice(i + 1)]; break; }
+    t.j.trunk = trunk || [t.T, t.J];
+    t.j.trunkHops = t.run.hops.filter((h) => t.j.trunk.some((q, i) => i && onSeg(h, t.j.trunk[i - 1], q)));
+    pipeRel.over.push([t.j.p.id, t.run.p.id]);
+    if (t.j.trunkHops.length) for (const [top, low] of pipeRel.hop.slice()) if (top === t.run.p.id) pipeRel.hop.push([t.j.p.id, low]);
+  }
   // 3) Pfade setzen; Leitungen mit Brücken nach oben legen
   for (const id in P) {
     const o = P[id];
-    const d = o.pts ? roundPath(o.pts, 18, o.hops) : '';
+    let d = o.pts ? roundPath(o.pts, 18, o.hops) : '';
+    if (o.trunk && d) d += ' ' + roundPath(o.trunk, 18, o.trunkHops);
     for (const k of ['base', 'col', 'flow', 'hit']) o.r[k].setAttribute('d', d);
     o.r.arr.setAttribute('d', o.pts ? arrowsPath(o.pts, 4.2, 90, 22, o.hops) : '');
-    o.r.hb.setAttribute('d', o.pts ? hopOutline(o.hops) : '');
+    o.r.hb.setAttribute('d', o.pts ? hopOutline([...o.hops, ...(o.trunkHops || [])]) : '');
   }
   orderPipes();
 }
