@@ -27,6 +27,8 @@ cfg.demo = truthy(env.DEMO) || !cfg.host;
 cfg.demoType = /^(hp|heatpump|wp|waermepumpe|wärmepumpe)$/i.test(env.DEMO_TYPE || '') ? 'heatpump' : 'boiler';
 const baseUrl = cfg.host && !/^https?:\/\//i.test(cfg.host) ? 'http://' + cfg.host : cfg.host;
 const PUBLIC = path.join(__dirname, 'public');
+let APP_VERSION = '?';
+try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version; } catch (_) {}
 const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -389,6 +391,7 @@ function publicState() {
     dhwCurrent: dhwCurrentPublic(),
     dhwLogRev: dhwLog.length ? `${dhwLog.length}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
+    version: APP_VERSION,
     mode: cfg.demo ? 'demo' : 'live',
     interval: cfg.demo ? 2000 : cfg.interval,
     source: cfg.demo ? null : baseUrl,
@@ -533,7 +536,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(cfg.port, () => {
-  log(`EMS-ESP Heizungs-Schema läuft auf Port ${cfg.port}`);
+  log(`EMS-ESP Heizungs-Schema ${APP_VERSION} läuft auf Port ${cfg.port}`);
   log(cfg.demo ? `DEMO-Modus aktiv (${cfg.demoType === 'heatpump' ? 'Erdwärmepumpe' : 'Gaskessel'})`
     : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
   tick();
