@@ -116,6 +116,8 @@ body[data-view=log] .logwrap{max-height:none}
 .logtable .dim{color:var(--muted);font-weight:400}
 footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 26px}
 /* Editor */
+.editing .toolbar{position:sticky;top:var(--hdr,62px);z-index:15;background:var(--panel);margin:-10px -10px 8px;padding:10px 10px 10px;border-radius:18px 18px 0 0}
+body.editing main > :not(#schema):not(#err){display:none!important}
 .toolbar{display:none;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 4px 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
 .editing .toolbar{display:flex}
 .toolbar .sep{width:1px;height:24px;background:var(--border);margin:0 2px}
@@ -261,6 +263,7 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 2
     <div class="toolbar">
       <select id="addSel" title="Element hinzufügen"><option value="">+ Element</option></select>
       <button class="iconbtn" id="connBtn" title="Zwei Anschlüsse nacheinander antippen">Verbinden</button>
+      <button class="iconbtn" id="multiBtn" title="Mehrere Elemente auswählen (oder Strg/Cmd gedrückt halten)">Mehrfach</button>
       <button class="iconbtn" id="undoBtn" title="Rückgängig (Strg+Z)">Rückgängig</button>
       <label><input type="checkbox" id="snapChk" checked> Raster</label>
       <span class="sep"></span>
@@ -1253,19 +1256,19 @@ function junctionPort(e, pid, other) {
 function route(A, B, mid) {
   const ah = A.d === 'l' || A.d === 'r', bh = B.d === 'l' || B.d === 'r';
   if (ah && bh) {
-    if (Math.abs(A.y - B.y) < 0.5) return { pts: [[A.x, A.y], [B.x, B.y]] };
+    if (Math.abs(A.y - B.y) <= 4) return { pts: [[A.x, A.y], [B.x, A.y]] };   // Mini-Versatz: gerade ziehen
     const mx = mid != null ? mid : (A.x + B.x) / 2;
     return { pts: [[A.x, A.y], [mx, A.y], [mx, B.y], [B.x, B.y]], axis: 'x', mid: mx };
   }
   if (!ah && !bh) {
-    if (Math.abs(A.x - B.x) < 0.5) return { pts: [[A.x, A.y], [B.x, B.y]] };
+    if (Math.abs(A.x - B.x) <= 4) return { pts: [[A.x, A.y], [A.x, B.y]] };
     const my = mid != null ? mid : (A.y + B.y) / 2;
     return { pts: [[A.x, A.y], [A.x, my], [B.x, my], [B.x, B.y]], axis: 'y', mid: my };
   }
   if (ah) return { pts: [[A.x, A.y], [B.x, A.y], [B.x, B.y]] };
   return { pts: [[A.x, A.y], [A.x, B.y], [B.x, B.y]] };
 }
-function pipeGeom(p) {
+function pipeEnds(p) {
   const ea = byId[p.a.el], eb = byId[p.b.el];
   if (!ea || !eb) return null;
   let A = ea.type !== 'junction' ? portWorld(ea, p.a.port) : null;
@@ -1274,7 +1277,26 @@ function pipeGeom(p) {
   const ca = A ? [A.x, A.y] : center(ea), cb = B ? [B.x, B.y] : center(eb);
   if (!A) A = junctionPort(ea, p.a.port, cb);
   if (!B) B = junctionPort(eb, p.b.port, ca);
-  return route(A, B, p.mid);
+  return { A, B };
+}
+function pipeGeom(p) {
+  const ends = pipeEnds(p);
+  return ends ? route(ends.A, ends.B, p.mid) : null;
+}
+// Magnet: verschiebt ein Element so, dass eine fast gerade Leitung exakt gerade wird
+function magnet(e, maxOff = 15) {
+  let bx = null, by = null;
+  for (const p of pipesOf(e.id)) {
+    if (p.a.el === p.b.el) continue;
+    const ends = pipeEnds(p);
+    if (!ends) continue;
+    const { A, B } = ends, isA = p.a.el === e.id;
+    const ah = A.d === 'l' || A.d === 'r', bh = B.d === 'l' || B.d === 'r';
+    if (ah && bh) { const d = isA ? B.y - A.y : A.y - B.y; if (Math.abs(d) > .01 && Math.abs(d) < maxOff && (by == null || Math.abs(d) < Math.abs(by))) by = d; }
+    if (!ah && !bh) { const d = isA ? B.x - A.x : A.x - B.x; if (Math.abs(d) > .01 && Math.abs(d) < maxOff && (bx == null || Math.abs(d) < Math.abs(bx))) bx = d; }
+  }
+  if (bx != null) e.x = Math.round((e.x + bx) * 10) / 10;
+  if (by != null) e.y = Math.round((e.y + by) * 10) / 10;
 }
 function geomPipe(p) {
   const r = R.pipe[p.id];
@@ -1497,7 +1519,8 @@ $('zoom').addEventListener('click', () => {
 
 /* ================================================================ Editor */
 let editing = false;
-let sel = null;          // {kind:'el'|'pipe', id}
+let sel = null;          // {kind:'el'|'pipe'|'multi', id}
+let multi = [], multiTouch = false;   // Mehrfachauswahl (Strg/Cmd + Klick)
 let connectMode = false, connectFrom = null;
 let history = [], editStart = null, drag = null;
 let backend = false, editProtected = false, editToken = null;
@@ -1512,7 +1535,7 @@ function setEditing(on) {
   $('schema').classList.toggle('editing', on);
   $('editBtn').classList.toggle('active', on);
   svg.style.touchAction = on ? 'none' : '';
-  sel = null; connectMode = false; connectFrom = null;
+  sel = null; multi = []; connectMode = false; connectFrom = null;
   $('connBtn').classList.remove('active');
   if (on) { editStart = snapshot(); history = []; refreshBindList(); toast('Elemente ziehen · Ecke unten rechts = Größe · Leitung antippen = Eigenschaften'); }
   renderProps();
@@ -1538,6 +1561,15 @@ const snap = (v, g = 10) => (snapOn() ? Math.round(v / g) * g : Math.round(v));
 function drawOverlay() {
   Ledit.replaceChildren();
   if (!editing) return;
+  if (sel && sel.kind === 'multi') {
+    for (const id of multi) {
+      const e = byId[id];
+      if (!e) continue;
+      const [x0, y0] = rotPt(e.x, e.y, e.x + e.w / 2, e.y + e.h / 2, e.rot || 0);
+      const [x1, y1] = rotPt(e.x + e.w, e.y + e.h, e.x + e.w / 2, e.y + e.h / 2, e.rot || 0);
+      el('rect', { x: Math.min(x0, x1) - 4, y: Math.min(y0, y1) - 4, width: Math.abs(x1 - x0) + 8, height: Math.abs(y1 - y0) + 8, rx: 6, class: 'selbox' }, Ledit);
+    }
+  }
   if (sel && sel.kind === 'el' && byId[sel.id]) {
     const e = byId[sel.id];
     const [x0, y0] = rotPt(e.x, e.y, e.x + e.w / 2, e.y + e.h / 2, e.rot || 0);
@@ -1584,11 +1616,24 @@ svg.addEventListener('pointerdown', (ev) => {
     const pg = t.closest && t.closest('[data-pid]');
     if (g) {
       const e = byId[g.dataset.id];
-      sel = { kind: 'el', id: e.id };
-      drag = { mode: 'move', e, sx: px, sy: py, ox: e.x, oy: e.y, before: snapshot(), moved: false };
+      if (ev.ctrlKey || ev.metaKey || multiTouch) {
+        // Mehrfachauswahl umschalten
+        if (!multi.length && sel && sel.kind === 'el' && sel.id !== e.id) multi = [sel.id];
+        const i = multi.indexOf(e.id);
+        if (i >= 0) multi.splice(i, 1); else multi.push(e.id);
+        sel = multi.length > 1 ? { kind: 'multi' } : multi.length === 1 ? { kind: 'el', id: multi[0] } : null;
+        if (multi.length < 2) multi = [];
+      } else if (multi.length > 1 && multi.includes(e.id)) {
+        drag = { mode: 'group', e, ids: [...multi], orig: multi.map((id) => [byId[id].x, byId[id].y]),
+          sx: px, sy: py, ox: e.x, oy: e.y, before: snapshot() };
+      } else {
+        multi = [];
+        sel = { kind: 'el', id: e.id };
+        drag = { mode: 'move', e, sx: px, sy: py, ox: e.x, oy: e.y, before: snapshot(), moved: false };
+      }
     } else if (pg) {
-      sel = { kind: 'pipe', id: pg.dataset.pid };
-    } else sel = null;
+      multi = []; sel = { kind: 'pipe', id: pg.dataset.pid };
+    } else { multi = []; sel = null; }
     renderProps();
     drawOverlay();
   }
@@ -1602,8 +1647,21 @@ svg.addEventListener('pointermove', (ev) => {
     if (nx === drag.e.x && ny === drag.e.y) return;
     drag.moved = true;
     drag.e.x = nx; drag.e.y = ny;
+    if (snapOn()) magnet(drag.e);
     R.el[drag.e.id].g.setAttribute('transform', elTransform(drag.e));
     for (const p of pipesOf(drag.e.id)) geomPipe(p);
+    computeCrossings();
+  } else if (drag.mode === 'group') {
+    const dx = snap(drag.ox + px - drag.sx) - drag.ox, dy = snap(drag.oy + py - drag.sy) - drag.oy;
+    const touched = new Set();
+    drag.ids.forEach((id, i) => {
+      const e = byId[id];
+      if (!e) return;
+      e.x = drag.orig[i][0] + dx; e.y = drag.orig[i][1] + dy;
+      R.el[id].g.setAttribute('transform', elTransform(e));
+      for (const p of pipesOf(id)) touched.add(p);
+    });
+    touched.forEach(geomPipe);
     computeCrossings();
   } else if (drag.mode === 'resize') {
     const e = drag.e;
@@ -1635,16 +1693,19 @@ svg.addEventListener('pointercancel', endDrag);
 document.addEventListener('keydown', (ev) => {
   if (!editing || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { undo(); ev.preventDefault(); return; }
-  if (ev.key === 'Escape') { connectMode = false; connectFrom = null; $('connBtn').classList.remove('active'); sel = null; renderProps(); drawOverlay(); return; }
+  if (ev.key === 'Escape') { connectMode = false; connectFrom = null; $('connBtn').classList.remove('active'); sel = null; multi = []; renderProps(); drawOverlay(); return; }
   if (!sel) return;
   if (ev.key === 'Delete' || ev.key === 'Backspace') { deleteSel(); ev.preventDefault(); return; }
-  if (sel.kind === 'el' && ev.key.startsWith('Arrow')) {
-    const e = byId[sel.id], st = ev.shiftKey ? 10 : 1, before = snapshot();
-    if (ev.key === 'ArrowLeft') e.x -= st; if (ev.key === 'ArrowRight') e.x += st;
-    if (ev.key === 'ArrowUp') e.y -= st; if (ev.key === 'ArrowDown') e.y += st;
-    R.el[e.id].g.setAttribute('transform', elTransform(e));
-    for (const p of pipesOf(e.id)) geomPipe(p);
-    commit(before); renderProps(); drawOverlay(); ev.preventDefault();
+  if ((sel.kind === 'el' || sel.kind === 'multi') && ev.key.startsWith('Arrow')) {
+    const ids = sel.kind === 'multi' ? multi : [sel.id], st = ev.shiftKey ? 10 : 1, before = snapshot();
+    for (const id of ids) {
+      const e = byId[id];
+      if (ev.key === 'ArrowLeft') e.x -= st; if (ev.key === 'ArrowRight') e.x += st;
+      if (ev.key === 'ArrowUp') e.y -= st; if (ev.key === 'ArrowDown') e.y += st;
+      R.el[e.id].g.setAttribute('transform', elTransform(e));
+      for (const p of pipesOf(e.id)) geomPipe(p);
+    }
+    computeCrossings(); commit(before); renderProps(); drawOverlay(); ev.preventDefault();
   }
 });
 
@@ -1652,9 +1713,16 @@ document.addEventListener('keydown', (ev) => {
 function undo() {
   if (!history.length) { toast('Nichts zum Rückgängigmachen'); return; }
   L = JSON.parse(history.pop());
-  sel = null; buildAll(); renderProps();
+  sel = null; multi = []; buildAll(); renderProps();
 }
 $('undoBtn').addEventListener('click', undo);
+$('multiBtn').addEventListener('click', () => {
+  multiTouch = !multiTouch;
+  $('multiBtn').classList.toggle('active', multiTouch);
+  toast(multiTouch ? 'Mehrfachauswahl: Elemente nacheinander antippen' : 'Mehrfachauswahl aus');
+});
+const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px');
+window.addEventListener('resize', setHdr); setHdr();
 
 function uid(prefix) {
   let i = 1;
@@ -1701,12 +1769,13 @@ function onPortClick(elId, port) {
 function deleteSel() {
   if (!sel) return;
   const before = snapshot();
-  if (sel.kind === 'el') {
-    L.elements = L.elements.filter((e) => e.id !== sel.id);
-    L.pipes = L.pipes.filter((p) => p.a.el !== sel.id && p.b.el !== sel.id);
+  const ids = sel.kind === 'multi' ? new Set(multi) : sel.kind === 'el' ? new Set([sel.id]) : null;
+  if (ids) {
+    L.elements = L.elements.filter((e) => !ids.has(e.id));
+    L.pipes = L.pipes.filter((p) => !ids.has(p.a.el) && !ids.has(p.b.el));
   } else L.pipes = L.pipes.filter((p) => p.id !== sel.id);
   commit(before);
-  sel = null; buildAll(); renderProps();
+  sel = null; multi = []; buildAll(); renderProps();
 }
 function duplicateSel() {
   if (!sel || sel.kind !== 'el') return;
@@ -1830,6 +1899,12 @@ function renderProps() {
   const box = $('props');
   if (!editing || !sel) { box.classList.remove('show'); box.innerHTML = ''; return; }
   let html = '';
+  if (sel.kind === 'multi') {
+    html = `<h4>${multi.length} Elemente ausgewählt<button class="x" data-act="close" title="Auswahl aufheben">×</button></h4>
+      <div class="sub">Strg/Cmd + Klick fügt hinzu oder entfernt. Ein markiertes Element ziehen verschiebt alle.</div>
+      <div class="pbtns"><button class="iconbtn" data-act="alignH">Waagerecht ausrichten</button><button class="iconbtn" data-act="alignV">Senkrecht ausrichten</button><button class="iconbtn danger" data-act="del">Löschen</button></div>`;
+    box.innerHTML = html; box.classList.add('show'); return;
+  }
   if (sel.kind === 'el') {
     const e = byId[sel.id];
     if (!e) { box.classList.remove('show'); return; }
@@ -1878,7 +1953,20 @@ $('props').addEventListener('click', (ev) => {
   const a = ev.target.closest('[data-act]');
   if (!a) return;
   const act = a.dataset.act;
-  if (act === 'close') { sel = null; renderProps(); drawOverlay(); }
+  if (act === 'close') { sel = null; multi = []; renderProps(); drawOverlay(); }
+  else if (act === 'alignH' || act === 'alignV') {
+    // an der Mitte des zuerst gewählten Elements ausrichten
+    const before = snapshot(), ref = byId[multi[0]];
+    const cx = ref.x + ref.w / 2, cy = ref.y + ref.h / 2, touched = new Set();
+    for (const id of multi.slice(1)) {
+      const e = byId[id];
+      if (act === 'alignH') e.y = cy - e.h / 2; else e.x = cx - e.w / 2;
+      R.el[id].g.setAttribute('transform', elTransform(e));
+      for (const p of pipesOf(id)) touched.add(p);
+    }
+    for (const p of pipesOf(ref.id)) touched.add(p);
+    touched.forEach(geomPipe); computeCrossings(); commit(before); drawOverlay();
+  }
   else if (act === 'del') deleteSel();
   else if (act === 'dup') duplicateSel();
   else if (act === 'rot') rotateSel();

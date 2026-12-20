@@ -81,6 +81,9 @@ Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_L
 Oben rechts auf **Bearbeiten** tippen. Dann:
 
 - **Element ziehen** zum Verschieben (Raster 10 px, abschaltbar), **Ecke unten rechts** für die Größe, Pfeiltasten zum Feinjustieren (Umschalt = 10 px)
+- **Magnet**: Ist eine Leitung fast gerade (Versatz < 15 px), rastet das Element beim Ziehen so ein, dass sie exakt gerade wird (abschalten mit „Raster“). Versätze bis 4 px werden ohnehin gerade gezeichnet
+- **Mehrfachauswahl**: mit gedrückter **Strg** (Mac: Cmd) weitere Elemente anklicken – oder Knopf „Mehrfach“ (Touch). Ein markiertes Element ziehen verschiebt alle; Pfeiltasten, „Waagerecht/Senkrecht ausrichten“ (an der Mitte des zuerst gewählten Elements) und Löschen wirken auf die ganze Auswahl
+- Die Werkzeugleiste bleibt im Bearbeitungsmodus oben stehen; andere Bereiche der Seite sind währenddessen ausgeblendet
 - **Element antippen** öffnet die Eigenschaften: Position, Größe, Datenbindungen, Titel, Stil, *Drehen 90°*, *Duplizieren*, *Nach vorne/hinten*, *Löschen*
 - **+ Element** fügt Kessel, Pumpe, 3-Wege-Ventil/Mischer, Speicher, Heizkörper/Fußboden, Kollektor, Heizkreis-Info, Messwert, Text, Bereich oder Abzweig hinzu
 - **Verbinden**: erst einen Anschluss, dann einen zweiten antippen – die Leitung wird automatisch rechtwinklig mit runden Bögen verlegt und folgt beim Verschieben
