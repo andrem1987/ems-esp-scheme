@@ -32,6 +32,7 @@ try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.jso
 const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const { createTracker } = require('./events');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -318,6 +319,8 @@ try { dhwLog = JSON.parse(fs.readFileSync(dhwLogFile, 'utf8')); if (!Array.isArr
 let dhwCur = null, dhwLastTs = null, dhwPrevGen = false;
 const round = (x, d = 1) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
 
+const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
+
 function saveDhwLog() {
   try {
     fs.mkdirSync(logDir, { recursive: true });
@@ -389,6 +392,7 @@ function publicState() {
   return {
     ...state,
     dhwCurrent: dhwCurrentPublic(),
+    eventsRev: events.rev(),
     dhwLogRev: dhwLog.length ? `${dhwLog.length}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
     version: APP_VERSION,
@@ -410,6 +414,7 @@ async function tick() {
     const { values, circuits } = resolve(r.raw);
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
     try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
+    try { events.track(values, circuits, state.ts); } catch (e) { log('Schaltprotokoll: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }
@@ -498,6 +503,19 @@ const server = http.createServer((req, res) => {
 
   if (p === '/healthz') return sendJson(res, 200, { ok: true, ems: state.ok });
   if (p === '/api/layout') return handleLayout(req, res);
+  if (p === '/api/logs/events.csv') {
+    res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="schaltprotokoll.csv"' });
+    return res.end(events.csv());
+  }
+  if (p === '/api/logs/events') {
+    if (req.method === 'DELETE') {
+      if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort erforderlich' });
+      events.clear(); log('Schaltprotokoll geleert.');
+      return sendJson(res, 200, { ok: true });
+    }
+    const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
+    return sendJson(res, 200, { entries: events.list(limit), total: events.total() });
+  }
   if (p === '/api/logs/dhw.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warmwasser-protokoll.csv"' });
     return res.end(dhwCsv());

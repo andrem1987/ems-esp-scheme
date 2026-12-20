@@ -1,0 +1,283 @@
+'use strict';
+/*
+ * Schaltprotokoll: erkennt, wann Kompressor/Brenner, Heizstab, Pumpen, Ventile und Mischer
+ * schalten, und hält zu jedem Schaltvorgang fest,
+ *   - welche Ursache sich aus den Daten ableiten lässt und
+ *   - auf welchen Messwerten diese Ableitung beruht (Momentaufnahme zum Schaltzeitpunkt).
+ * EMS-ESP liefert keine Begründungen der Regelung – die Ursache wird aus den Werten abgeleitet
+ * und ist entsprechend gekennzeichnet.
+ */
+
+const f = (x, d = 1) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x).toFixed(d).replace('.', ','));
+const t = (x) => (f(x) == null ? '–' : `${f(x)} °C`);
+const has = (...xs) => xs.every((x) => x != null && Number.isFinite(Number(x)));
+
+const ACT = { none: 'Bereit', heating: 'Heizen', 'hot water': 'Warmwasser', cooling: 'Kühlen', pool: 'Pool', defrost: 'Abtauen' };
+const actName = (a) => (a == null || a === '' ? null : ACT[String(a).toLowerCase()] || String(a));
+
+// Bezeichnung + Einheit der Werte, die als Datengrundlage gespeichert werden
+const LABEL = {
+  outdoorTemp: ['Außen', '°C'], flowTemp: ['Vorlauf', '°C'], flowSet: ['Vorlauf-Soll', '°C'], returnTemp: ['Rücklauf', '°C'],
+  dhwTemp: ['Speicher', '°C'], dhwSet: ['Warmwasser-Soll', '°C'], tankBottomTemp: ['Speicher unten', '°C'],
+  collectorTemp: ['Kollektor', '°C'], hpActivity: ['Betriebsart', ''], hpCompSpeed: ['Verdichter', '%'],
+  brineIn: ['Sole ein', '°C'], brineOut: ['Sole aus', '°C'], hpPower: ['Wärmeleistung', 'kW'], hpElecPower: ['el. Leistung', 'W'],
+  hpCircSpeed: ['Heizungspumpe', '%'], pumpMod: ['Heizungspumpe', '%'], brinePumpSpeed: ['Solepumpe', '%'],
+  boilerTemp: ['Kesseltemperatur', '°C'], burnerPower: ['Brennerleistung', '%'], solarPumpMod: ['Solarpumpe', '%'],
+};
+const HC_LABEL = { roomTemp: ['Raum', '°C'], roomSet: ['Raum-Soll', '°C'], flowTemp: ['Vorlauf Kreis', '°C'],
+  flowSet: ['Vorlauf-Soll Kreis', '°C'], valve: ['Mischer', '%'], mode: ['Modus', ''] };
+
+function fmtVal(v, unit) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'boolean') return v ? 'an' : 'aus';
+  if (typeof v === 'number') return `${f(v, unit === '%' || unit === 'W' ? 0 : 1)}${unit ? ' ' + unit : ''}`;
+  return String(v);
+}
+function basisOf(v, keys, c, ckeys, extra) {
+  const out = [];
+  for (const k of keys) {
+    const L = LABEL[k]; if (!L) continue;
+    const val = k === 'hpActivity' ? actName(v[k]) : fmtVal(v[k], L[1]);
+    if (val != null && !out.some((o) => o.l === L[0])) out.push({ l: L[0], v: val });
+  }
+  if (c) for (const k of ckeys) {
+    const L = HC_LABEL[k]; const val = fmtVal(c[k], L[1]);
+    if (val != null) out.push({ l: L[0], v: val });
+  }
+  for (const e of extra || []) if (e && e.v != null) out.push(e);
+  return out;
+}
+
+const dhwOnOf = (v) => !!(v.threeWayValve || v.dhwCharging || v.dhwActive || /hot ?water|warmwasser|dhw/i.test(String(v.hpActivity || '')));
+const isDefrost = (v) => /defrost|abtau/i.test(String(v.hpActivity || ''));
+const auxStage = (v) => {
+  if (v.auxStep1 == null && v.auxStep2 == null && v.auxStep3 == null && v.auxHeater == null) return null;
+  const n = [v.auxStep1, v.auxStep2, v.auxStep3].filter(Boolean).length;
+  return n || (v.auxHeater ? 1 : 0);
+};
+const genOf = (v) => (v.hpCompressor != null || v.burner != null ? !!(v.hpCompressor || v.burner) : null);
+
+// Heizkreise, deren Raum unter dem Soll liegt
+function coldRooms(circuits) {
+  return circuits.filter((c) => has(c.roomTemp, c.roomSet) && c.roomTemp < c.roomSet)
+    .map((c) => `${c.name}: Raum ${t(c.roomTemp)} unter Soll ${t(c.roomSet)}`);
+}
+function dhwNeed(v) {
+  if (has(v.dhwTemp, v.dhwSet)) {
+    const d = v.dhwSet - v.dhwTemp;
+    return d > 0 ? `Speicher ${t(v.dhwTemp)} liegt ${f(d)} K unter dem Warmwasser-Soll ${t(v.dhwSet)}`
+      : `Speicher ${t(v.dhwTemp)}, Warmwasser-Soll ${t(v.dhwSet)}`;
+  }
+  return 'Warmwasseranforderung der Regelung';
+}
+function heatNeed(v, circuits) {
+  const r = [];
+  if (has(v.flowTemp, v.flowSet) && v.flowTemp < v.flowSet) r.push(`Vorlauf ${t(v.flowTemp)} unter Vorlauf-Soll ${t(v.flowSet)}`);
+  r.push(...coldRooms(circuits));
+  if (!r.length && has(v.flowSet)) r.push(`Vorlauf-Soll ${t(v.flowSet)} angefordert`);
+  return r;
+}
+
+/* ---------------------------------------------------------- Schaltglieder */
+// get(v, circuits) -> Zustand (null = unbekannt); reason(on, v, circuits, prev) -> Text; keys -> Datengrundlage
+function actors(v, circuits) {
+  const A = [
+    { id: 'comp', group: 'gen', name: 'Kompressor', get: () => (v.hpCompressor == null ? null : !!v.hpCompressor),
+      keys: ['hpActivity', 'outdoorTemp', 'flowTemp', 'flowSet', 'returnTemp', 'dhwTemp', 'dhwSet', 'brineIn', 'hpCompSpeed'], reason: genReason, hc: true },
+    { id: 'burner', group: 'gen', name: 'Brenner', get: () => (v.burner == null ? null : !!v.burner),
+      keys: ['outdoorTemp', 'flowTemp', 'flowSet', 'boilerTemp', 'returnTemp', 'dhwTemp', 'dhwSet', 'burnerPower'], reason: genReason, hc: true },
+    { id: 'aux', group: 'aux', name: 'Heizstab', get: () => auxStage(v), stage: true,
+      keys: ['hpActivity', 'outdoorTemp', 'flowTemp', 'flowSet', 'dhwTemp', 'dhwSet', 'hpCompSpeed'], reason: auxReason },
+    { id: 'hpump', group: 'pump', name: 'Heizungspumpe',
+      get: () => (v.heatingPump != null ? !!v.heatingPump : v.hpCircSpeed != null ? v.hpCircSpeed > 0 : v.pumpMod != null ? v.pumpMod > 0 : null),
+      keys: ['hpActivity', 'outdoorTemp', 'flowTemp', 'flowSet', 'dhwTemp', 'dhwSet', 'hpCircSpeed', 'pumpMod'], reason: hpumpReason },
+    { id: 'brine', group: 'pump', name: 'Solepumpe', get: () => (v.brinePumpSpeed == null ? null : v.brinePumpSpeed > 0),
+      keys: ['hpActivity', 'brineIn', 'brineOut', 'brinePumpSpeed'], reason: brineReason },
+    { id: 'dhwvalve', group: 'valve', name: 'Umschaltventil Warmwasser', valve: true, get: () => (v.threeWayValve == null ? null : !!v.threeWayValve),
+      keys: ['hpActivity', 'dhwTemp', 'dhwSet', 'flowTemp', 'outdoorTemp'], reason: dhwValveReason },
+    { id: 'circ', group: 'pump', name: 'Zirkulationspumpe', get: () => (v.dhwCirc == null ? null : !!v.dhwCirc),
+      keys: ['dhwTemp', 'dhwSet'], reason: (on) => on
+        ? 'Zirkulation angefordert – über Zeitprogramm oder Zapfimpuls (EMS-ESP meldet nicht, welches von beiden)'
+        : 'Zirkulationsanforderung beendet (Zeitprogramm / Laufzeit abgelaufen)' },
+    { id: 'solar', group: 'pump', name: 'Solarpumpe', get: () => (v.solarPump == null ? null : !!v.solarPump),
+      keys: ['collectorTemp', 'tankBottomTemp', 'dhwTemp', 'solarPumpMod'], reason: solarReason },
+    { id: 'activity', group: 'mode', name: 'Betriebsart Wärmepumpe', mode: true, get: () => actName(v.hpActivity),
+      keys: ['outdoorTemp', 'flowTemp', 'flowSet', 'dhwTemp', 'dhwSet', 'hpCompSpeed'], reason: activityReason, hc: true },
+  ];
+  for (const c of circuits) {
+    A.push({ id: `hc.${c.id}.pump`, group: 'pump', name: `Heizkreispumpe ${c.name}`, circuit: c, get: () => (c.pump == null ? null : !!c.pump),
+      keys: ['outdoorTemp', 'hpActivity', 'flowTemp'], ckeys: ['roomTemp', 'roomSet', 'flowTemp', 'flowSet', 'mode'], reason: hcPumpReason });
+    A.push({ id: `hc.${c.id}.mixer`, group: 'valve', name: `Mischer ${c.name}`, valve: true, circuit: c,
+      get: () => (c.valve == null ? null : c.valve > 0),
+      keys: ['flowTemp', 'outdoorTemp'], ckeys: ['flowTemp', 'flowSet', 'valve', 'roomTemp', 'roomSet'], reason: mixerReason });
+    A.push({ id: `hc.${c.id}.mode`, group: 'mode', name: `Modus ${c.name}`, mode: true, circuit: c, get: () => (c.mode == null ? null : String(c.mode)),
+      keys: ['outdoorTemp'], ckeys: ['roomTemp', 'roomSet'], reason: (on, _v, _c, prev) => `Betriebsart des Heizkreises geändert (${prev} → ${on}) – Zeitprogramm oder manuelle Umschaltung` });
+  }
+  return A;
+}
+
+/* ------------------------------------------------------------- Ursachen */
+function genReason(on, v, circuits, prev, pv) {
+  if (on) {
+    if (isDefrost(v)) return 'Abtauen: der Verdampfer wird enteist';
+    if (dhwOnOf(v)) return `Warmwasserbereitung: ${dhwNeed(v)}`;
+    const r = heatNeed(v, circuits);
+    return r.length ? `Heizanforderung: ${r.join('; ')}` : 'Heizanforderung der Regelung (aus den Werten nicht näher erkennbar)';
+  }
+  if (pv && dhwOnOf(pv) && !dhwOnOf(v)) {
+    return has(v.dhwTemp, v.dhwSet) && v.dhwTemp >= v.dhwSet - 1
+      ? `Warmwasser-Soll erreicht: Speicher ${t(v.dhwTemp)}, Soll ${t(v.dhwSet)}` : `Warmwasserladung beendet (Speicher ${t(v.dhwTemp)}, Soll ${t(v.dhwSet)})`;
+  }
+  if (pv && isDefrost(pv)) return 'Abtauvorgang beendet';
+  const r = [];
+  if (has(v.flowTemp, v.flowSet) && v.flowTemp >= v.flowSet) r.push(`Vorlauf ${t(v.flowTemp)} hat das Soll ${t(v.flowSet)} erreicht`);
+  const warm = circuits.filter((c) => has(c.roomTemp, c.roomSet) && c.roomTemp >= c.roomSet).map((c) => `${c.name}: Raum ${t(c.roomTemp)} ≥ Soll ${t(c.roomSet)}`);
+  if (warm.length && !coldRooms(circuits).length) r.push(...warm);
+  return r.length ? `Wärmeanforderung gedeckt: ${r.join('; ')}` : 'Anforderung beendet – aus den Werten nicht eindeutig erkennbar (z. B. Taktsperre, Sperrzeit des Netzbetreibers oder Regelung)';
+}
+function auxReason(stage, v, circuits, prev) {
+  if (stage > 0 && prev > 0) return `Leistungsstufe ${stage > prev ? 'erhöht' : 'verringert'} (Stufe ${prev} → ${stage})${stage > prev ? ': ' + auxWhy(v, circuits).join('; ') : ''}`;
+  if (stage > 0) return `Zugeschaltet (Stufe ${stage}). Mögliche Ursache: ${auxWhy(v, circuits).join('; ')}`;
+  return 'Abgeschaltet: Anforderung an den Zuheizer beendet'
+    + (has(v.flowTemp, v.flowSet) && v.flowTemp >= v.flowSet ? ` (Vorlauf ${t(v.flowTemp)} ≥ Soll ${t(v.flowSet)})` : '');
+}
+function auxWhy(v, circuits) {
+  const r = [];
+  if (v.hpCompressor === false) r.push('Kompressor läuft nicht, Wärmeanforderung besteht');
+  if (dhwOnOf(v) && has(v.dhwSet) && v.dhwSet >= 58) r.push(`Warmwasser-Soll ${t(v.dhwSet)} – oberhalb dessen, was die Wärmepumpe allein erreicht (z. B. thermische Desinfektion)`);
+  else if (dhwOnOf(v)) r.push(`Warmwasserbereitung: ${dhwNeed(v)}`);
+  if (has(v.outdoorTemp) && v.outdoorTemp <= -5) r.push(`niedrige Außentemperatur ${t(v.outdoorTemp)} (Bivalenzbetrieb)`);
+  if (has(v.flowTemp, v.flowSet) && v.flowSet - v.flowTemp >= 5) r.push(`Vorlauf ${t(v.flowTemp)} liegt ${f(v.flowSet - v.flowTemp)} K unter Soll ${t(v.flowSet)}`);
+  if (isDefrost(v)) r.push('Unterstützung während des Abtauens');
+  if (!r.length) r.push(...heatNeed(v, circuits));
+  return r.length ? r : ['aus den Werten nicht eindeutig erkennbar'];
+}
+function hpumpReason(on, v, circuits, prev, pv) {
+  if (on) {
+    if (dhwOnOf(v)) return `Warmwasserbereitung: ${dhwNeed(v)}`;
+    if (genOf(v)) return `Wärmeerzeuger läuft – ${heatNeed(v, circuits).join('; ') || 'Heizbetrieb'}`;
+    const r = heatNeed(v, circuits);
+    if (r.length) return `Heizanforderung: ${r.join('; ')}`;
+    if (has(v.outdoorTemp) && v.outdoorTemp < 3) return `Mögliche Ursache: Frostschutz (Außen ${t(v.outdoorTemp)})`;
+    return 'Pumpe angefordert – Ursache aus den Werten nicht erkennbar (z. B. Pumpenvorlauf, Blockierschutz)';
+  }
+  if (pv && genOf(pv) === true && genOf(v) === false) return 'Wärmeerzeuger aus – Heizungspumpe abgeschaltet';
+  if (genOf(v) === false) return `Keine Wärmeanforderung mehr (Wärmeerzeuger aus${has(v.flowTemp, v.flowSet) ? `, Vorlauf ${t(v.flowTemp)}, Soll ${t(v.flowSet)}` : ''})`;
+  return 'Pumpe abgeschaltet – Ursache aus den Werten nicht erkennbar';
+}
+function brineReason(on, v) {
+  if (on) return v.hpCompressor ? 'Läuft mit dem Kompressor: Wärmequelle (Erdsonde) wird angefordert' : 'Solepumpe angefordert (Vorlauf vor dem Kompressorstart)';
+  return v.hpCompressor === false ? 'Kompressor aus – Wärmequelle nicht mehr benötigt' : 'Solepumpe abgeschaltet';
+}
+function dhwValveReason(on, v) {
+  if (on) return `Umgeschaltet auf Warmwasser: ${dhwNeed(v)}`;
+  return has(v.dhwTemp, v.dhwSet) && v.dhwTemp >= v.dhwSet - 1
+    ? `Zurück auf Heizen: Speicher ${t(v.dhwTemp)} hat das Soll ${t(v.dhwSet)} erreicht`
+    : `Zurück auf Heizen: Warmwasserladung beendet (Speicher ${t(v.dhwTemp)}, Soll ${t(v.dhwSet)})`;
+}
+function solarReason(on, v) {
+  const bottom = v.tankBottomTemp ?? v.dhwTemp;
+  if (has(v.collectorTemp, bottom)) {
+    const d = v.collectorTemp - bottom;
+    return on ? `Kollektor ${t(v.collectorTemp)} ist ${f(d)} K wärmer als der Speicher (${t(bottom)}) – Einschaltdifferenz erreicht`
+      : `Temperaturdifferenz Kollektor ${t(v.collectorTemp)} zu Speicher ${t(bottom)} nur noch ${f(d)} K (oder Speicher-Maximaltemperatur erreicht)`;
+  }
+  return on ? 'Solarertrag verfügbar' : 'Kein Solarertrag mehr';
+}
+function activityReason(now, v, circuits, prev) {
+  const from = prev || '–';
+  if (/warmwasser/i.test(now)) return `Regelung wechselt ${from} → ${now}: ${dhwNeed(v)}`;
+  if (/heizen/i.test(now)) return `Regelung wechselt ${from} → ${now}: ${heatNeed(v, circuits).join('; ') || 'Heizanforderung'}`;
+  if (/abtau/i.test(now)) return `Regelung wechselt ${from} → ${now}: Verdampfer vereist (Sole/Luft-Seite)`;
+  if (/bereit/i.test(now)) return `Regelung wechselt ${from} → ${now}: keine Anforderung mehr`;
+  return `Regelung wechselt ${from} → ${now}`;
+}
+function hcPumpReason(on, v, circuits, prev, pv, c) {
+  if (on) {
+    const r = [];
+    if (has(c.roomTemp, c.roomSet) && c.roomTemp < c.roomSet) r.push(`Raum ${t(c.roomTemp)} unter Soll ${t(c.roomSet)}`);
+    if (has(c.flowSet) && c.flowSet > 0) r.push(`Vorlauf-Soll des Kreises ${t(c.flowSet)}`);
+    if (c.mode) r.push(`Modus ${c.mode}`);
+    return `Heizanforderung des Heizkreises: ${r.join('; ') || 'aus den Werten nicht näher erkennbar'}`;
+  }
+  if (dhwOnOf(v)) return 'Warmwasservorrang: Heizkreis wird während der Warmwasserladung abgeschaltet';
+  if (has(c.roomTemp, c.roomSet) && c.roomTemp >= c.roomSet) return `Raum-Soll erreicht: Raum ${t(c.roomTemp)} ≥ Soll ${t(c.roomSet)}`;
+  if (c.mode && /off|aus|eco|night|nacht|absenk/i.test(c.mode)) return `Heizkreis im Modus ${c.mode} (Absenkung/Aus)`;
+  return 'Heizanforderung des Heizkreises beendet – Ursache aus den Werten nicht eindeutig erkennbar';
+}
+function mixerReason(open, v, circuits, prev, pv, c) {
+  if (open) {
+    const pre = !(genOf(v) || v.heatingPump) ? ' Hinweis: Wärmeerzeuger/Heizungspumpe aus – es fließt kein heißes Wasser nach.' : '';
+    return (has(c.flowTemp, c.flowSet) && c.flowTemp < c.flowSet
+      ? `Vorlauf des Kreises ${t(c.flowTemp)} unter Soll ${t(c.flowSet)} – Mischer öffnet (${f(c.valve, 0)} %)`
+      : `Mischer öffnet (${f(c.valve, 0)} %)${has(c.flowSet) ? `, Vorlauf-Soll ${t(c.flowSet)}` : ''}`) + pre;
+  }
+  if (has(c.flowTemp, c.flowSet) && c.flowTemp >= c.flowSet) return `Vorlauf des Kreises ${t(c.flowTemp)} hat das Soll ${t(c.flowSet)} erreicht – Mischer schließt`;
+  if (c.pump === false) return 'Heizkreis aus – Mischer schließt';
+  return 'Mischer geschlossen – Ursache aus den Werten nicht eindeutig erkennbar';
+}
+
+/* -------------------------------------------------------------- Tracker */
+function createTracker({ file, max, log, fs, path }) {
+  let entries = [];
+  try { entries = JSON.parse(fs.readFileSync(file, 'utf8')); if (!Array.isArray(entries)) entries = []; } catch (_) { entries = []; }
+  const last = new Map();   // id -> letzter Zustand
+  let prevV = null;
+
+  function save() {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.tmp', JSON.stringify(entries));
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) { log(`Schaltprotokoll konnte nicht gespeichert werden: ${e.code || e.message}`); }
+  }
+
+  function track(v, circuits, ts) {
+    let added = 0;
+    for (const a of actors(v, circuits)) {
+      const now = a.get();
+      if (now == null) continue;
+      if (!last.has(a.id)) { last.set(a.id, now); continue; }   // erster Wert: nur merken
+      const prev = last.get(a.id);
+      if (prev === now) continue;
+      last.set(a.id, now);
+      let action;
+      if (a.mode) action = `${prev} → ${now}`;
+      else if (a.stage) action = now === 0 ? 'Aus' : prev === 0 ? `Ein (Stufe ${now})` : `Stufe ${prev} → ${now}`;
+      else if (a.valve) action = now ? 'geöffnet' : 'geschlossen';
+      else action = now ? 'Start' : 'Stopp';
+      let reason;
+      try { reason = a.reason(now, v, circuits, prev, prevV, a.circuit); } catch (e) { reason = 'Ursache konnte nicht ermittelt werden'; }
+      const extra = [];
+      if (a.hc && circuits.length) for (const c of circuits) {
+        if (has(c.roomTemp, c.roomSet)) extra.push({ l: `Raum ${c.name}`, v: `${f(c.roomTemp)} / Soll ${f(c.roomSet)} °C` });
+      }
+      if (a.id !== 'aux' && auxStage(v)) extra.push({ l: 'Heizstab', v: `Stufe ${auxStage(v)}` });
+      if (a.id !== 'comp' && a.id !== 'burner' && genOf(v) != null) extra.push({ l: v.hpCompressor != null ? 'Kompressor' : 'Brenner', v: genOf(v) ? 'an' : 'aus' });
+      entries.push({ ts, id: a.id, group: a.group, name: a.name, action, on: a.mode ? null : !!now, reason,
+        basis: basisOf(v, a.keys, a.circuit, a.ckeys || [], extra) });
+      added++;
+    }
+    prevV = v;
+    if (added) {
+      if (entries.length > max) entries.splice(0, entries.length - max);
+      save();
+    }
+    return added;
+  }
+  return {
+    track,
+    list: (limit) => entries.slice(-limit).reverse(),
+    total: () => entries.length,
+    rev: () => (entries.length ? `${entries.length}:${entries[entries.length - 1].ts}` : '0'),
+    clear: () => { entries = []; save(); },
+    csv: () => {
+      const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+      return '\ufeff' + ['Zeit;Komponente;Aktion;Ursache (abgeleitet);Datengrundlage',
+        ...entries.map((e) => [new Date(e.ts).toISOString(), q(e.name), q(e.action), q(e.reason),
+          q((e.basis || []).map((b) => `${b.l}: ${b.v}`).join(' | '))].join(';'))].join('\r\n');
+    },
+  };
+}
+
+module.exports = { createTracker };

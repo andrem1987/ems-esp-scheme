@@ -97,8 +97,8 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:550}
 .tabs{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--panel);border:1px solid var(--border);margin-left:6px}
 .tabs a{padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
 .tabs a.active{background:var(--panel-2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
-body[data-view=log] main > :not(#dhwLogCard):not(#err){display:none!important}
-body[data-view=plant] #dhwLogCard{display:none}
+body[data-view=log] main > :not(.logcard):not(#err){display:none!important}
+body[data-view=plant] .logcard{display:none}
 body[data-view=log] #editBtn{display:none}
 body[data-view=log] .logwrap{max-height:none}
 .logcard{padding:14px 18px}
@@ -116,6 +116,28 @@ body[data-view=log] .logwrap{max-height:none}
 .logtable td:first-child{font-family:inherit;color:var(--text)}
 .logtable tr.running td{color:var(--text);font-weight:650}
 .logtable .dim{color:var(--muted);font-weight:400}
+.logcard + .logcard{margin-top:14px}
+.evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+.evfilter button{font:inherit;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}
+.evfilter button.on{background:var(--panel-2);color:var(--text);border-color:var(--chip-b)}
+.evtable td{vertical-align:top;padding:7px 6px;border-bottom:1px solid var(--border)}
+.evtable td.wrap{white-space:normal;text-align:left;min-width:260px;line-height:1.4}
+.evtable th.l,.evtable td.l{text-align:left}
+.evact{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border)}
+.evact.on{color:#22c55e;border-color:rgba(34,197,94,.35)}.evact.off{color:var(--muted)}
+.evbasis{display:flex;flex-wrap:wrap;gap:4px 6px}
+.evbasis span{font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;padding:1px 7px;white-space:nowrap}
+.evbasis b{font-weight:500;color:var(--muted)}
+.evnote{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+@media (max-width:760px){
+  .evtable thead{display:none}
+  .evtable,.evtable tbody,.evtable tr,.evtable td{display:block;width:auto}
+  .evtable tr{padding:10px 0;border-bottom:1px solid var(--border)}
+  .evtable td{border:0;padding:2px 0;text-align:left!important;white-space:normal}
+  .evtable td.wrap{min-width:0}
+  .evtable td:nth-child(1){font-size:12px;color:var(--muted)}
+  .evtable td:nth-child(2),.evtable td:nth-child(3){display:inline-block;margin-right:8px;font-weight:650}
+}
 footer{color:var(--faint);font-size:12.5px;text-align:center;padding:10px 16px 26px}
 /* Editor */
 .editing .toolbar{position:sticky;top:var(--hdr,62px);z-index:15;background:var(--panel);margin:-10px -10px 8px;padding:10px 10px 10px;border-radius:18px 18px 0 0}
@@ -294,6 +316,22 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   </section>
 
   <section class="details" id="details"></section>
+
+  <section class="card logcard" id="evLogCard">
+    <div class="loghead">
+      <h3>Schaltprotokoll</h3>
+      <span class="sub" id="evInfo"></span>
+      <span class="spacer"></span>
+      <a class="iconbtn" id="evCsv" href="api/logs/events.csv" download>CSV</a>
+      <button class="iconbtn danger" id="evClear" type="button">Leeren</button>
+    </div>
+    <p class="evnote">Jeder Schaltvorgang mit der Ursache, die sich aus den Messwerten ableiten lässt, und den Werten zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung – die Ursache ist eine Auswertung dieser Daten.</p>
+    <div class="evfilter" id="evFilter"></div>
+    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
+      <th>Zeit</th><th class="l">Komponente</th><th class="l">Aktion</th><th class="l">Ursache (abgeleitet)</th><th class="l">Datengrundlage zum Schaltzeitpunkt</th>
+    </tr></thead><tbody id="evBody"></tbody></table></div>
+    <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
+  </section>
 
   <section class="card logcard" id="dhwLogCard">
     <div class="loghead">
@@ -1182,7 +1220,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.5.5';
+const UI_VERSION = '1.6.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2133,8 +2171,48 @@ async function loadDhwLog() {
   } catch (_) {}
   renderDhwLog();
 }
+/* ---------------------------------------------------------------- Schaltprotokoll */
+let evEntries = [], evRev = null, evFilter = 'all';
+const EV_GROUPS = [['all', 'Alle'], ['gen', 'Kompressor / Brenner'], ['aux', 'Heizstab'], ['pump', 'Pumpen'], ['valve', 'Ventile / Mischer'], ['mode', 'Betriebsart']];
+const tFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function renderEvents() {
+  $('evFilter').innerHTML = EV_GROUPS.map(([k, n]) => {
+    const c = k === 'all' ? evEntries.length : evEntries.filter((e) => e.group === k).length;
+    return `<button type="button" data-g="${k}" class="${evFilter === k ? 'on' : ''}">${esc(n)} <span class="dim">${c}</span></button>`;
+  }).join('');
+  const list = evFilter === 'all' ? evEntries : evEntries.filter((e) => e.group === evFilter);
+  $('evBody').innerHTML = list.map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.name)}</td>`
+    + `<td class="l"><span class="evact ${e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></td><td class="wrap">${esc(e.reason)}</td>`
+    + `<td class="wrap"><div class="evbasis">${(e.basis || []).map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div></td></tr>`).join('');
+  $('evInfo').textContent = evEntries.length ? `· ${evEntries.length} Einträge` : '';
+  $('evEmpty').textContent = evEntries.length ? (list.length ? '' : 'Keine Einträge in dieser Kategorie.')
+    : (dhwLocal ? 'Das Schaltprotokoll wird vom Server geführt und ist in der Browser-Vorschau nicht verfügbar.'
+      : 'Noch keine Schaltvorgänge erfasst. Einträge erscheinen, sobald eine Pumpe, ein Ventil oder der Verdichter schaltet.');
+}
+$('evFilter').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { evFilter = b.dataset.g; renderEvents(); } });
+async function loadEvents() {
+  if (dhwLocal) return renderEvents();
+  try {
+    const r = await fetch('api/logs/events?limit=2000', { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    evEntries = (await r.json()).entries || [];
+  } catch (_) {}
+  renderEvents();
+}
+$('evClear').addEventListener('click', async () => {
+  if (!confirm('Schaltprotokoll wirklich leeren?')) return;
+  const headers = editToken ? { 'X-Edit-Token': editToken } : {};
+  let r = await fetch('api/logs/events', { method: 'DELETE', headers });
+  if (r.status === 401) {
+    const pw = prompt('Passwort für den Bearbeitungsmodus:'); if (!pw) return;
+    editToken = pw; r = await fetch('api/logs/events', { method: 'DELETE', headers: { 'X-Edit-Token': pw } });
+  }
+  if (r.ok) { evEntries = []; toast('Schaltprotokoll geleert'); renderEvents(); } else toast('Leeren fehlgeschlagen');
+});
+
 function onStateForLog(s) {
-  if (s.local) { trackLocalDhw(s); return; }
+  if (s.local) { trackLocalDhw(s); $('evCsv').hidden = true; renderEvents(); return; }
+  if (s.eventsRev !== evRev) { evRev = s.eventsRev; if (document.body.dataset.view === 'log' || !evEntries.length) loadEvents(); }
   dhwCurrent = s.dhwCurrent || null;
   if (s.dhwLogRev !== dhwRev) { dhwRev = s.dhwLogRev; loadDhwLog(); } else renderDhwLog();
 }
@@ -2179,7 +2257,7 @@ function setView() {
   if (v === 'log' && editing) cancelEdit();
   document.body.dataset.view = v;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
-  if (v === 'log') { loadDhwLog(); window.scrollTo(0, 0); }
+  if (v === 'log') { loadDhwLog(); loadEvents(); window.scrollTo(0, 0); }
 }
 window.addEventListener('hashchange', setView);
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });

@@ -43,6 +43,7 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `DEMO` | `false` | Simulierte Daten statt EMS-ESP |
 | `DEMO_TYPE` | `boiler` | Demo-Anlage: `boiler` (Gaskessel) oder `heatpump` (Erdwärmepumpe) |
 | `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern des Layouts |
+| `EVENT_LOG_MAX` | `5000` | Max. Einträge im Schaltprotokoll |
 | `PORT` | `8080` | Port im Container |
 
 Geräte, die EMS-ESP nicht kennt, werden erkannt und nur noch gelegentlich erneut abgefragt.
@@ -82,6 +83,15 @@ Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfas
 
 Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_LOG_MAX`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
 
+## Schaltprotokoll
+
+Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Zu jedem Eintrag gehören:
+
+- **Ursache (abgeleitet)** – z. B. *„Warmwasserbereitung: Speicher 44,0 °C liegt 6,0 K unter dem Warmwasser-Soll 50,0 °C“* oder *„Heizanforderung: Vorlauf 32,4 °C unter Vorlauf-Soll 34,0 °C; Heizkreis 1: Raum 20,8 °C unter Soll 21,0 °C“*
+- **Datengrundlage** – die Messwerte zum Schaltzeitpunkt, auf denen die Ableitung beruht (Temperaturen, Sollwerte, Betriebsart, Leistung, Raumwerte …)
+
+EMS-ESP liefert keine Begründungen der Regelung. Die Ursache wird aus den Werten abgeleitet; ist sie nicht eindeutig (z. B. Sperrzeit des Netzbetreibers, Taktsperre), steht das im Eintrag. Schaltvorgänge werden mit der Genauigkeit des Abfrageintervalls (`POLL_INTERVAL`) erkannt. Filter nach Kategorie, CSV-Export; gespeichert in `config/logs/events.json`.
+
 ## Bearbeitungsmodus
 
 Oben rechts auf **Bearbeiten** tippen. Dann:
@@ -105,6 +115,8 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/state` – aktueller Zustand als JSON (normalisiert und Rohdaten)
 - `/api/events` – Live-Stream (Server-Sent Events)
 - `/api/layout` – Layout lesen (GET), speichern (PUT), zurücksetzen (DELETE)
+- `/api/logs/events` – Schaltprotokoll (JSON), `/api/logs/events.csv` – als CSV, DELETE leert
+- `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
 - `/healthz` – Healthcheck
 
 ## Fehlersuche
