@@ -650,7 +650,7 @@ function liquidPath(x, top, w, bottom, r) {
   return `M${x},${top} H${x + w} V${bottom - r} A${r},${r} 0 0 1 ${x + w - r},${bottom} H${x + r} A${r},${r} 0 0 1 ${x},${bottom - r} Z`;
 }
 function hpDraw2(g, e, style) {
-  const w = e.w, h = e.h, r = { v2: true, coilE: [], coilC: [], alpha: style === 'wendel' ? .75 : .25 };
+  const w = e.w, h = e.h, r = { v2: true, coilE: [], coilC: [], alpha: .25 };
   el('rect', { width: w, height: h, rx: 16, class: 'boiler' }, g);
   r.st = txt(g, w / 2, 24, 'mid', '');
   const pin = Math.round(.36 * h), pout = Math.round(.7 * h);
@@ -660,16 +660,18 @@ function hpDraw2(g, e, style) {
   const yT = Math.max(57, vt - 22), yB = Math.min(h - 30, vb + 26);
   const xa = cx1 - vw / 2 - 10, xb = cx1 + vw / 2 + 10;
   // Rohrführung Sole (Verdampfer) – Verflüssiger gespiegelt und in Gegenrichtung (Rücklauf unten rein, Vorlauf oben raus)
-  let E, R = 14, fronts = [];
-  if (style === 'kompakt') E = [[0, pin], [xb, pin], [xb, pout], [0, pout]];
-  else if (style === 'wendel') {
-    const n = 3, s = (pout - pin) / n;
-    E = [[0, pin], [xa, pin]];
+  let E, R = 14;
+  if (style === 'kompakt') { E = [[0, pin], [xb, pin], [xb, pout], [0, pout]];
+  } else if (style === 'wendel') {
+    // eng gewickelte Rohrschlange: 6 Lagen vor dem Gefäß, Bögen links und rechts außerhalb
+    const n = 6, s = (pout - pin) / (n - 1);
+    E = [[0, pin]];
     for (let i = 0; i < n; i++) {
-      E.push([xb, pin + i * s + s / 2], [xa, pin + (i + 1) * s]);
-      fronts.push([[xa, pin + i * s], [xb, pin + i * s + s / 2]]);
+      const y = pin + i * s, right = i % 2 === 0;
+      if (i === n - 1) E.push([right ? xb : xa, y], [0, y]);
+      else E.push([right ? xb : xa, y], [right ? xb : xa, y + s]);
     }
-    E.push([0, pout]); R = 5;
+    R = s / 2;
   } else {
     const s = (pout - pin) / 3;
     E = [[0, pin], [xb, pin], [xb, pin + s], [xa, pin + s], [xa, pin + 2 * s], [xb, pin + 2 * s], [xb, pout], [0, pout]];
@@ -677,22 +679,15 @@ function hpDraw2(g, e, style) {
   }
   const mir = (P) => P.map(([x, y]) => [w - x, y]);
   const C = mir(E).reverse();
-  const back = style === 'wendel' ? el('g', null, g) : g;     // Wendel: Rückseite liegt hinter dem Gefäß
   const vessel = (cx, cls) => {
     const x = cx - vw / 2;
     const v = el('path', { d: vesselPath(x, vt, vw, vb - vt, vr), class: 'hx' + (cls ? ' ' + cls : '') }, g);
     return { v, x };
   };
-  if (style === 'wendel') {
-    // Rückseite zuerst, damit das Gefäß sie verdeckt
-    const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
-    r.coilE.push(innerPipe(back, rp(e1, R)), innerPipe(back, rp(e2, R)));
-    r.coilC.push(innerPipe(back, rp(c1, R)), innerPipe(back, rp(c2, R)));
-  }
   const ve = vessel(cx1), vc = vessel(cx2);
   r.ev = ve.v; r.co = vc.v;
   // Kältemittel: Flüssigkeit unten, Dampf steigt (Verdampfer) bzw. kondensiert und fällt (Verflüssiger)
-  const lqE = vb - (vb - vt) * .24, lqC = vb - (vb - vt) * .3;
+  const lqE = vb - (vb - vt) * .24, lqC = lqE;   // gleicher Flüssigkeitsstand in beiden Gefäßen
   r.liqE = el('path', { d: liquidPath(ve.x, lqE, vw, vb, vr), class: 'liq' }, g);
   r.liqC = el('path', { d: liquidPath(vc.x, lqC, vw, vb, vr), class: 'liq' }, g);
   r.vap = [];
@@ -712,12 +707,14 @@ function hpDraw2(g, e, style) {
   r.cold = innerPipe(g, rp([[w / 2 - 12, yB], [cx1, yB], [cx1, vb]], 14), 'thin');
   // Sole / Heizwasser
   if (style === 'wendel') {
-    for (const [i, f] of fronts.entries()) {
-      const first = (i + .5) / fronts.length < .5;
-      r.coilE.push(Object.assign(innerPipe(g, rp(f, 3)), { half: first ? 0 : 1 }));
-      r.coilC.push(Object.assign(innerPipe(g, rp(mir(f).reverse(), 3)), { half: first ? 1 : 0 }));
-    }
-    r.coilE[0].half = 0; r.coilE[1].half = 1; r.coilC[0].half = 0; r.coilC[1].half = 1;
+    // eine durchgehende Leitung je Tauscher mit Farbverlauf von oben nach unten (Ein- → Austritt)
+    const defs = el('defs', null, g), uid = 'hpg' + String(e.id).replace(/[^\w-]/g, '');
+    const grad = (id, y1, y2) => {
+      const lg = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, y1, x2: 0, y2 }, defs);
+      return [el('stop', { offset: 0 }, lg), el('stop', { offset: 1 }, lg)];
+    };
+    r.gE = { id: uid + 'e', stops: grad(uid + 'e', pin, pout), pipe: innerPipe(g, rp(E, R)) };
+    r.gC = { id: uid + 'c', stops: grad(uid + 'c', pout, pin), pipe: innerPipe(g, rp(C, R)) };
   } else {
     const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
     r.coilE.push(Object.assign(innerPipe(g, rp(e1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(e2, R)), { half: 1 }));
@@ -741,7 +738,19 @@ function hpDraw2(g, e, style) {
   r.rowTop = yT + 58; r.rowStep = step;
   return r;
 }
+function hpGrad(G, t1, t2, role1, role2, active, dur) {
+  paintPipe(G.pipe, t1, active, dur, role1);
+  const col = (t, role) => {
+    if (colorMode === 'temp') { const c = tColor(t); if (c) return active ? c : `color-mix(in srgb, ${c} 42%, var(--pipe-idle))`; }
+    const c = ROLES[role].c;
+    return active ? c : `color-mix(in srgb, ${c} 42%, var(--pipe-idle))`;
+  };
+  G.stops[0].setAttribute('stop-color', col(t1, role1));
+  G.stops[1].setAttribute('stop-color', col(t2, role2));
+  G.pipe.col.style.stroke = `url(#${G.id})`;
+}
 function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
+  if (r.gE) { hpGrad(r.gE, bi, bo, 'brineIn', 'brineOut', brine, bd); hpGrad(r.gC, rt, ft, 'ret', 'flow', circ, cd); }
   for (const c of r.coilE) paintPipe(c, c.half ? bo : bi, brine, bd, c.half ? 'brineOut' : 'brineIn');
   for (const c of r.coilC) paintPipe(c, c.half ? ft : rt, circ, cd, c.half ? 'flow' : 'ret');
   paintPipe(r.suc, bo != null ? bo - 2 : null, on, 1.7, 'refCold');
@@ -1375,7 +1384,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.7.1';
+const UI_VERSION = '1.7.3';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
