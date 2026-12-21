@@ -1086,6 +1086,7 @@ function paintPipe(r, temp, active, dur, role) {
     r.col.style.stroke = active ? c : `color-mix(in srgb, ${c} 42%, var(--pipe-idle))`;
   } else r.col.style.stroke = tColor(temp) || '';
   if (r.capC) r.capC.style.stroke = r.col.style.stroke;
+  if (r.redC) r.redC.style.fill = r.col.style.stroke || 'var(--pipe-idle)';
   r.flow.classList.toggle('on', !!active);
   r.flow.style.animationDuration = (dur || 1.1) + 's';
 }
@@ -1720,7 +1721,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.15.1';
+const UI_VERSION = '1.15.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1816,6 +1817,10 @@ function buildPipe(p) {
   // runde Enden einzeln, damit Enden an Gehäusewänden gerade abschließen können
   r.capB = el('path', { class: 'p-base', 'stroke-linecap': 'round' }, gs[0]);
   r.capC = el('path', { class: 'p-col', 'stroke-linecap': 'round' }, gs[1]);
+  // Übergangsstück auf ein dünneres Rohr im Bauteil (z. B. Fußbodenheizung)
+  r.redB = el('path', { style: 'fill:var(--pipe-base);stroke:none' }, gs[1]);
+  r.redC = el('path', { style: 'stroke:none' }, gs[1]);
+  gs[1].insertBefore(r.redB, r.col); gs[1].insertBefore(r.redC, r.col);
   R.pipe[p.id] = r;
   geomPipe(p);
 }
@@ -2079,7 +2084,7 @@ function computeCrossings() {
     let dp = o.pts;
     if (dp && w.ext.length) {
       dp = dp.map((q) => q.slice());
-      for (const [i, u] of w.ext) dp[i] = [dp[i][0] - u[0] * 3, dp[i][1] - u[1] * 3];
+      for (const [i, u, k] of w.ext) dp[i] = [dp[i][0] + u[0] * k, dp[i][1] + u[1] * k];
     }
     let d = dp ? roundPath(dp, 18, o.hops) : '';
     if (o.trunk && d) d += ' ' + roundPath(o.trunk, 18, o.trunkHops);
@@ -2091,6 +2096,7 @@ function computeCrossings() {
     for (const k of ['base', 'col']) o.r[k].style.strokeLinecap = w.butt ? 'butt' : '';
     o.r.capB.setAttribute('d', w.butt ? w.caps : '');
     o.r.capC.setAttribute('d', w.butt ? w.caps : '');
+    o.r.redB.setAttribute('d', w.redB || ''); o.r.redC.setAttribute('d', w.redC || '');
   }
   orderPipes();
 }
@@ -2100,7 +2106,12 @@ function computeCrossings() {
    schließt gerade mit der Wand ab statt rund hineinzuragen. */
 const WALL_TYPES = new Set(['boiler', 'tank', 'emitter', 'heatpump', 'groundloop', 'heater', 'collector']);
 function wallPatches(o, walls) {
-  const pts = o.pts, out = [], caps = [], ext = [];
+  const pts = o.pts, out = [], caps = [], ext = [], redB = [], redC = [];
+  // Trapez quer zur Rohrachse u: halbe Breite h0 an der Wand, h1 nach der Länge len
+  const trap = (a, u, h0, h1, s0, len) => {
+    const n = [-u[1], u[0]], p = (t, h) => `${(a[0] + u[0] * t + n[0] * h).toFixed(2)},${(a[1] + u[1] * t + n[1] * h).toFixed(2)}`;
+    return `M${p(s0, h0)} L${p(len, h1)} L${p(len, -h1)} L${p(s0, -h0)} Z`;
+  };
   let butt = false;
   const onEdge = (q, e) => {
     const x0 = e.x, y0 = e.y, x1 = e.x + e.w, y1 = e.y + e.h, t = 1.2;
@@ -2113,8 +2124,16 @@ function wallPatches(o, walls) {
     const e = byId[o.p[end] && o.p[end].el];
     if (l > 0.5 && e && WALL_TYPES.has(e.type) && onEdge(P0, e)) {
       const u = [(P1[0] - P0[0]) / l, (P1[1] - P0[1]) / l];
-      seg(P0, u, 0, Math.min(8, l));
-      ext.push([i0, u]);
+      if (e.type === 'emitter' && e.style === 'floor' && l > 12) {
+        // dünnes Rohr im Bauteil: Übergang statt Absatz
+        const L = 9;
+        redB.push(trap(P0, u, 3.5, 5.5, -1, L + 0.5));
+        redC.push(trap(P0, u, 1.8, 3.25, -1.2, L + 0.8));
+        ext.push([i0, u, L]);
+      } else {
+        seg(P0, u, 0, Math.min(8, l));
+        ext.push([i0, u, -3]);
+      }
       butt = true;
     } else caps.push(`M${P0[0]},${P0[1]} l0,0.01`);
   }
@@ -2130,7 +2149,7 @@ function wallPatches(o, walls) {
       for (const y of ys) if (Math.min(a[1], b[1]) + 2 < y && y < Math.max(a[1], b[1]) - 2 && a[0] > e.x && a[0] < e.x + e.w) seg([a[0], y], u, 7, 7);
     }
   }
-  return { patch: out.length ? ' ' + out.join(' ') : '', caps: caps.join(' '), butt, ext };
+  return { patch: out.length ? ' ' + out.join(' ') : '', caps: caps.join(' '), butt, ext, redB: redB.join(' '), redC: redC.join(' ') };
 }
 
 /* Zeichenreihenfolge der Leitungen, die sich kreuzen oder überlagern:
