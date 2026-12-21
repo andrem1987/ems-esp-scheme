@@ -57,10 +57,18 @@ const auxStage = (v) => {
 };
 const genOf = (v) => (v.hpCompressor != null || v.burner != null ? !!(v.hpCompressor || v.burner) : null);
 
-// Heizkreise, deren Raum unter dem Soll liegt
+// Räume aus externen Quellen (rooms.json), vom Tracker je Abfrage gesetzt
+let ROOMS = [];
+const roomTxt = (r) => `${r.name} ${t(r.temp)} unter Soll ${t(r.setpoint)}${r.valve != null ? ` (Ventil ${Math.round(r.valve * 100)} %)` : ''}${r.window ? ', Fenster offen' : ''}`;
+const coldRoomList = (circuit) => ROOMS.filter((r) => has(r.temp, r.setpoint) && r.temp < r.setpoint && (!circuit || !r.circuit || r.circuit === circuit))
+  .sort((a, b) => (b.lead - a.lead) || ((a.temp - a.setpoint) - (b.temp - b.setpoint)));
+// Heizkreise und Räume, die unter dem Soll liegen
 function coldRooms(circuits) {
-  return circuits.filter((c) => has(c.roomTemp, c.roomSet) && c.roomTemp < c.roomSet)
+  const r = circuits.filter((c) => has(c.roomTemp, c.roomSet) && c.roomTemp < c.roomSet)
     .map((c) => `${c.name}: Raum ${t(c.roomTemp)} unter Soll ${t(c.roomSet)}`);
+  const rr = coldRoomList();
+  if (rr.length) r.push(`Räume unter Soll: ${rr.slice(0, 3).map(roomTxt).join(', ')}${rr.length > 3 ? ` und ${rr.length - 3} weitere` : ''}`);
+  return r;
 }
 function dhwNeed(v) {
   if (has(v.dhwTemp, v.dhwSet)) {
@@ -196,6 +204,8 @@ function hcPumpReason(on, v, circuits, prev, pv, c) {
   if (on) {
     const r = [];
     if (has(c.roomTemp, c.roomSet) && c.roomTemp < c.roomSet) r.push(`Raum ${t(c.roomTemp)} unter Soll ${t(c.roomSet)}`);
+    const rr = coldRoomList(c.id);
+    if (rr.length) r.push(rr.slice(0, 3).map(roomTxt).join(', '));
     if (has(c.flowSet) && c.flowSet > 0) r.push(`Vorlauf-Soll des Kreises ${t(c.flowSet)}`);
     if (c.mode) r.push(`Modus ${c.mode}`);
     return `Heizanforderung des Heizkreises: ${r.join('; ') || 'aus den Werten nicht näher erkennbar'}`;
@@ -232,7 +242,8 @@ function createTracker({ file, max, log, fs, path }) {
     } catch (e) { log(`Schaltprotokoll konnte nicht gespeichert werden: ${e.code || e.message}`); }
   }
 
-  function track(v, circuits, ts) {
+  function track(v, circuits, ts, rooms) {
+    ROOMS = Array.isArray(rooms) ? rooms : [];
     let added = 0;
     for (const a of actors(v, circuits)) {
       const now = a.get();
@@ -251,6 +262,12 @@ function createTracker({ file, max, log, fs, path }) {
       const extra = [];
       if (a.hc && circuits.length) for (const c of circuits) {
         if (has(c.roomTemp, c.roomSet)) extra.push({ l: `Raum ${c.name}`, v: `${f(c.roomTemp)} / Soll ${f(c.roomSet)} °C` });
+      }
+      // Raumdaten: Führungsräume und Räume unter Soll (höchstens vier)
+      if ((a.hc || a.circuit) && ROOMS.length) {
+        const rs = ROOMS.filter((r) => has(r.temp) && (!a.circuit || !r.circuit || r.circuit === a.circuit.id))
+          .filter((r) => r.lead || (has(r.setpoint) && r.temp < r.setpoint)).slice(0, 4);
+        for (const r of rs) extra.push({ l: r.name, v: `${f(r.temp)}${has(r.setpoint) ? ` / Soll ${f(r.setpoint)}` : ''} °C${r.valve != null ? ` · Ventil ${Math.round(r.valve * 100)} %` : ''}${r.window ? ' · Fenster offen' : ''}` });
       }
       if (a.id !== 'aux' && auxStage(v)) extra.push({ l: 'Heizstab', v: `Stufe ${auxStage(v)}` });
       if (a.id !== 'comp' && a.id !== 'burner' && genOf(v) != null) extra.push({ l: v.hpCompressor != null ? 'Kompressor' : 'Brenner', v: genOf(v) ? 'an' : 'aus' });

@@ -1,0 +1,203 @@
+'use strict';
+/*
+ * Raumdaten aus externen Quellen (config/rooms.json).
+ *   openhab:<item>  openHAB-REST (gesammelt über /rest/items?fields=name,state, sonst einzeln)
+ *   ems:<schlüssel> Rohwert aus EMS-ESP (z. B. thermostat.hc1.currtemp)
+ *   push:<name>     Wert, der per POST /api/ingest geliefert wird
+ * Ein Ausfall einer Quelle wird nur beim Wechsel geloggt und hält die Abfrage nie auf.
+ */
+
+const TEMPLATE = {
+  _info: 'Räume für das Analyse-Paket. Quellen: openhab:<Item>, ems:<EMS-ESP-Schlüssel>, push:<Name> (POST /api/ingest). Änderungen werden ohne Neustart übernommen.',
+  sources: { openhab: { url: '', token: '' } },
+  rooms: [],
+};
+const FIELDS = ['temp', 'setpoint', 'valve', 'window', 'humidity'];
+const MASK = '••••••';
+const PUSH_MAX_AGE = 15 * 60 * 1000;
+const norm = (k) => String(k).toLowerCase().replace(/_/g, '.');
+
+/** openHAB-/EMS-Zustand in Zahl oder Schaltwert umwandeln */
+function parseState(s) {
+  if (s == null) return null;
+  if (typeof s === 'number') return Number.isFinite(s) ? s : null;
+  if (typeof s === 'boolean') return s;
+  const t = String(s).trim();
+  if (!t || /^(NULL|UNDEF|null|undefined)$/.test(t)) return null;
+  if (/^(ON|OPEN|TILTED|an|ein|offen|true)$/i.test(t)) return true;
+  if (/^(OFF|CLOSED|aus|zu|geschlossen|false)$/i.test(t)) return false;
+  const n = parseFloat(t.replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+function toFraction(x) {               // Ventil/Stellantrieb als Anteil offen (0–1)
+  if (x == null) return null;
+  if (typeof x === 'boolean') return x ? 1 : 0;
+  return Math.max(0, Math.min(1, x > 1 ? x / 100 : x));
+}
+
+// Demo-Räume (nur im Demo-Modus, solange rooms.json keine Räume enthält; Werte kommen per push:)
+const DEMO_ROOMS = [
+  { id: 'wz', name: 'Wohnzimmer', floor: 'EG', area: 32, circuit: 'hc2', lead: true, temp: 'push:wz_temp', setpoint: 'push:wz_soll', valve: 'push:wz_ventil', window: 'push:wz_fenster', humidity: 'push:wz_feuchte' },
+  { id: 'ku', name: 'Küche', floor: 'EG', area: 14, circuit: 'hc2', lead: false, temp: 'push:ku_temp', setpoint: 'push:ku_soll', valve: 'push:ku_ventil', window: 'push:ku_fenster' },
+  { id: 'sz', name: 'Schlafzimmer', floor: 'OG', area: 15, circuit: 'hc1', lead: false, temp: 'push:sz_temp', setpoint: 'push:sz_soll', valve: 'push:sz_ventil', window: 'push:sz_fenster', humidity: 'push:sz_feuchte' },
+];
+
+function createRooms({ file, env, log, fs, path, demo }) {
+  let cfg = TEMPLATE;
+  const values = {};            // Ref -> Wert
+  const push = {};              // Name -> { v, ts }
+  const status = {};            // Quelle -> 'ok' | Fehlertext
+  let inflight = false;
+
+  function load() {
+    try {
+      if (!fs.existsSync(file)) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file + '.tmp', JSON.stringify(TEMPLATE, null, 2));
+        fs.renameSync(file + '.tmp', file);
+        log(`Vorlage ${file} angelegt (Räume für das Analyse-Paket).`);
+      }
+      const c = JSON.parse(fs.readFileSync(file, 'utf8'));
+      cfg = { sources: c.sources || {}, rooms: Array.isArray(c.rooms) ? c.rooms.filter((r) => r && r.id) : [] };
+      if (demo && !cfg.rooms.length) { cfg.rooms = DEMO_ROOMS; cfg.demo = true; }
+      log(`Räume geladen: ${cfg.rooms.length}${cfg.demo ? ' (Demo-Räume)' : ''}`);
+    } catch (e) { log(`rooms.json fehlerhaft (${e.message}) – keine Räume aktiv.`); cfg = { sources: {}, rooms: [] }; }
+  }
+  load();
+  fs.watchFile(file, { interval: 5000 }, (a, b) => { if (a.mtimeMs !== b.mtimeMs) load(); });
+
+  const ohCfg = () => {
+    const o = (cfg.sources && cfg.sources.openhab) || {};
+    return { url: String(env.OPENHAB_URL || o.url || '').trim().replace(/\/+$/, ''), token: String(env.OPENHAB_TOKEN || o.token || '').trim() };
+  };
+  function setStatus(src, st) {
+    if (status[src] === st) return;
+    const was = status[src];
+    status[src] = st;
+    if (st === 'ok') { if (was) log(`Raumdaten: Quelle ${src} antwortet wieder.`); }
+    else log(`Raumdaten: Quelle ${src} nicht erreichbar (${st}).`);
+  }
+  const refs = () => {
+    const out = [];
+    for (const r of cfg.rooms) for (const f of FIELDS) if (r[f]) out.push(String(r[f]));
+    return out;
+  };
+
+  /** openHAB abfragen (asynchron, überlappt nie, blockiert die EMS-Abfrage nicht) */
+  async function poll() {
+    if (inflight) return;
+    const items = [...new Set(refs().filter((x) => x.startsWith('openhab:')).map((x) => x.slice(8)))];
+    if (!items.length) return;
+    const { url, token } = ohCfg();
+    if (!url) { setStatus('openhab', 'keine URL konfiguriert'); return; }
+    inflight = true;
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    try {
+      const res = await fetch(`${url}/rest/items?fields=name,state`, { headers, signal: AbortSignal.timeout(6000) });
+      if (res.ok) {
+        const list = await res.json();
+        const want = new Set(items);
+        for (const it of list) if (want.has(it.name)) values['openhab:' + it.name] = parseState(it.state);
+        setStatus('openhab', 'ok');
+      } else {
+        // Sammelabfrage nicht erlaubt: einzeln versuchen
+        let ok = 0;
+        for (const it of items) {
+          try {
+            const r = await fetch(`${url}/rest/items/${encodeURIComponent(it)}/state`, { headers: { ...headers, Accept: 'text/plain' }, signal: AbortSignal.timeout(4000) });
+            if (r.ok) { values['openhab:' + it] = parseState(await r.text()); ok++; }
+          } catch (_) {}
+        }
+        setStatus('openhab', ok ? 'ok' : `HTTP ${res.status}`);
+      }
+    } catch (e) {
+      // keine veralteten Werte weiterverwenden
+      for (const k of Object.keys(values)) if (k.startsWith('openhab:')) delete values[k];
+      setStatus('openhab', e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.cause?.code || e.message);
+    } finally { inflight = false; }
+  }
+
+  function ingest(obj, ts) {
+    let n = 0;
+    for (const [k, v] of Object.entries(obj || {})) {
+      if (!/^[\w.\-:]{1,80}$/.test(k)) continue;
+      push[k] = { v: parseState(v), ts }; n++;
+    }
+    return n;
+  }
+
+  function valueOf(ref, raw, ts) {
+    if (!ref) return null;
+    const s = String(ref);
+    if (s.startsWith('openhab:')) return values[s] ?? null;
+    if (s.startsWith('ems:')) return parseState(raw ? raw[norm(s.slice(4))] : null);
+    if (s.startsWith('push:')) { const p = push[s.slice(5)]; return p && ts - p.ts < PUSH_MAX_AGE ? p.v : null; }
+    return null;
+  }
+
+  /** aktuelle Raumwerte: { id: { temp, setpoint, valve (0–1), window (bool), humidity } } */
+  function snapshot(raw, ts) {
+    const out = {};
+    for (const r of cfg.rooms) {
+      const num = (x) => (typeof x === 'boolean' ? null : x);
+      const o = {
+        temp: num(valueOf(r.temp, raw, ts)), setpoint: num(valueOf(r.setpoint, raw, ts)),
+        valve: toFraction(valueOf(r.valve, raw, ts)), humidity: num(valueOf(r.humidity, raw, ts)),
+      };
+      const w = valueOf(r.window, raw, ts);
+      o.window = w == null ? null : typeof w === 'boolean' ? w : w > 0;
+      for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
+      out[r.id] = o;
+    }
+    return out;
+  }
+  /** Räume mit Stammdaten und aktuellen Werten (für Schaltprotokoll und Oberfläche) */
+  function list(raw, ts) {
+    const snap = snapshot(raw, ts);
+    return cfg.rooms.map((r) => ({ id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
+      circuit: r.circuit || '', lead: !!r.lead, ...snap[r.id] }));
+  }
+
+  /** Konfiguration ohne Geheimnisse (Token maskiert) */
+  function publicConfig() {
+    const s = JSON.parse(JSON.stringify(cfg));
+    if (s.sources && s.sources.openhab && s.sources.openhab.token) s.sources.openhab.token = MASK;
+    if (s.demo) s.rooms = [];
+    return { ...s, demoRooms: !!cfg.demo, envOverride: { url: !!env.OPENHAB_URL, token: !!env.OPENHAB_TOKEN } };
+  }
+  function saveConfig(c) {
+    if (!c || typeof c !== 'object' || !Array.isArray(c.rooms)) throw Object.assign(new Error('Ungültige Raumkonfiguration'), { status: 400 });
+    const old = (cfg.sources && cfg.sources.openhab) || {};
+    const oh = (c.sources && c.sources.openhab) || {};
+    const next = {
+      _info: TEMPLATE._info,
+      sources: { ...(c.sources || {}), openhab: { url: String(oh.url || '').trim(), token: oh.token === MASK ? old.token || '' : String(oh.token || '').trim() } },
+      rooms: c.rooms.filter((r) => r && /^[\w-]{1,40}$/.test(String(r.id || ''))).map((r) => {
+        const o = { id: String(r.id), name: String(r.name || r.id) };
+        if (r.floor) o.floor = String(r.floor);
+        if (r.area !== '' && r.area != null && Number.isFinite(Number(r.area))) o.area = Number(r.area);
+        if (r.circuit) o.circuit = String(r.circuit);
+        o.lead = !!r.lead;
+        for (const f of FIELDS) if (r[f]) o[f] = String(r[f]).trim();
+        return o;
+      }),
+    };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
+    fs.renameSync(file + '.tmp', file);
+    load();
+  }
+  /** Räume ohne Zugangsdaten und Adressen (für das Analyse-Paket) */
+  function exportRooms() {
+    return cfg.rooms.map((r) => {
+      const o = { id: r.id, name: r.name || r.id, floor: r.floor || null, area: r.area ?? null, circuit: r.circuit || null, lead: !!r.lead, sources: {} };
+      for (const f of FIELDS) if (r[f]) o.sources[f] = String(r[f]).split(':')[0];
+      return o;
+    });
+  }
+
+  return { isDemo: () => !!cfg.demo, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
+}
+
+module.exports = { createRooms, parseState };

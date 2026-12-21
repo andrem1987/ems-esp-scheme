@@ -35,6 +35,7 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const { createTracker } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
+const { createRooms } = require('./rooms');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -384,6 +385,26 @@ function historySample(values, circuits, raw, rooms) {
   return s;
 }
 
+const roomsFile = env.ROOMS_FILE || path.join(path.dirname(cfg.mappingFile), 'rooms.json');
+const rooms = createRooms({ file: roomsFile, env, log, fs, path, demo: cfg.demo });
+const INGEST_TOKEN = (env.INGEST_TOKEN || '').trim();
+
+/* Demo: Raumwerte wie von openHAB (laufen als push:-Werte ein) */
+const demoRoom = { wz: 21.2, ku: 20.6, sz: 19.4 };
+function demoRooms(ts) {
+  const t = ts / 1000, heat = state.values.heatingActive || state.values.hpCompressor || state.values.burner;
+  const o = {};
+  for (const [id, soll] of [['wz', 21.5], ['ku', 21], ['sz', 19]]) {
+    const win = id === 'ku' ? (t % 900) < 90 : id === 'sz' ? (t % 1800) < 120 : false;
+    demoRoom[id] += ((heat ? soll + 0.4 : soll - 0.6) - demoRoom[id]) * 0.004 - (win ? 0.02 : 0);
+    const diff = soll - demoRoom[id];
+    Object.assign(o, { [`${id}_temp`]: Math.round(demoRoom[id] * 10) / 10, [`${id}_soll`]: soll,
+      [`${id}_ventil`]: `${Math.round(Math.max(0, Math.min(100, 30 + diff * 60)))} %`, [`${id}_fenster`]: win ? 'OPEN' : 'CLOSED',
+      [`${id}_feuchte`]: `${Math.round(45 + 5 * Math.sin(t / 3000))} %` });
+  }
+  rooms.ingest(o, ts);
+}
+
 const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, log, fs, path });
 
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
@@ -482,9 +503,16 @@ async function tick() {
     const { values, circuits } = resolve(r.raw);
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
     try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
-    try { events.track(values, circuits, state.ts); } catch (e) { log('Schaltprotokoll: ' + e.message); }
+    let roomSnap = null, roomList = [];
+    try {
+      if (cfg.demo && rooms.isDemo()) demoRooms(state.ts);
+      rooms.poll();                                   // asynchron, wartet nicht
+      roomSnap = rooms.snapshot(r.raw, state.ts);
+      roomList = rooms.list(r.raw, state.ts);
+    } catch (e) { log('Raumdaten: ' + e.message); }
+    try { events.track(values, circuits, state.ts, roomList); } catch (e) { log('Schaltprotokoll: ' + e.message); }
     try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
-    try { history.record(historySample(values, circuits, r.raw, null), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
+    try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }
@@ -624,6 +652,11 @@ const server = http.createServer((req, res) => {
       max: Object.fromEntries(cols.filter((k) => rows.some((r) => r.hi && r.hi[k] != null)).map((k) => [k, rows.map((r) => (r.hi && r.hi[k]) ?? null)])),
     });
   }
+  if (p === '/api/ingest') return handleIngest(req, res);
+  if (p === '/api/rooms') {
+    if (req.method === 'PUT') return handleJsonPut(req, res, (data) => { rooms.saveConfig(data); log('Raumkonfiguration gespeichert.'); });
+    return sendJson(res, 200, { config: rooms.publicConfig(), rooms: rooms.list(state.raw, Date.now()), status: rooms.status(), ingest: !!INGEST_TOKEN });
+  }
   if (p === '/api/state') return sendJson(res, 200, publicState());
   if (p === '/api/events') {
     res.writeHead(200, {
@@ -654,6 +687,30 @@ server.listen(cfg.port, () => {
     : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
   tick();
 });
+
+/** PUT mit JSON-Körper, geschützt mit EDIT_PASSWORD */
+async function handleJsonPut(req, res, apply) {
+  try {
+    if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort für den Bearbeitungsmodus erforderlich' });
+    const data = JSON.parse(await readBody(req, 512 * 1024));
+    const r = await apply(data);
+    sendJson(res, 200, r || { ok: true });
+  } catch (e) {
+    sendJson(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: e.code === 'EACCES' ? 'Keine Schreibrechte auf den Konfigurationsordner' : e.message });
+  }
+}
+/** POST /api/ingest – Werte für push:<Name>, nur mit INGEST_TOKEN */
+async function handleIngest(req, res) {
+  if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+  if (!INGEST_TOKEN) return sendJson(res, 403, { error: 'Gesperrt: INGEST_TOKEN ist nicht gesetzt' });
+  const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.headers['x-ingest-token'];
+  if (auth !== INGEST_TOKEN) return sendJson(res, 401, { error: 'Token falsch' });
+  try {
+    const data = JSON.parse(await readBody(req, 64 * 1024));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return sendJson(res, 400, { error: 'JSON-Objekt { "name": wert } erwartet' });
+    return sendJson(res, 200, { ok: true, accepted: rooms.ingest(data, Date.now()) });
+  } catch (e) { return sendJson(res, e.status || 400, { error: e.message }); }
+}
 
 /** Zeitraum aus ?from=JJJJ-MM-TT&to=JJJJ-MM-TT (to inklusive), höchstens 366 Tage */
 function parseRange(url, defDays) {

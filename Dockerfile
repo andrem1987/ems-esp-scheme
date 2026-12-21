@@ -4,7 +4,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080
 
-COPY package.json server.js events.js mapping.default.json ./
+COPY package.json *.js mapping.default.json ./
 COPY public ./public
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
