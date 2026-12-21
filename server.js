@@ -288,7 +288,7 @@ function demoRawHP() {
       // Kältekreis-Fühler (TR5 Verdichter ein, TR6 aus, TR7 Verflüssiger ein, TR3 aus, TR4 Verdampfer ein, TR1 Verdichter, PL1/PH1)
       hptr5: r1(comp ? hps.bout - 4 : hps.bout), hptr6: r1(comp ? hps.tc3 + (dhw ? 22 : 14) : hps.tc3), hptr7: r1(comp ? hps.tc3 + (dhw ? 19 : 12) : hps.tc3),
       hptr3: r1(comp ? hps.tc0 + 2 : hps.tc0), hptr4: r1(comp ? hps.bout - 7 : hps.bout), hptr1: r1(comp ? 48 + spd / 5 : 24),
-      hppl1: r1(comp ? hps.bout - 6 : hps.bout), hpph1: r1(comp ? hps.tc3 + 2 : hps.tc3),
+      hppl1: r1(comp ? hps.bout - 6 : hps.bout), hpph1: r1(comp ? hps.tc3 + 2 : hps.tc3), expvalve: comp ? 28 : 0,
       hpbrinein: r1(hps.bin), hpbrineout: r1(hps.bout), hpbrinepumpspd: comp ? (dhw ? 85 : 70) : 0,
       hpcircspd: circOn ? (dhw ? 90 : comp ? 60 : 35) : 0, hpswitchvalve: onoff(dhw),
       selflowtemp: set, outdoortemp: r1(outdoor), syspress: 1.8, heatingpump: onoff(circOn),

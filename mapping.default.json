@@ -191,6 +191,9 @@
     ],
     "hpHighPTemp": [
       "boiler.hpph1"
+    ],
+    "hpExpValve": [
+      "boiler.expvalve"
     ]
   },
   "circuits": [

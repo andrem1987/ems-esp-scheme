@@ -751,7 +751,7 @@ function hpDraw2(g, e, style) {
   const x = el('g', { class: 'xv', transform: `translate(${w / 2} ${yB})` }, g);
   r.xvL = el('path', { d: 'M-12,-8 L0,0 L-12,8 Z' }, x); r.xvR = el('path', { d: 'M12,-8 L0,0 L12,8 Z' }, x);
   // dezente Fühlerwerte im Kältekreis (nur sichtbar, wenn EMS-ESP sie liefert)
-  const tl = (x, y, anchor, tip) => { const t = txt(g, x, y, 'tlab', '', anchor); el('title', null, t).textContent = tip; return el('tspan', null, t); };
+  const tl = (x, y, anchor, tip) => { const t = txt(g, x, y, 'tlab', '', anchor); const ti = el('title', null, t); ti.textContent = tip; const sp = el('tspan', null, t); sp._tip = ti; sp._tip0 = tip; return sp; };
   r.tl = {
     tCompIn: tl((cx1 + w / 2 - 22) / 2 + 2, yT - 7, 'middle', 'Verdichter Eintritt (Sauggas, TR5)'),
     tCompOut: tl((w / 2 + 22 + cx2) / 2 - 2, yT - 7, 'middle', 'Verdichter Austritt (Heißgas, TR6)'),
@@ -760,6 +760,7 @@ function hpDraw2(g, e, style) {
     tEvapIn: tl(cx1 - 8, (vb + yB) / 2 + 4, 'end', 'Verdampfer Eintritt (nach Expansionsventil, TR4)'),
     tLow: tl(cx1, vt + 14, 'middle', 'Verdampfungstemperatur (Niederdruck, PL1)'),
     tHigh: tl(cx2, vt + 14, 'middle', 'Verflüssigungstemperatur (Hochdruck, PH1)'),
+    expValve: tl(w / 2, yB + 19, 'middle', 'Öffnung des Expansionsventils'),
   };
   // Werte (zweizeilig in der Mitte)
   r.rows = [];
@@ -780,9 +781,16 @@ function hpGrad(G, t1, t2, role1, role2, active, dur) {
   G.pipe.col.style.stroke = `url(#${G.id})`;
 }
 function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
+  const val = (k) => (e[k] ? toNum(resolve(e[k])) : null);
+  // Ersatzwerte, wenn ein Fühler fehlt (gekennzeichnet mit ≈ und im Tooltip erklärt):
+  // Verdampfer Eintritt ≈ Verdampfungstemperatur (PL1), Verflüssiger Eintritt ≈ Verdichter Austritt (TR6)
+  const SUB = { tEvapIn: ['tLow', 'Ersatzwert: Verdampfungstemperatur (PL1) – Fühler TR4 nicht vorhanden'],
+    tCondIn: ['tCompOut', 'Ersatzwert: Verdichter Austritt (TR6) – Fühler TR7 nicht vorhanden'] };
   for (const k in r.tl) {
-    const v = e[k] ? toNum(resolve(e[k])) : null;
-    r.tl[k].textContent = v != null ? fmt(v) + '°' : '';
+    let v = val(k), pre = '', tip = r.tl[k]._tip0;
+    if (v == null && SUB[k] && val(SUB[k][0]) != null) { v = val(SUB[k][0]); pre = '≈'; tip = SUB[k][1]; }
+    r.tl[k].textContent = v == null ? '' : k === 'expValve' ? (on || v > 0 ? `${fmt(v, 0)} %` : '') : pre + fmt(v) + '°';
+    r.tl[k]._tip.textContent = tip;
   }
   // Verdichtertemperatur (TR1) ersetzt die Beschriftung „Verdichten“, wenn vorhanden
   const tc = e.tComp ? toNum(resolve(e.tComp)) : null;
@@ -1137,7 +1145,7 @@ const TYPES = {
     def: { w: 232, h: 286, style: 'schlange', compressor: 'hpCompressor', condT: 'hotGas', flowT: 'flowTemp', retT: 'returnTemp',
       brineIn: 'brineIn', brineOut: 'brineOut', brineActive: 'brinePumpOn', circActive: 'pumpOn',
       tCompIn: 'hpCompIn', tCompOut: 'hpCompOut', tCondIn: 'hpCondIn', tCondOut: 'hpCondOut', tEvapIn: 'hpEvapIn',
-      tComp: 'hpCompTemp', tLow: 'hpLowPTemp', tHigh: 'hpHighPTemp',
+      tComp: 'hpCompTemp', tLow: 'hpLowPTemp', tHigh: 'hpHighPTemp', expValve: 'hpExpValve',
       row1: '', row2: '', row3: '', row4: '', row5: '' },
     fields: [
       { k: 'style', label: 'Darstellung', t: 'select', opts: [['klassisch', 'Klassisch (Zylinder)'], ['schlange', 'Gefäß mit Rohrschlange'], ['wendel', 'Gefäß mit Wendel'], ['kompakt', 'Gefäß mit U-Rohr']] },
@@ -1150,6 +1158,7 @@ const TYPES = {
       { k: 'tCondIn', label: 'Verflüssiger ein (TR7)', t: 'bind' }, { k: 'tCondOut', label: 'Verflüssiger aus (TR3)', t: 'bind' },
       { k: 'tEvapIn', label: 'Verdampfer ein (TR4)', t: 'bind' }, { k: 'tComp', label: 'Verdichter (TR1)', t: 'bind' },
       { k: 'tLow', label: 'Niederdruck-Temp. (PL1)', t: 'bind' }, { k: 'tHigh', label: 'Hochdruck-Temp. (PH1)', t: 'bind' },
+      { k: 'expValve', label: 'Expansionsventil Öffnung', t: 'bind' },
       { k: 'row1', label: 'Zeile 1', t: 'text' }, { k: 'row2', label: 'Zeile 2', t: 'text' }, { k: 'row3', label: 'Zeile 3', t: 'text' },
       { k: 'row4', label: 'Zeile 4', t: 'text' }, { k: 'row5', label: 'Zeile 5', t: 'text' },
     ],
@@ -1476,7 +1485,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.9.0';
+const UI_VERSION = '1.9.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2744,7 +2753,7 @@ function hpDemoState(now, dt) {
     hpElecPower: comp ? Math.round(kw * 1000 / (dhw ? 3.2 : 5.1)) : 0, hotGas: r1(comp ? hpd.tc3 + (dhw ? 22 : 14) : hpd.tc3),
     hpCompIn: r1(comp ? hpd.bout - 4 : hpd.bout), hpCompOut: r1(comp ? hpd.tc3 + (dhw ? 22 : 14) : hpd.tc3), hpCondIn: r1(comp ? hpd.tc3 + (dhw ? 19 : 12) : hpd.tc3),
     hpCondOut: r1(comp ? hpd.tc0 + 2 : hpd.tc0), hpEvapIn: r1(comp ? hpd.bout - 7 : hpd.bout), hpCompTemp: r1(comp ? 48 + spd / 5 : 24),
-    hpLowPTemp: r1(comp ? hpd.bout - 6 : hpd.bout), hpHighPTemp: r1(comp ? hpd.tc3 + 2 : hpd.tc3), brinePumpSpeed: comp ? (dhw ? 85 : 70) : 0, hpCircSpeed: circOn ? (dhw ? 90 : comp ? 60 : 35) : 0, heatingPump: circOn,
+    hpLowPTemp: r1(comp ? hpd.bout - 6 : hpd.bout), hpHighPTemp: r1(comp ? hpd.tc3 + 2 : hpd.tc3), hpExpValve: comp ? 28 : 0, brinePumpSpeed: comp ? (dhw ? 85 : 70) : 0, hpCircSpeed: circOn ? (dhw ? 90 : comp ? 60 : 35) : 0, heatingPump: circOn,
     heatingActive: heat, threeWayValve: dhw, dhwCharging: dhw, dhwTemp: r1(hpd.dhw), dhwSet: 50, dhwCirc: (t % 60) < 20,
     energyTotal: Math.round(hpd.nrg), energyConsTotal: Math.round(hpd.cons),
     auxHeater: Math.floor(t / 120) % 2 === 0 && comp, auxStep1: Math.floor(t / 120) % 2 === 0 && comp, auxStep2: Math.floor(t / 120) % 2 === 0 && dhw, auxStep3: false,
