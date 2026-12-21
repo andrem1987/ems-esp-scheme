@@ -142,6 +142,14 @@ body[data-view=an] #editBtn{display:none}
 .hkrow>span{color:var(--muted);min-width:132px}
 .hkrow .inp{width:auto;padding:5px 8px;font-size:13px}
 .anform h4{grid-column:1/-1;margin:10px 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.thlegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px;padding:9px 12px;margin-top:6px;border:1px solid var(--border);border-radius:10px;font-size:12px}
+.thlegend .lgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.thlegend .lt{width:100%;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.thlegend .li{display:inline-flex;align-items:center;gap:5px}
+.thlegend .li svg{flex:none}
+.thlegend .thdev{margin:0;padding:0 6px;font-size:11px}
+.thlegend .thdot{margin-right:0}
+.thlegend .dim{color:var(--muted)}
 .thgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:10px}
 .thcard{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:8px;min-width:0}
 .thhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
@@ -477,7 +485,22 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 
   <section class="card ancard" id="anTh" hidden>
     <div class="loghead"><h3>Thermostate</h3><span class="sub" id="anThInfo"></span></div>
-    <p class="evnote">Je Raum die aktuell empfangenen Werte, der Verlauf der letzten 24 Stunden (Temperatur, Soll gestrichelt, Ventil als Fläche) und die Auswertung im gewählten Zeitraum. Unter „Quellen“ siehst du je Wert das Item, den Rohwert und wann zuletzt ein gültiger Wert kam.</p>
+    <div class="thlegend">
+      <div class="lgrp"><span class="lt">Verlauf 24 h</span>
+        <span class="li"><svg width="22" height="10"><path d="M1 5h20" stroke="#f97316" stroke-width="2"/></svg>Ist</span>
+        <span class="li"><svg width="22" height="10"><path d="M1 5h20" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="4 3"/></svg>Soll</span>
+        <span class="li"><svg width="22" height="10"><rect x="1" y="2" width="20" height="7" rx="1.5" fill="var(--sel)" opacity=".25"/></svg>Ventil</span></div>
+      <div class="lgrp"><span class="lt">Abweichung</span>
+        <span class="li"><span class="thdev warm">+</span>über 0,5 K zu warm</span>
+        <span class="li"><span class="thdev ok">±</span>im Rahmen</span>
+        <span class="li"><span class="thdev cold">−</span>über 0,5 K zu kalt</span></div>
+      <div class="lgrp"><span class="lt">Empfang</span>
+        <span class="li"><span class="thdot ok"></span>Wert kommt an</span>
+        <span class="li"><span class="thdot warn"></span>kein gültiger Wert</span>
+        <span class="li"><span class="thdot bad"></span>Item fehlt / Quelle offline</span></div>
+      <div class="lgrp"><span class="lt">Zeitraum</span>
+        <span class="li dim">Ø Abweichung, Stunden zu kalt/warm, Anteil Ventil offen, Fenster offen, Datenvollständigkeit</span></div>
+    </div>
     <div class="thgrid" id="anThGrid"></div>
   </section>
 
@@ -1662,7 +1685,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.13.0';
+const UI_VERSION = '1.13.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
