@@ -384,7 +384,7 @@ async function writePackage(out, ctx, range, step) {
       ['bezeichnung', 'Bezeichnung'], ['alt', 'alter Wert'], ['neu', 'neuer Wert']]),
     '', '### notizen.csv', '', tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt, auf den sich die Notiz bezieht'], ['text', 'Notiz']]),
     '', '### schaltprotokoll.csv', '',
-    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt (erkannt bei der Abfrage)'], ['komponente', 'Kompressor, Pumpe, Ventil …'], ['gruppe', 'gen | aux | pump | valve | mode'],
+    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt (erkannt bei der Abfrage)'], ['komponente', 'Kompressor, Pumpe, Ventil …'], ['gruppe', 'gen | aux | pump | valve | mode | fault (Störung)'],
       ['aktion', 'Start/Stopp, geöffnet/geschlossen, Stufe, Wechsel'], ['ursache', 'aus den Messwerten abgeleitete Ursache'], ['datengrundlage', 'Messwerte zum Schaltzeitpunkt, „Name: Wert“ durch „ | “ getrennt']]),
     '', '### warmwasser.csv', '',
     tbl(['Spalte', 'Bedeutung', 'Einheit'], [['start', 'Beginn der Ladung', 'ISO 8601'], ['ende', 'Ende der Ladung', 'ISO 8601'], ['dauer_s', 'Dauer', 's'],

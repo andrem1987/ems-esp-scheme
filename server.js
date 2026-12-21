@@ -546,7 +546,7 @@ async function tick() {
       roomSnap = rooms.snapshot(r.raw, state.ts);
       roomList = rooms.list(r.raw, state.ts);
     } catch (e) { log('Raumdaten: ' + e.message); }
-    try { events.track(values, circuits, state.ts, roomList); } catch (e) { log('Schaltprotokoll: ' + e.message); }
+    try { events.track(values, circuits, state.ts, roomList, r.raw); } catch (e) { log('Schaltprotokoll: ' + e.message); }
     try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
   } else {
