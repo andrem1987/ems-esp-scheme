@@ -289,7 +289,6 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 <main>
   <div id="err" class="err" hidden></div>
   <div id="notice" class="notice" hidden></div>
-  <section class="kpis" id="kpis"></section>
 
   <section class="card schema" id="schema">
     <div class="toolbar">
@@ -1485,7 +1484,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.9.1';
+const UI_VERSION = '1.10.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1886,7 +1885,6 @@ function render(s) {
   else if (ctx.heatOn) { phase = 'Umwälzung'; cls = 'circ'; }
   $('phase').className = 'status ' + cls;
   $('phase').querySelector('span').textContent = phase;
-  renderKpis(v);
   renderDetails(v, s.circuits || []);
   renderRaw();
 }
@@ -1904,22 +1902,6 @@ function kpi(icon, label, val, unit, sub) {
   return `<div class="kpi"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[icon]}</svg></div>
     <div style="min-width:0"><div class="l">${esc(label)}</div><div class="v num">${esc(val)}${unit && val !== '–' ? `<small>${esc(unit)}</small>` : ''}</div><div class="s">${esc(sub || '')}</div></div></div>`;
 }
-function renderKpis(v) {
-  const pr = v.pressure;
-  $('kpis').innerHTML = [
-    kpi('out', 'Außentemperatur', fmt(v.outdoorTemp), '°C', ''),
-    kpi('flow', 'Vorlauf', fmt(v.flowTemp), '°C', [v.flowSet != null ? `Soll ${fmt(v.flowSet, 0)} °C` : '', v.returnTemp != null ? `RL ${fmt(v.returnTemp)} °C` : ''].filter(Boolean).join(' · ')),
-    kpi('dhw', 'Warmwasser', fmt(v.dhwTemp), '°C', v.dhwSet != null ? `Soll ${fmt(v.dhwSet, 0)} °C` : ''),
-    ...(kindOf(v) === 'hp' ? [
-      kpi('comp', 'Verdichter', v.hpCompressor ? (v.hpCompSpeed != null ? fmt(v.hpCompSpeed, 0) : 'an') : 'aus', v.hpCompressor && v.hpCompSpeed != null ? '%' : '',
-        [v.brineIn != null ? `Sole ${fmt(v.brineIn)} → ${fmt(v.brineOut)} °C` : '', ctx.auxOn ? `Heizstab ${ctx.auxText}` : ''].filter(Boolean).join(' · ')),
-      kpi('power', 'Wärmeleistung', fmt(v.hpPower), 'kW', v.hpElecPower != null ? `Strom ${fmt(v.hpElecPower, 0)} W` : ''),
-      kpi('cop', 'Arbeitszahl', fmt(ctx.cop), '', [v.hpPower > 0 && v.hpElecPower > 0 ? 'aktuell' : (ctx.cop != null ? 'gesamt' : ''), v.hotGas != null ? `Heißgas ${fmt(v.hotGas)} °C` : ''].filter(Boolean).join(' · ')),
-    ] : [
-      kpi('press', 'Anlagendruck', fmt(pr), 'bar', pr == null ? '' : pr < 1 ? 'zu niedrig – nachfüllen' : pr > 2.5 ? 'erhöht' : 'im Normalbereich'),
-    ]),
-  ].join('');
-}
 const tag = (on, a = 'an', b = 'aus') => `<span class="tag ${on ? 'on' : ''}">${on ? a : b}</span>`;
 function panel(title, rows, head) {
   const r = rows.filter((x) => x && x[1] != null && x[1] !== '' && x[1] !== '–');
@@ -1929,10 +1911,21 @@ function panel(title, rows, head) {
 const T2 = (x, d = 1, u = '°C') => (x == null ? null : `${fmt(x, d)} ${u}`);
 function renderDetails(v, circuits) {
   const html = [];
+  // Anlage: Werte, die früher in den Kacheln oben standen
+  html.push(panel('Anlage', [
+    ['Außentemperatur', T2(v.outdoorTemp)],
+    ['Vorlauf ist / soll', v.flowTemp != null ? `${fmt(v.flowTemp)}${v.flowSet != null ? ' / ' + fmt(v.flowSet, 0) : ''} °C` : null],
+    ['Rücklauf', T2(v.returnTemp)],
+    ['Spreizung', v.flowTemp != null && v.returnTemp != null ? T2(v.flowTemp - v.returnTemp, 1, 'K') : null],
+    ['Anlagendruck', T2(v.pressure, 1, 'bar')],
+  ]));
   if (kindOf(v) === 'hp') html.push(panel('Wärmepumpe', [
     ['Verdichter', v.hpCompressor != null ? (v.hpCompressor ? (v.hpCompSpeed != null ? `${fmt(v.hpCompSpeed, 0)} %` : tag(true)) : tag(false)) : null],
     ['Betriebsart', v.hpActivity != null ? esc(activityName(v.hpActivity)) : null],
-    ['Leistung', T2(v.hpPower, 1, 'kW')],
+    ['Wärmeleistung', T2(v.hpPower, 1, 'kW')],
+    ['Elektrische Leistung', T2(v.hpElecPower, 0, 'W')],
+    ['Arbeitszahl aktuell', v.hpPower > 0 && v.hpElecPower > 0 ? fmt(v.hpPower * 1000 / v.hpElecPower, 1) : null],
+    ['Heißgas', T2(v.hotGas)],
     ['Vorlauf (TC1)', T2(v.hpFlow)], ['Rücklauf (TC0)', T2(v.hpReturn)], ['Kondensator (TC3)', T2(v.condenserTemp)],
     ['Sole ein / aus', v.brineIn != null ? `${fmt(v.brineIn)} / ${fmt(v.brineOut)} °C` : null],
     ['Spreizung Sole', v.brineIn != null && v.brineOut != null ? T2(v.brineIn - v.brineOut, 1, 'K') : null],
@@ -1940,7 +1933,6 @@ function renderDetails(v, circuits) {
     ['Umwälzpumpe', v.hpCircSpeed != null ? `${fmt(v.hpCircSpeed, 0)} %` : null],
     ['Heizstab', ctx.auxText != null ? (ctx.auxOn ? `<span class="tag on">${esc(ctx.auxText === 'an' ? 'an' : ctx.auxText)}</span>` : tag(false)) : null],
     ['Heizstab Strom gesamt', T2(v.auxEnergy, 0, 'kWh')],
-    ['Anlagendruck', T2(v.pressure, 1, 'bar')],
     ['Wärme gesamt', T2(v.energyTotal, 0, 'kWh')], ['Strom gesamt', T2(v.energyConsTotal, 0, 'kWh')],
     ['Arbeitszahl gesamt', v.energyTotal && v.energyConsTotal ? fmt(v.energyTotal / v.energyConsTotal, 2) : null],
   ], v.hpCompressor != null ? ' ' + tag(v.hpCompressor, 'Verdichter an', 'Verdichter aus') : ''));
