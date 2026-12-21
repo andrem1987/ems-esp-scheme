@@ -149,7 +149,8 @@
       "boiler.hpelpower"
     ],
     "hotGas": [
-      "boiler.hphotgas"
+      "boiler.hphotgas",
+      "boiler.hptr6"
     ],
     "auxHeater": [
       "boiler.auxheaterstatus"
@@ -166,6 +167,30 @@
     "auxEnergy": [
       "boiler.auxelecheatnrgconstotal",
       "boiler.metereheat"
+    ],
+    "hpCompIn": [
+      "boiler.hptr5"
+    ],
+    "hpCompOut": [
+      "boiler.hptr6"
+    ],
+    "hpCondIn": [
+      "boiler.hptr7"
+    ],
+    "hpCondOut": [
+      "boiler.hptr3"
+    ],
+    "hpEvapIn": [
+      "boiler.hptr4"
+    ],
+    "hpCompTemp": [
+      "boiler.hptr1"
+    ],
+    "hpLowPTemp": [
+      "boiler.hppl1"
+    ],
+    "hpHighPTemp": [
+      "boiler.hpph1"
     ]
   },
   "circuits": [

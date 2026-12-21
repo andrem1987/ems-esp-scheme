@@ -285,6 +285,10 @@ function demoRawHP() {
     boiler: {
       hpcompon: onoff(comp), hpactivity: dhw ? 'hot water' : heat ? 'heating' : 'none', hpcompspd: spd,
       hppower: r1(kw), hpcurrpower: comp ? Math.round(kw * 1000 / (dhw ? 3.2 : 5.1)) : 0, hphotgas: r1(comp ? hps.tc3 + (dhw ? 22 : 14) : hps.tc3), hptc1: r1(hps.tc1), hptc0: r1(hps.tc0), hptc3: r1(hps.tc3),
+      // Kältekreis-Fühler (TR5 Verdichter ein, TR6 aus, TR7 Verflüssiger ein, TR3 aus, TR4 Verdampfer ein, TR1 Verdichter, PL1/PH1)
+      hptr5: r1(comp ? hps.bout - 4 : hps.bout), hptr6: r1(comp ? hps.tc3 + (dhw ? 22 : 14) : hps.tc3), hptr7: r1(comp ? hps.tc3 + (dhw ? 19 : 12) : hps.tc3),
+      hptr3: r1(comp ? hps.tc0 + 2 : hps.tc0), hptr4: r1(comp ? hps.bout - 7 : hps.bout), hptr1: r1(comp ? 48 + spd / 5 : 24),
+      hppl1: r1(comp ? hps.bout - 6 : hps.bout), hpph1: r1(comp ? hps.tc3 + 2 : hps.tc3),
       hpbrinein: r1(hps.bin), hpbrineout: r1(hps.bout), hpbrinepumpspd: comp ? (dhw ? 85 : 70) : 0,
       hpcircspd: circOn ? (dhw ? 90 : comp ? 60 : 35) : 0, hpswitchvalve: onoff(dhw),
       selflowtemp: set, outdoortemp: r1(outdoor), syspress: 1.8, heatingpump: onoff(circOn),

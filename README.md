@@ -87,6 +87,8 @@ Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_L
 
 **T-Stücke:** Verlassen zwei Leitungen einen Abzweig in dieselbe Richtung und liegen ein Stück übereinander, mündet die kürzere automatisch mit einem T-Stück in die andere. Das gemeinsame Stück zeigt die Strömung der Leitung, die gerade strömt.
 
+**Kältekreis-Fühler:** Bei den Darstellungen mit Gefäß zeigt die Wärmepumpe dezent die Temperaturen im Kältekreis, sofern EMS-ESP sie liefert: Verdichter ein/aus (TR5/TR6), Verflüssiger ein/aus (TR7/TR3), Verdampfer ein (TR4), Verdampfungs-/Verflüssigungstemperatur (PL1/PH1) und Verdichtertemperatur (TR1). Ein Tooltip nennt den Fühler; die Zuordnung lässt sich in `mapping.json` (`hpCompIn`, `hpCompOut`, `hpCondIn`, `hpCondOut`, `hpEvapIn`, `hpCompTemp`, `hpLowPTemp`, `hpHighPTemp`) oder am Element ändern.
+
 ## Schaltprotokoll
 
 Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Zu jedem Eintrag gehören:
