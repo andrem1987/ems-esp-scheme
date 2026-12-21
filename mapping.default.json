@@ -139,7 +139,8 @@
       "boiler.hpcircspd"
     ],
     "energyTotal": [
-      "boiler.nrgtotal"
+      "boiler.nrgtotal",
+      "boiler.nrgsupptotal"
     ],
     "energyConsTotal": [
       "boiler.nrgconstotal"
@@ -194,6 +195,69 @@
     ],
     "hpExpValve": [
       "boiler.expvalve"
+    ],
+    "outdoorTempDamped": [
+      "thermostat.dampedoutdoortemp"
+    ],
+    "flowRate": [
+      "boiler.pc0lpm",
+      "boiler.hpflowrate"
+    ],
+    "energyHeat": [
+      "boiler.nrgsuppheating",
+      "boiler.nrgheat"
+    ],
+    "energyDhw": [
+      "boiler.dhw.nrgsupp",
+      "boiler.nrgsuppww",
+      "boiler.nrgww"
+    ],
+    "energyConsComp": [
+      "boiler.nrgconscomptotal"
+    ],
+    "energyConsHeat": [
+      "boiler.nrgconscompheating"
+    ],
+    "energyConsDhw": [
+      "boiler.dhw.nrgconscomp",
+      "boiler.nrgconscompww"
+    ],
+    "auxEnergyHeat": [
+      "boiler.auxelecheatnrgconsheating"
+    ],
+    "auxEnergyDhw": [
+      "boiler.dhw.auxelecheatnrgcons",
+      "boiler.auxelecheatnrgconsww"
+    ],
+    "hpStarts": [
+      "boiler.totalcompstarts"
+    ],
+    "hpStartsDhw": [
+      "boiler.dhw.startshp"
+    ],
+    "compRuntimeHeat": [
+      "boiler.uptimecompheating"
+    ],
+    "compRuntimeDhw": [
+      "boiler.dhw.uptimecomp"
+    ],
+    "compRuntimeTotal": [
+      "boiler.uptimecomptotal",
+      "boiler.uptimecompressor"
+    ],
+    "burnerStartsDhw": [
+      "boiler.dhw.starts",
+      "boiler.wwstarts"
+    ],
+    "burnerMinutesDhw": [
+      "boiler.dhw.workm",
+      "boiler.wwworkm"
+    ],
+    "auxLevel": [
+      "boiler.auxheaterlevel"
+    ],
+    "hpTargetSpeed": [
+      "boiler.hptargetspd"
     ]
   },
   "circuits": [
@@ -287,5 +351,104 @@
         ]
       }
     }
-  ]
+  ],
+  "historyRaw": [
+    "thermostat.hc*.targetflowtemp",
+    "thermostat.hc*.currtemp",
+    "thermostat.hc*.seltemp",
+    "mixer.hc*.flowsettemp",
+    "mixer.hc*.flowtemphc",
+    "boiler.selburnpow",
+    "boiler.heatingpumpmod",
+    "boiler.pc1rate",
+    "boiler.recvalve",
+    "boiler.headertemp",
+    "boiler.hptl2",
+    "boiler.hpta4",
+    "boiler.hptw1",
+    "boiler.dhw.curtemp2",
+    "boiler.dhw.curflow",
+    "boiler.auxheatmix",
+    "boiler.hpea0",
+    "boiler.heatingstarts",
+    "boiler.selflowtemp",
+    "boiler.syspress"
+  ],
+  "_historyRaw": "Rohwerte, die zusätzlich in den Verlauf (Analyse-Paket) aufgenommen werden. * steht für beliebige Zeichen.",
+  "settingsInclude": [
+    "thermostat.*",
+    "mixer.hc*.valvesettime",
+    "mixer.hc*.flowtempoffset",
+    "mixer.hc*.activated",
+    "boiler.heatingtemp",
+    "boiler.heatingactivated",
+    "boiler.tempparmode",
+    "boiler.aux*",
+    "boiler.maxheat*",
+    "boiler.hpmaxpower",
+    "boiler.silent*",
+    "boiler.mintempsilent",
+    "boiler.tempdiff*",
+    "boiler.hphyst*",
+    "boiler.pumpcharacter",
+    "boiler.pumpmodmax",
+    "boiler.pumpmodmin",
+    "boiler.pumpdelay",
+    "boiler.pumpkick*",
+    "boiler.burnmaxpower",
+    "boiler.burnminpower",
+    "boiler.boilhyston",
+    "boiler.boilhystoff",
+    "boiler.burnminperiod",
+    "boiler.pvcooling",
+    "boiler.pvmaxcomp",
+    "boiler.emergencyops",
+    "boiler.emergencytemp",
+    "boiler.heatcable",
+    "boiler.vpcooling",
+    "boiler.dhw.*"
+  ],
+  "settingsExclude": [
+    "*.datetime",
+    "*temp*.curr*",
+    "*.currtemp",
+    "*.curtemp*",
+    "*outdoortemp",
+    "*.targetflowtemp",
+    "*.curroominfl",
+    "*.currsolarinfl",
+    "*.remotetemp",
+    "*.remotehum",
+    "*.hpoperatingstate",
+    "*.lastcode",
+    "*.servicecode*",
+    "*nrg*",
+    "*starts*",
+    "*uptime*",
+    "*workm*",
+    "*workmin*",
+    "boiler.auxheaterstatus",
+    "boiler.auxheaterlevel",
+    "boiler.auxheatmix",
+    "boiler.auxelecheat*",
+    "boiler.dhw.charging",
+    "boiler.dhw.3wayvalve",
+    "boiler.dhw.circpump",
+    "boiler.dhw.circ",
+    "boiler.dhw.curflow",
+    "boiler.dhw.tempok",
+    "boiler.dhw.recharging",
+    "boiler.dhw.disinfecting",
+    "boiler.dhw.hpcircpump",
+    "boiler.dhw.storagetemp*",
+    "boiler.dhw.tapwateractive",
+    "thermostat.dhw.charge",
+    "thermostat.dhw.disinfecting",
+    "thermostat.hc*.tempautotemp",
+    "thermostat.*.coolingon",
+    "thermostat.hc*.hpcooling",
+    "*.dampedoutdoortemp",
+    "thermostat.floordrytemp"
+  ],
+  "_settings": "Einstellungs-Protokoll: Rohwerte, die auf settingsInclude und auf kein Muster in settingsExclude passen, werden bei jeder Änderung protokolliert. * steht für beliebige Zeichen."
 }

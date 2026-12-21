@@ -44,6 +44,12 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `DEMO_TYPE` | `boiler` | Demo-Anlage: `boiler` (Gaskessel) oder `heatpump` (Erdwärmepumpe) |
 | `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern des Layouts |
 | `EVENT_LOG_MAX` | `5000` | Max. Einträge im Schaltprotokoll |
+| `HISTORY_ENABLED` | `true` | Minutenverlauf für Analyse und Analyse-Paket aufzeichnen |
+| `HISTORY_DAYS` | `400` | Aufbewahrung des Verlaufs in Tagen, ältere Tagesdateien werden gelöscht |
+| `OPENHAB_URL` | – | openHAB-Adresse für Raumdaten, überschreibt `rooms.json` |
+| `OPENHAB_TOKEN` | – | openHAB-API-Token, überschreibt `rooms.json` |
+| `INGEST_TOKEN` | – | Token für `POST /api/ingest` (Werte für `push:`-Quellen); leer = gesperrt |
+| `SETTINGS_LOG_MAX` | `5000` | Max. Einträge im Einstellungs-Protokoll |
 | `PORT` | `8080` | Port im Container |
 
 Geräte, die EMS-ESP nicht kennt, werden erkannt und nur noch gelegentlich erneut abgefragt.
@@ -98,6 +104,75 @@ Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schalt
 
 EMS-ESP liefert keine Begründungen der Regelung. Die Ursache wird aus den Werten abgeleitet; ist sie nicht eindeutig (z. B. Sperrzeit des Netzbetreibers, Taktsperre), steht das im Eintrag. Neue Fehlercodes (`lastcode` von Bedieneinheit, Wärmeerzeuger, Mischermodul …) erscheinen als eigene Einträge unter *Störungen*, mit Bedeutung (soweit bekannt), Zeitraum und den Messwerten zu diesem Zeitpunkt – auch wenn sie auftraten, während die App nicht lief. Schaltvorgänge werden mit der Genauigkeit des Abfrageintervalls (`POLL_INTERVAL`) erkannt. Filter nach Kategorie, CSV-Export; gespeichert in `config/logs/events.json`.
 
+## Analyse-Paket
+
+Die App zeichnet dauerhaft alles auf, was man zur Optimierung der Heizung braucht (Heizkurve, Heizstab, Takten, Warmwasser), und gibt es auf Knopfdruck als ZIP-Paket aus. Das Paket ist so beschrieben, dass ein Mensch oder ein KI-Assistent es ohne Rückfragen auswerten kann.
+
+### Was aufgezeichnet wird
+
+- **Minutenverlauf** in `config/history/JJJJ-MM-TT.ndjson(.gz)`: alle normalisierten Werte, alle Heizkreiswerte (`hc.<id>.*`), Raumwerte (`room.<id>.*`) und zusätzliche Rohwerte (`historyRaw` in `mapping.json`, Muster mit `*`). Pro Minute: Zahlen als Mittel mit Min/Max, Schaltwerte als Anteil „an“, Texte und Zählerstände als letzter Wert. Der laufende Tag wird minütlich fortgeschrieben, am Tageswechsel komprimiert. Bei Neustart geht höchstens die laufende Minute verloren. Tage richten sich nach `TZ`.
+- **Einstellungsänderungen** in `config/logs/settings.json`: alle Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser, Silent-Modus …) mit altem und neuem Wert. Welche Rohwerte als Einstellung gelten, legen `settingsInclude` und `settingsExclude` in `mapping.json` fest. Beim ersten Start wird ein Ausgangsstand gespeichert; ein Wert gilt erst als geändert, wenn er zwei Abfragen lang gleich bleibt. Die Liste steht im Reiter **Protokoll**.
+- **Raumdaten** aus `config/rooms.json` (siehe unten).
+- **Steckbrief** der Anlage (`config/anlage.json`) und **Notizen** (`config/logs/notes.json`), beide im Reiter **Analyse** bearbeitbar (mit `EDIT_PASSWORD` geschützt).
+- **Tageswerte** (`config/history/daily.json`, Zwischenspeicher): Außentemperatur, Wärme und Strom (aus den Zählern, sonst aus der Leistung integriert), Arbeitszahl mit und ohne Heizstab, Starts und Laufzeit je Start, Warmwasser- und Heizstab-Stunden, Vorlauf Ist − Soll, Mischerstellung, je Raum Abweichung vom Soll, Stunden unter/über Soll, Anteil mit offenem Stellantrieb, Vollständigkeit je Quelle.
+
+### Reiter „Analyse“ (`http://<host>:8080/#analyse`)
+
+Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minuten), Datenlage prüfen (Warnung unter 90 %), Tageswerte als Tabelle und als Diagramm (Arbeitszahl und Starts über der Außentemperatur), Formulare für Notizen, Steckbrief und Räume, Knopf **Analyse-Paket herunterladen**.
+
+### Inhalt des Pakets `heizung-analyse_<von>_<bis>.zip`
+
+| Datei | Inhalt |
+|---|---|
+| `README.md` | Zweck, Zeitraum, App- und EMS-ESP-Version, Geräte, Dateiliste, **Datenwörterbuch** (jede Spalte mit Bedeutung, Einheit, Quellschlüssel, Aggregation), bekannte Lücken, Auswertungshinweise |
+| `anlage.json` | Steckbrief, aktuelle Einstellungen und Ausgangsstand, Heizkreise, Räume (ohne Zugangsdaten), Zuordnung der Werte |
+| `einstellungen_aenderungen.csv` | Einstellungsänderungen |
+| `notizen.csv` | Notizen |
+| `tageswerte.csv` | Kennzahlen je Tag |
+| `verlauf.csv` | Anlage im gewählten Raster (Mittel, Min, Max) |
+| `raeume.csv` | Raumwerte im Langformat (Zeit, Raum, Ist, Soll, Ventil, Fenster, Feuchte) |
+| `schaltprotokoll.csv`, `warmwasser.csv` | die bestehenden Protokolle, auf den Zeitraum gefiltert |
+
+CSV im Maschinenformat: Komma als Trenner, Dezimalpunkt, UTF-8, Zeit in ISO 8601 mit Zeitzone. Die Excel-CSVs im Reiter Protokoll bleiben unverändert (Semikolon, Dezimalkomma). Zeitraum höchstens 366 Tage, bei mehr als 60 Tagen mindestens 15-Minuten-Raster. Das Paket wird beim Download erzeugt, ohne alles im Speicher zu halten. Es enthält keine IP-Adressen, Hostnamen, Tokens oder Passwörter; Koordinaten sind auf zwei Nachkommastellen gerundet.
+
+Direkt abrufbar: `GET /api/analysis/package?from=2026-11-01&to=2026-11-30&step=300`
+
+### Raumdaten (`config/rooms.json`)
+
+Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder im Reiter Analyse bearbeiten). Quellen je Wert:
+
+- `openhab:<Item>` – openHAB-REST (`/rest/items`), Einheiten wie „21.5 °C“ und ON/OFF/OPEN/CLOSED werden umgewandelt
+- `ems:<Schlüssel>` – Rohwert aus EMS-ESP, z. B. `ems:thermostat.hc1.currtemp`
+- `push:<Name>` – Wert, der per `POST /api/ingest` kommt
+
+```json
+{
+  "sources": { "openhab": { "url": "http://openhab:8080", "token": "" } },
+  "rooms": [
+    { "id": "ogSz", "name": "Schlafzimmer", "floor": "OG", "area": 15, "circuit": "hc1", "lead": false,
+      "temp": "openhab:ogSzThermostat_temperatur", "setpoint": "openhab:ogSzThermostat_soll",
+      "valve": "openhab:ogSzThermostat_stellantrieb", "window": "openhab:ogSzFenster",
+      "humidity": "openhab:ogSzThermostat_feuchte" }
+  ]
+}
+```
+
+`circuit` ordnet den Raum einem Heizkreis zu, `lead: true` markiert einen Führungsraum. Ventilwerte in Prozent werden als Anteil 0–1 gespeichert. Die Ursachen im Schaltprotokoll („Räume unter Soll …“) nutzen diese Raumdaten mit.
+
+**openHAB-API-Token anlegen:** In openHAB (ab 3.0) als Administrator anmelden → unten links auf den Benutzernamen (Profil) → **API-Tokens** → **Neues API-Token erstellen**, Name z. B. `heizung`, Gültigkeitsbereich leer lassen → Token kopieren und in `.env` als `OPENHAB_TOKEN=…` eintragen (oder im Reiter Analyse). Ohne Token funktioniert es nur, wenn in openHAB der anonyme Lesezugriff auf die REST-API erlaubt ist.
+
+**Werte per Push liefern** (z. B. aus Home Assistant, Node-RED oder einem Skript) – `INGEST_TOKEN` in `.env` setzen, dann:
+
+```sh
+curl -X POST http://<host>:8080/api/ingest \
+  -H "Authorization: Bearer $INGEST_TOKEN" -H "Content-Type: application/json" \
+  -d '{"wz_temp": 21.4, "wz_soll": 21.5, "wz_ventil": "35 %", "wz_fenster": "CLOSED"}'
+```
+
+und in `rooms.json` z. B. `"temp": "push:wz_temp"`. Push-Werte gelten 15 Minuten.
+
+Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eigenen Räume enthält.
+
 ## Bearbeitungsmodus
 
 Oben rechts auf **Bearbeiten** tippen. Dann:
@@ -123,6 +198,11 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/layout` – Layout lesen (GET), speichern (PUT), zurücksetzen (DELETE)
 - `/api/logs/events` – Schaltprotokoll (JSON), `/api/logs/events.csv` – als CSV, DELETE leert
 - `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
+- `/api/history?from=&to=&step=60|300|900&keys=a,b` – Minutenverlauf als JSON
+- `/api/analysis/summary?from=&to=` – Tageswerte und Datenlage, `/api/analysis/package?from=&to=&step=` – Analyse-Paket (ZIP)
+- `/api/logs/settings` – Einstellungsänderungen
+- `/api/rooms` – Raumdaten (GET), Raumkonfiguration speichern (PUT), `/api/ingest` – Werte für `push:` (POST, `INGEST_TOKEN`)
+- `/api/anlage` – Steckbrief (GET/PUT), `/api/notes` – Notizen (GET/POST, `/api/notes/<id>` PUT/DELETE)
 - `/healthz` – Healthcheck
 
 ## Fehlersuche
