@@ -339,6 +339,18 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
   </section>
 
+  <section class="card logcard" id="setLogCard">
+    <div class="loghead">
+      <h3>Einstellungsänderungen</h3>
+      <span class="sub" id="setInfo"></span>
+    </div>
+    <p class="evnote">Jede Änderung an Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser …) mit altem und neuem Wert. Ein Wert gilt als geändert, wenn er zwei Abfragen lang gleich bleibt.</p>
+    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
+      <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
+    </tr></thead><tbody id="setBody"></tbody></table></div>
+    <div class="sub" id="setEmpty" style="padding:8px 2px"></div>
+  </section>
+
   <section class="card logcard" id="dhwLogCard">
     <div class="loghead">
       <h3>Warmwasser-Protokoll</h3>
@@ -2558,7 +2570,23 @@ $('evClear').addEventListener('click', async () => {
   if (r.ok) { evEntries = []; toast('Schaltprotokoll geleert'); renderEvents(); } else toast('Leeren fehlgeschlagen');
 });
 
+/* ---------------------------------------------------------- Einstellungsänderungen */
+let setRev = null;
+async function loadSettingsLog() {
+  if (dhwLocal) { $('setEmpty').textContent = 'Das Einstellungs-Protokoll wird vom Server geführt.'; return; }
+  let d = null;
+  try { const r = await fetch('api/logs/settings?limit=1000', { cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (_) {}
+  if (!d) return;
+  $('setBody').innerHTML = d.entries.map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
+    + `<td class="l"><span class="dim">${esc(e.old)}</span></td><td class="l"><b>${esc(e.new)}</b></td><td class="l dim">${esc(e.key)}</td></tr>`).join('');
+  $('setInfo').textContent = d.total ? `· ${d.total} Änderungen` : '';
+  $('setEmpty').textContent = d.total ? '' : d.baseline
+    ? `Noch keine Änderung. Ausgangsstand vom ${tFmt.format(d.baseline.ts)} mit ${d.baseline.count} Einstellungen gespeichert.`
+    : 'Der Ausgangsstand wird bei der ersten Abfrage gespeichert.';
+}
+
 function onStateForLog(s) {
+  if (!s.local && s.settingsRev !== setRev) { setRev = s.settingsRev; if (document.body.dataset.view === 'log') loadSettingsLog(); }
   if (s.local) { trackLocalDhw(s); $('evCsv').hidden = true; renderEvents(); return; }
   if (s.eventsRev !== evRev) { evRev = s.eventsRev; if (document.body.dataset.view === 'log' || !evEntries.length) loadEvents(); }
   dhwCurrent = s.dhwCurrent || null;
@@ -2605,7 +2633,7 @@ function setView() {
   if (v === 'log' && editing) cancelEdit();
   document.body.dataset.view = v;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
-  if (v === 'log') { loadDhwLog(); loadEvents(); window.scrollTo(0, 0); }
+  if (v === 'log') { loadDhwLog(); loadEvents(); loadSettingsLog(); window.scrollTo(0, 0); }
 }
 window.addEventListener('hashchange', setView);
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });

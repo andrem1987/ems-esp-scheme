@@ -34,6 +34,7 @@ const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const { createTracker } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
+const { createSettings, settingLabel } = require('./settings');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -383,6 +384,8 @@ function historySample(values, circuits, raw, rooms) {
   return s;
 }
 
+const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, log, fs, path });
+
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
 
 function saveDhwLog() {
@@ -457,6 +460,7 @@ function publicState() {
     ...state,
     dhwCurrent: dhwCurrentPublic(),
     eventsRev: events.rev(),
+    settingsRev: settings.rev(),
     dhwLogRev: dhwLog.length ? `${dhwLog.length}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
     version: APP_VERSION,
@@ -479,6 +483,7 @@ async function tick() {
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
     try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
     try { events.track(values, circuits, state.ts); } catch (e) { log('Schaltprotokoll: ' + e.message); }
+    try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, null), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
@@ -580,6 +585,13 @@ const server = http.createServer((req, res) => {
     }
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
     return sendJson(res, 200, { entries: events.list(limit), total: events.total() });
+  }
+  if (p === '/api/logs/settings') {
+    const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
+    const lab = (e) => ({ ...e, label: settingLabel(e.key) });
+    return sendJson(res, 200, { entries: settings.changes(limit).map(lab), total: settings.all().length,
+      baseline: settings.baseline() ? { ts: settings.baseline().ts, count: Object.keys(settings.baseline().values).length } : null,
+      current: Object.entries(settings.current()).map(([key, value]) => ({ key, value, label: settingLabel(key) })) });
   }
   if (p === '/api/logs/dhw.csv') {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="warmwasser-protokoll.csv"' });
