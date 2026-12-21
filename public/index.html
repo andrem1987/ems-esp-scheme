@@ -1085,6 +1085,7 @@ function paintPipe(r, temp, active, dur, role) {
     const c = ROLES[role].c;
     r.col.style.stroke = active ? c : `color-mix(in srgb, ${c} 42%, var(--pipe-idle))`;
   } else r.col.style.stroke = tColor(temp) || '';
+  if (r.capC) r.capC.style.stroke = r.col.style.stroke;
   r.flow.classList.toggle('on', !!active);
   r.flow.style.animationDuration = (dur || 1.1) + 's';
 }
@@ -1719,7 +1720,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.15.0';
+const UI_VERSION = '1.15.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1809,9 +1810,12 @@ function buildPipe(p) {
   const gs = [mk(LpBase, 0), mk(LpCol, 1), mk(LpFlow, 2)];
   const r = {
     gs, g: { classList: { toggle: (c, v) => gs.forEach((x) => x.classList.toggle(c, v)) } },
-    base: el('path', { class: 'p-base' }, gs[0]), hb: el('path', { class: 'p-base', 'stroke-linecap': 'butt' }, gs[1]), col: el('path', { class: 'p-col' }, gs[1]), arr: el('path', { class: 'p-arrow' }, gs[1]),
+    base: el('path', { class: 'p-base' }, gs[0]), hb: el('path', { class: 'p-base', 'stroke-linecap': 'butt' }, gs[1]), wb: el('path', { class: 'p-base', style: 'stroke-linecap:butt' }, gs[1]), col: el('path', { class: 'p-col' }, gs[1]), arr: el('path', { class: 'p-arrow' }, gs[1]),
     flow: el('path', { class: 'p-flow' }, gs[2]), hit: el('path', { class: 'p-hit' }, gs[2]),
   };
+  // runde Enden einzeln, damit Enden an Gehäusewänden gerade abschließen können
+  r.capB = el('path', { class: 'p-base', 'stroke-linecap': 'round' }, gs[0]);
+  r.capC = el('path', { class: 'p-col', 'stroke-linecap': 'round' }, gs[1]);
   R.pipe[p.id] = r;
   geomPipe(p);
 }
@@ -2031,6 +2035,16 @@ function computeCrossings() {
   };
   overl(H, 'y'); overl(V, 'x');
   pipeRel.over = [...ov].map((x) => x.split('|'));
+  // Leitungen am selben Abzweig: die strömende liegt über der ruhenden, sonst ragt deren Ende hinein
+  const atJ = {};
+  for (const id in P) {
+    if (!P[id].pts || P[id].hidden) continue;
+    for (const end of ['a', 'b']) {
+      const e = byId[P[id].p[end] && P[id].p[end].el];
+      if (e && e.type === 'junction') (atJ[e.id] = atJ[e.id] || new Set()).add(id);
+    }
+  }
+  for (const j in atJ) { const l = [...atJ[j]]; for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) pipeRel.over.push([l[i], l[k]]); }
   pipeRel.hop = [];
   for (const h of H) for (const v of V) {
     if (h.id === v.id) continue;
@@ -2057,15 +2071,66 @@ function computeCrossings() {
     if (t.j.trunkHops.length) for (const [top, low] of pipeRel.hop.slice()) if (top === t.run.p.id) pipeRel.hop.push([t.j.p.id, low]);
   }
   // 3) Pfade setzen; Leitungen mit Brücken nach oben legen
+  const walls = L.elements.filter((e) => WALL_TYPES.has(e.type) && e.w > 0 && e.h > 0 && !(R.el[e.id] && R.el[e.id].g.style.display === 'none'));
   for (const id in P) {
     const o = P[id];
-    let d = o.pts ? roundPath(o.pts, 18, o.hops) : '';
+    const w = o.pts ? wallPatches(o, walls) : { patch: '', caps: '', butt: false, ext: [] };
+    // an Gehäusewänden reicht die Leitung bis an die Innenseite der Wand
+    let dp = o.pts;
+    if (dp && w.ext.length) {
+      dp = dp.map((q) => q.slice());
+      for (const [i, u] of w.ext) dp[i] = [dp[i][0] - u[0] * 3, dp[i][1] - u[1] * 3];
+    }
+    let d = dp ? roundPath(dp, 18, o.hops) : '';
     if (o.trunk && d) d += ' ' + roundPath(o.trunk, 18, o.trunkHops);
     for (const k of ['base', 'col', 'flow', 'hit']) o.r[k].setAttribute('d', d);
     o.r.arr.setAttribute('d', o.pts ? arrowsPath(o.pts, 4.2, 90, 22, o.hops) : '');
     o.r.hb.setAttribute('d', o.pts ? hopOutline([...o.hops, ...(o.trunkHops || [])]) : '');
+    o.r.wb.setAttribute('d', w.patch.trim());
+    // Enden an Gehäusewänden gerade, alle anderen rund (über eigene Kappen)
+    for (const k of ['base', 'col']) o.r[k].style.strokeLinecap = w.butt ? 'butt' : '';
+    o.r.capB.setAttribute('d', w.butt ? w.caps : '');
+    o.r.capC.setAttribute('d', w.butt ? w.caps : '');
   }
   orderPipes();
+}
+
+/* Wanddurchführungen: Bauteile mit Gehäuse liegen über den Konturen der Leitungen. Wo eine Leitung
+   an der Wand endet oder sie durchquert, bekommt sie ein Stück Kontur über der Wand, und ihr Ende
+   schließt gerade mit der Wand ab statt rund hineinzuragen. */
+const WALL_TYPES = new Set(['boiler', 'tank', 'emitter', 'heatpump', 'groundloop', 'heater', 'collector']);
+function wallPatches(o, walls) {
+  const pts = o.pts, out = [], caps = [], ext = [];
+  let butt = false;
+  const onEdge = (q, e) => {
+    const x0 = e.x, y0 = e.y, x1 = e.x + e.w, y1 = e.y + e.h, t = 1.2;
+    const inX = q[0] >= x0 - t && q[0] <= x1 + t, inY = q[1] >= y0 - t && q[1] <= y1 + t;
+    return (inY && (Math.abs(q[0] - x0) < t || Math.abs(q[0] - x1) < t)) || (inX && (Math.abs(q[1] - y0) < t || Math.abs(q[1] - y1) < t));
+  };
+  const seg = (a, u, l1, l2) => out.push(`M${(a[0] - u[0] * l1).toFixed(1)},${(a[1] - u[1] * l1).toFixed(1)} L${(a[0] + u[0] * l2).toFixed(1)},${(a[1] + u[1] * l2).toFixed(1)}`);
+  for (const [end, i0, i1] of [['a', 0, 1], ['b', pts.length - 1, pts.length - 2]]) {
+    const P0 = pts[i0], P1 = pts[i1], l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+    const e = byId[o.p[end] && o.p[end].el];
+    if (l > 0.5 && e && WALL_TYPES.has(e.type) && onEdge(P0, e)) {
+      const u = [(P1[0] - P0[0]) / l, (P1[1] - P0[1]) / l];
+      seg(P0, u, 0, Math.min(8, l));
+      ext.push([i0, u]);
+      butt = true;
+    } else caps.push(`M${P0[0]},${P0[1]} l0,0.01`);
+  }
+  if (o.trunk) for (const q of [o.trunk[0], o.trunk[o.trunk.length - 1]]) caps.push(`M${q[0]},${q[1]} l0,0.01`);
+  // Durchquerungen von Gehäusewänden
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 1) continue;
+    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    for (const e of walls) {
+      const xs = Math.abs(u[1]) < 0.01 ? [e.x, e.x + e.w] : [], ys = Math.abs(u[0]) < 0.01 ? [e.y, e.y + e.h] : [];
+      for (const x of xs) if (Math.min(a[0], b[0]) + 2 < x && x < Math.max(a[0], b[0]) - 2 && a[1] > e.y && a[1] < e.y + e.h) seg([x, a[1]], u, 7, 7);
+      for (const y of ys) if (Math.min(a[1], b[1]) + 2 < y && y < Math.max(a[1], b[1]) - 2 && a[0] > e.x && a[0] < e.x + e.w) seg([a[0], y], u, 7, 7);
+    }
+  }
+  return { patch: out.length ? ' ' + out.join(' ') : '', caps: caps.join(' '), butt, ext };
 }
 
 /* Zeichenreihenfolge der Leitungen, die sich kreuzen oder überlagern:
