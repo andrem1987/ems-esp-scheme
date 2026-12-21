@@ -36,6 +36,7 @@ const { createTracker } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
 const { createRooms } = require('./rooms');
+const { createProfile } = require('./profile');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -405,6 +406,9 @@ function demoRooms(ts) {
   rooms.ingest(o, ts);
 }
 
+const profile = createProfile({ file: env.PROFILE_FILE || path.join(path.dirname(cfg.mappingFile), 'anlage.json'),
+  notesFile: path.join(logDir, 'notes.json'), log, fs, path });
+
 const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, log, fs, path });
 
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
@@ -653,6 +657,21 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/ingest') return handleIngest(req, res);
+  if (p === '/api/anlage') {
+    if (req.method === 'PUT') return handleJsonPut(req, res, (d) => ({ ok: true, anlage: profile.saveProfile(d) }));
+    return sendJson(res, 200, { anlage: profile.getProfile(), protected: !!editPassword });
+  }
+  if (p === '/api/notes' || p.startsWith('/api/notes/')) {
+    const id = p.slice('/api/notes/'.length);
+    if (req.method === 'GET') return sendJson(res, 200, { notes: profile.notes() });
+    if (req.method === 'POST' && p === '/api/notes') return handleJsonPut(req, res, (d) => ({ ok: true, note: profile.addNote(d) }));
+    if (req.method === 'PUT' && id) return handleJsonPut(req, res, (d) => ({ ok: true, note: profile.updateNote(id, d) }));
+    if (req.method === 'DELETE' && id) {
+      if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort erforderlich' });
+      try { profile.deleteNote(id); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, e.status || 500, { error: e.message }); }
+    }
+    res.writeHead(405); return res.end();
+  }
   if (p === '/api/rooms') {
     if (req.method === 'PUT') return handleJsonPut(req, res, (data) => { rooms.saveConfig(data); log('Raumkonfiguration gespeichert.'); });
     return sendJson(res, 200, { config: rooms.publicConfig(), rooms: rooms.list(state.raw, Date.now()), status: rooms.status(), ingest: !!INGEST_TOKEN });
