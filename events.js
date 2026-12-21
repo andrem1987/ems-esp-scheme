@@ -138,6 +138,7 @@ function actors(v, circuits, raw) {
 const FAULTS = {
   'A11/1000': 'Systemkonfiguration nicht abgeschlossen/bestätigt',
   'A11/1010': 'Keine Kommunikation über den EMS-Bus',
+  'A01/5350': 'Störung in der Steuereinheit des Verdichters im Kältekreis',
   'A11/3061': 'Keine Kommunikation mit dem Mischermodul Heizkreis 1', 'A11/3062': 'Keine Kommunikation mit dem Mischermodul Heizkreis 2',
   'A11/3063': 'Keine Kommunikation mit dem Mischermodul Heizkreis 3', 'A11/3064': 'Keine Kommunikation mit dem Mischermodul Heizkreis 4',
 };
@@ -146,6 +147,7 @@ const FAULT_HINT = {
   'A11/1010': 'Busleitung prüfen; tritt auch nach längerem Stromausfall auf',
 };
 for (const k of ['A11/3062', 'A11/3063', 'A11/3064']) FAULT_HINT[k] = FAULT_HINT['A11/3061'];
+FAULT_HINT['A01/5350'] = 'die Wärmepumpe startet selbst neu; bleibt die Störung danach bestehen, Fachbetrieb oder Kundendienst informieren';
 const DEVICE_NAME = { thermostat: 'Bedieneinheit', boiler: 'Wärmeerzeuger', mixer: 'Mischermodul', solar: 'Solarmodul', heatpump: 'Wärmepumpe' };
 
 /** „A11(3061) 17.12.2026 05:52-17.12.2026 05:59“ → { code, sub, from, to } */
