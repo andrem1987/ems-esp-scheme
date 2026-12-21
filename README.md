@@ -96,7 +96,7 @@ Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schalt
 - **Ursache (abgeleitet)** – z. B. *„Warmwasserbereitung: Speicher 44,0 °C liegt 6,0 K unter dem Warmwasser-Soll 50,0 °C“* oder *„Heizanforderung: Vorlauf 32,4 °C unter Vorlauf-Soll 34,0 °C; Heizkreis 1: Raum 20,8 °C unter Soll 21,0 °C“*
 - **Datengrundlage** – die Messwerte zum Schaltzeitpunkt, auf denen die Ableitung beruht (Temperaturen, Sollwerte, Betriebsart, Leistung, Raumwerte …)
 
-EMS-ESP liefert keine Begründungen der Regelung. Die Ursache wird aus den Werten abgeleitet; ist sie nicht eindeutig (z. B. Sperrzeit des Netzbetreibers, Taktsperre), steht das im Eintrag. Schaltvorgänge werden mit der Genauigkeit des Abfrageintervalls (`POLL_INTERVAL`) erkannt. Filter nach Kategorie, CSV-Export; gespeichert in `config/logs/events.json`.
+EMS-ESP liefert keine Begründungen der Regelung. Die Ursache wird aus den Werten abgeleitet; ist sie nicht eindeutig (z. B. Sperrzeit des Netzbetreibers, Taktsperre), steht das im Eintrag. Neue Fehlercodes (`lastcode` von Bedieneinheit, Wärmeerzeuger, Mischermodul …) erscheinen als eigene Einträge unter *Störungen*, mit Bedeutung (soweit bekannt), Zeitraum und den Messwerten zu diesem Zeitpunkt – auch wenn sie auftraten, während die App nicht lief. Schaltvorgänge werden mit der Genauigkeit des Abfrageintervalls (`POLL_INTERVAL`) erkannt. Filter nach Kategorie, CSV-Export; gespeichert in `config/logs/events.json`.
 
 ## Bearbeitungsmodus
 

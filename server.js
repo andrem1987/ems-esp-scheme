@@ -418,7 +418,7 @@ async function tick() {
     const { values, circuits } = resolve(r.raw);
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
     try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
-    try { events.track(values, circuits, state.ts); } catch (e) { log('Schaltprotokoll: ' + e.message); }
+    try { events.track(values, circuits, state.ts, null, r.raw); } catch (e) { log('Schaltprotokoll: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }

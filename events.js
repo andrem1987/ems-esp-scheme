@@ -80,8 +80,17 @@ function heatNeed(v, circuits) {
 
 /* ---------------------------------------------------------- Schaltglieder */
 // get(v, circuits) -> Zustand (null = unbekannt); reason(on, v, circuits, prev) -> Text; keys -> Datengrundlage
-function actors(v, circuits) {
-  const A = [
+function actors(v, circuits, raw) {
+  const A = [];
+  // Fehlercodes je Gerät (Rohwerte *.lastcode)
+  for (const [k, val] of Object.entries(raw || {})) {
+    if (!/(^|\.)lastcode$/.test(k) || val == null || String(val).trim() === '') continue;
+    const device = k.split('.')[0];
+    A.push({ id: `fault.${device}`, group: 'fault', name: `Störung ${DEVICE_NAME[device] || device}`, fault: true, device,
+      get: () => String(val).trim(), keys: ['hpActivity', 'outdoorTemp', 'flowTemp', 'flowSet', 'returnTemp', 'dhwTemp', 'pressure'],
+      reason: (now) => faultReason(parseFault(now), device) });
+  }
+  A.push(
     { id: 'comp', group: 'gen', name: 'Kompressor', get: () => (v.hpCompressor == null ? null : !!v.hpCompressor),
       keys: ['hpActivity', 'outdoorTemp', 'flowTemp', 'flowSet', 'returnTemp', 'dhwTemp', 'dhwSet', 'brineIn', 'hpCompSpeed'], reason: genReason, hc: true },
     { id: 'burner', group: 'gen', name: 'Brenner', get: () => (v.burner == null ? null : !!v.burner),
@@ -103,7 +112,7 @@ function actors(v, circuits) {
       keys: ['collectorTemp', 'tankBottomTemp', 'dhwTemp', 'solarPumpMod'], reason: solarReason },
     { id: 'activity', group: 'mode', name: 'Betriebsart Wärmepumpe', mode: true, get: () => actName(v.hpActivity),
       keys: ['outdoorTemp', 'flowTemp', 'flowSet', 'dhwTemp', 'dhwSet', 'hpCompSpeed'], reason: activityReason, hc: true },
-  ];
+  );
   for (const c of circuits) {
     A.push({ id: `hc.${c.id}.pump`, group: 'pump', name: `Heizkreispumpe ${c.name}`, circuit: c, get: () => (c.pump == null ? null : !!c.pump),
       keys: ['outdoorTemp', 'hpActivity', 'flowTemp'], ckeys: ['roomTemp', 'roomSet', 'flowTemp', 'flowSet', 'mode'], reason: hcPumpReason });
@@ -114,6 +123,43 @@ function actors(v, circuits) {
       keys: ['outdoorTemp'], ckeys: ['roomTemp', 'roomSet'], reason: (on, _v, _c, prev) => `Betriebsart des Heizkreises geändert (${prev} → ${on}) – Zeitprogramm oder manuelle Umschaltung` });
   }
   return A;
+}
+
+/* ------------------------------------------------------------ Störungen */
+// Bekannte Codes (Buderus/Bosch EMS plus); unbekannte werden mit Hinweis auf das Servicehandbuch protokolliert
+const FAULTS = {
+  'A11/1000': 'Systemkonfiguration nicht abgeschlossen/bestätigt',
+  'A11/1010': 'Keine Kommunikation über den EMS-Bus',
+  'A11/3061': 'Keine Kommunikation mit dem Mischermodul Heizkreis 1', 'A11/3062': 'Keine Kommunikation mit dem Mischermodul Heizkreis 2',
+  'A11/3063': 'Keine Kommunikation mit dem Mischermodul Heizkreis 3', 'A11/3064': 'Keine Kommunikation mit dem Mischermodul Heizkreis 4',
+};
+const FAULT_HINT = {
+  'A11/3061': 'Busleitung und Adresse (Kodierschalter) am Mischermodul prüfen; kurzzeitig z. B. nach Spannungseinbruch oder Neustart',
+  'A11/1010': 'Busleitung prüfen; tritt auch nach längerem Stromausfall auf',
+};
+for (const k of ['A11/3062', 'A11/3063', 'A11/3064']) FAULT_HINT[k] = FAULT_HINT['A11/3061'];
+const DEVICE_NAME = { thermostat: 'Bedieneinheit', boiler: 'Wärmeerzeuger', mixer: 'Mischermodul', solar: 'Solarmodul', heatpump: 'Wärmepumpe' };
+
+/** „A11(3061) 17.12.2026 05:52-17.12.2026 05:59“ → { code, sub, from, to } */
+function parseFault(s) {
+  const t = String(s || '').trim();
+  const m = /^([A-Z0-9]{1,4})\s*\(\s*(\d+)\s*\)\s*(.*)$/i.exec(t);
+  if (!m) return { raw: t, code: t.split(/\s/)[0] || t, sub: null, from: null, to: null };
+  const times = m[3].split(/\s*-\s*(?=\d{2}\.\d{2}\.\d{4})/).map((x) => x.trim()).filter(Boolean);
+  return { raw: t, code: m[1].toUpperCase(), sub: m[2], from: times[0] || null, to: times[1] || null };
+}
+const deDate = (s) => { const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : null; };
+function faultReason(p, device) {
+  const key = `${p.code}/${p.sub}`;
+  const what = FAULTS[key] || 'Bedeutung siehe Servicehandbuch bzw. Anleitung des Geräts';
+  const a = deDate(p.from), b = deDate(p.to);
+  let when = '';
+  if (p.from && p.to && a && b) {
+    const mins = Math.round((b - a) / 60000);
+    when = p.from === p.to ? ` · am ${p.from}` : ` · aktiv von ${p.from} bis ${p.to}${mins >= 0 ? ` (${mins} min), inzwischen behoben` : ''}`;
+  } else if (p.from) when = ` · seit ${p.from}`;
+  const hint = FAULT_HINT[key] ? ` – ${FAULT_HINT[key]}` : '';
+  return `${DEVICE_NAME[device] || device} meldet ${p.code}${p.sub ? ` (${p.sub})` : ''}: ${what}${when}${hint}`;
 }
 
 /* ------------------------------------------------------------- Ursachen */
@@ -232,17 +278,24 @@ function createTracker({ file, max, log, fs, path }) {
     } catch (e) { log(`Schaltprotokoll konnte nicht gespeichert werden: ${e.code || e.message}`); }
   }
 
-  function track(v, circuits, ts) {
+  function track(v, circuits, ts, rooms, raw) {
     let added = 0;
-    for (const a of actors(v, circuits)) {
+    for (const a of actors(v, circuits, raw)) {
       const now = a.get();
       if (now == null) continue;
-      if (!last.has(a.id)) { last.set(a.id, now); continue; }   // erster Wert: nur merken
+      if (!last.has(a.id)) {
+        // erster Wert: nur merken – Störungen aber protokollieren, wenn sie noch nicht im Protokoll stehen
+        // (z. B. aufgetreten, während die App nicht lief)
+        const prevLogged = a.fault ? [...entries].reverse().find((e) => e.id === a.id) : null;
+        if (!a.fault || (prevLogged && prevLogged.value === now)) { last.set(a.id, now); continue; }
+        last.set(a.id, prevLogged ? prevLogged.value : null);
+      }
       const prev = last.get(a.id);
       if (prev === now) continue;
       last.set(a.id, now);
       let action;
-      if (a.mode) action = `${prev} → ${now}`;
+      if (a.fault) { const p = parseFault(now); action = `${p.code}${p.sub ? ` (${p.sub})` : ''}`; }
+      else if (a.mode) action = `${prev} → ${now}`;
       else if (a.stage) action = now === 0 ? 'Aus' : prev === 0 ? `Ein (Stufe ${now})` : `Stufe ${prev} → ${now}`;
       else if (a.valve) action = now ? 'geöffnet' : 'geschlossen';
       else action = now ? 'Start' : 'Stopp';
@@ -254,7 +307,7 @@ function createTracker({ file, max, log, fs, path }) {
       }
       if (a.id !== 'aux' && auxStage(v)) extra.push({ l: 'Heizstab', v: `Stufe ${auxStage(v)}` });
       if (a.id !== 'comp' && a.id !== 'burner' && genOf(v) != null) extra.push({ l: v.hpCompressor != null ? 'Kompressor' : 'Brenner', v: genOf(v) ? 'an' : 'aus' });
-      entries.push({ ts, id: a.id, group: a.group, name: a.name, action, on: a.mode ? null : !!now, reason,
+      entries.push({ ts, id: a.id, group: a.group, name: a.name, action, ...(a.fault ? { value: now } : {}), on: a.mode || a.fault ? null : !!now, reason,
         basis: basisOf(v, a.keys, a.circuit, a.ckeys || [], extra) });
       added++;
     }
