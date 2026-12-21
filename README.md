@@ -173,6 +173,10 @@ und in `rooms.json` z. B. `"temp": "push:wz_temp"`. Push-Werte gelten 15 Minuten
 
 Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eigenen Räume enthält.
 
+## Zoom
+
+Rechts unten im Schema: **−**, **+** und **Ganze Anlage**. Außerdem Strg/⌘ + Mausrad (zoomt auf die Mausposition), Doppelklick (2×, beim Höchstwert zurück), Zwei-Finger-Geste auf Touchgeräten und die Tasten `+`, `-`, `0`. Vergrößert lässt sich das Schema durch Ziehen verschieben; im Bearbeitungsmodus mit der mittleren Maustaste, mit gedrückter Alt- oder Leertaste.
+
 ## Bearbeitungsmodus
 
 Oben rechts auf **Bearbeiten** tippen. Dann:

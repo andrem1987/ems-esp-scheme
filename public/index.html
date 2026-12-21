@@ -61,9 +61,17 @@ main>*{min-width:0}
 .kpi .s{font-size:12.5px;color:var(--muted);line-height:1.35}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
 .schema{padding:10px;position:relative}
-.svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.svgwrap{position:relative}
+.zoomctl{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--chip);border:1px solid var(--chip-b);box-shadow:var(--shadow);font-size:12px;color:var(--muted);z-index:2;opacity:.85;transition:opacity .2s}
+.zoomctl:hover{opacity:1}
+.zoomctl button{font:inherit;font-size:15px;line-height:1;width:28px;height:26px;border:0;border-radius:7px;background:transparent;color:var(--text);cursor:pointer;display:grid;place-items:center}
+.zoomctl button:hover:not(:disabled){background:var(--panel-2)}
+.zoomctl button:disabled{opacity:.35;cursor:default}
+.zoomctl span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+#svg.zoomed{cursor:grab}
+body.editing #svg.zoomed{cursor:default}
+#svg.panning,#svg.panready{cursor:grabbing!important}
 #svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
-.schema.zoom #svg{min-width:1050px}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:6px 12px;font-size:12.5px;color:var(--muted)}
 .scale{display:flex;align-items:center;gap:8px}
 .scale span.sb{display:block;width:140px;height:6px;border-radius:99px}
@@ -346,7 +354,14 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <button class="iconbtn" id="cancelBtn">Abbrechen</button>
       <button class="iconbtn btn-primary" id="saveBtn">Speichern</button>
     </div>
-    <div class="svgwrap"><svg id="svg" viewBox="0 0 1200 862" role="img" aria-label="Animiertes Schema der Heizungsanlage"></svg></div>
+    <div class="svgwrap"><svg id="svg" viewBox="0 0 1200 862" role="img" aria-label="Animiertes Schema der Heizungsanlage"></svg>
+      <div class="zoomctl" role="group" aria-label="Zoom">
+        <button type="button" id="zoomOut" title="Verkleinern (−)">−</button>
+        <span id="zoomPct">100 %</span>
+        <button type="button" id="zoomIn" title="Vergrößern (+, Strg + Mausrad, Doppelklick)">+</button>
+        <button type="button" id="zoomReset" title="Ganze Anlage (0)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
     <div class="legend">
       <span class="scale" id="legTemp">Temperatur <span>15°</span><span class="sb" id="scaleBar"></span><span>70°</span></span>
       <span class="legroles" id="legRoles"></span>
@@ -357,7 +372,6 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <span class="leg"><svg class="legvalve" viewBox="0 0 26 16"><path d="M2,2 L13,8 L2,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M24,2 L13,8 L24,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Ventil geschlossen</span>
       <button class="pill-btn" id="colorBtn" type="button" title="Leitungsfarben umschalten"></button>
       <button class="pill-btn" id="demoSwitch" type="button" hidden></button>
-      <button class="pill-btn zoombtn" id="zoom" type="button">Vergrößern</button>
     </div>
   </section>
 
@@ -1612,7 +1626,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.11.5';
+const UI_VERSION = '1.12.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2132,10 +2146,93 @@ $('colorBtn').addEventListener('click', () => {
   try { localStorage.setItem('ems-colormode', colorMode); } catch (_) {}
   renderLegend(); applyData();
 });
-$('zoom').addEventListener('click', () => {
-  const on = $('schema').classList.toggle('zoom');
-  $('zoom').textContent = on ? 'Verkleinern' : 'Vergrößern';
+
+/* ================================================================ Zoom */
+// Zoom über die viewBox: Strg/⌘ + Mausrad, Doppelklick, Knöpfe, Zwei-Finger-Geste.
+// Verschieben bei Vergrößerung: ziehen (im Bearbeitungsmodus mit mittlerer Maustaste, Alt oder Leertaste).
+const ZM = { s: 1, x: 0, y: 0, min: 1, max: 5 };
+function zoomApply() {
+  const w = VB.w / ZM.s, h = VB.h / ZM.s;
+  ZM.x = Math.max(0, Math.min(VB.w - w, ZM.x)); ZM.y = Math.max(0, Math.min(VB.h - h, ZM.y));
+  svg.setAttribute('viewBox', `${ZM.x.toFixed(2)} ${ZM.y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  $('zoomPct').textContent = Math.round(ZM.s * 100) + ' %';
+  $('zoomOut').disabled = ZM.s <= ZM.min + 1e-6; $('zoomIn').disabled = ZM.s >= ZM.max - 1e-6;
+  $('zoomReset').disabled = ZM.s <= 1 + 1e-6;
+  svg.classList.toggle('zoomed', ZM.s > 1.001);
+  svg.style.touchAction = ZM.s > 1.001 ? 'none' : 'pan-y';
+}
+/** Zoomfaktor setzen, Punkt (px, py) in Schema-Koordinaten bleibt an seiner Stelle */
+function zoomTo(s, px, py) {
+  s = Math.max(ZM.min, Math.min(ZM.max, s));
+  if (px == null) { px = ZM.x + VB.w / ZM.s / 2; py = ZM.y + VB.h / ZM.s / 2; }
+  const fx = (px - ZM.x) / (VB.w / ZM.s), fy = (py - ZM.y) / (VB.h / ZM.s);
+  ZM.s = s; ZM.x = px - fx * VB.w / s; ZM.y = py - fy * VB.h / s;
+  zoomApply();
+}
+const zoomReset = () => { ZM.s = 1; ZM.x = 0; ZM.y = 0; zoomApply(); };
+$('zoomIn').addEventListener('click', () => zoomTo(ZM.s * 1.4));
+$('zoomOut').addEventListener('click', () => zoomTo(ZM.s / 1.4));
+$('zoomReset').addEventListener('click', zoomReset);
+svg.addEventListener('wheel', (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey)) return;            // normales Scrollen bleibt Seiten-Scrollen
+  ev.preventDefault();
+  const [px, py] = svgPt(ev);
+  zoomTo(ZM.s * Math.exp(-ev.deltaY * 0.0025), px, py);
+}, { passive: false });
+svg.addEventListener('dblclick', (ev) => {
+  if (editing) return;
+  const [px, py] = svgPt(ev);
+  if (ZM.s >= ZM.max - 0.01) zoomReset(); else zoomTo(ZM.s * 2, px, py);
 });
+// Ziehen zum Verschieben und Zwei-Finger-Zoom
+const zPtr = new Map();
+let zPan = null, zPinch = null, spaceDown = false;
+document.addEventListener('keydown', (ev) => {
+  if (ev.code === 'Space' && editing && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { spaceDown = true; svg.classList.add('panready'); ev.preventDefault(); }
+});
+document.addEventListener('keyup', (ev) => { if (ev.code === 'Space') { spaceDown = false; svg.classList.remove('panready'); } });
+svg.addEventListener('pointerdown', (ev) => {
+  zPtr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (zPtr.size === 2) {                              // Zwei-Finger-Geste
+    const [a, b] = [...zPtr.values()];
+    const m = { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 };
+    zPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: ZM.s, p: svgPt(m) };
+    zPan = null; ev.stopImmediatePropagation(); return;
+  }
+  const panKey = ev.button === 1 || ev.altKey || spaceDown;
+  if (ZM.s <= 1.001 || (editing && !panKey) || (ev.button !== 0 && ev.button !== 1)) return;
+  zPan = { x: ev.clientX, y: ev.clientY, ox: ZM.x, oy: ZM.y, moved: false };
+  svg.setPointerCapture(ev.pointerId);
+  ev.stopImmediatePropagation(); ev.preventDefault();
+}, true);
+svg.addEventListener('pointermove', (ev) => {
+  if (zPtr.has(ev.pointerId)) zPtr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (zPinch && zPtr.size === 2) {
+    const [a, b] = [...zPtr.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (zPinch.d > 0) zoomTo(zPinch.s * d / zPinch.d, zPinch.p[0], zPinch.p[1]);
+    ev.stopImmediatePropagation(); return;
+  }
+  if (!zPan) return;
+  const k = (VB.w / ZM.s) / svg.getBoundingClientRect().width;
+  ZM.x = zPan.ox - (ev.clientX - zPan.x) * k; ZM.y = zPan.oy - (ev.clientY - zPan.y) * k;
+  if (Math.abs(ev.clientX - zPan.x) + Math.abs(ev.clientY - zPan.y) > 3) { zPan.moved = true; svg.classList.add('panning'); }
+  zoomApply();
+  ev.stopImmediatePropagation();
+}, true);
+const zEnd = (ev) => {
+  zPtr.delete(ev.pointerId);
+  if (zPtr.size < 2) zPinch = null;
+  if (zPan) { zPan = null; svg.classList.remove('panning'); ev.stopImmediatePropagation(); }
+};
+svg.addEventListener('pointerup', zEnd, true);
+svg.addEventListener('pointercancel', zEnd, true);
+document.addEventListener('keydown', (ev) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (document.body.dataset.view !== 'plant') return;
+  if (ev.key === '+') zoomTo(ZM.s * 1.4); else if (ev.key === '-') zoomTo(ZM.s / 1.4); else if (ev.key === '0') zoomReset();
+});
+zoomApply();
 
 /* ================================================================ Editor */
 let editing = false;
