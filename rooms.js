@@ -16,6 +16,8 @@ const FIELDS = ['temp', 'setpoint', 'valve', 'window', 'humidity'];
 const MASK = '••••••';
 const PUSH_MAX_AGE = 15 * 60 * 1000;
 const norm = (k) => String(k).toLowerCase().replace(/_/g, '.');
+/** Quelle ohne Präfix (z. B. „egAzThermostat_temp“) gilt als openHAB-Item */
+const fixRef = (r) => { const t = String(r || '').trim(); return !t ? '' : /^(openhab|ems|push):/.test(t) ? t : 'openhab:' + t; };
 
 /** openHAB-/EMS-Zustand in Zahl oder Schaltwert umwandeln */
 function parseState(s) {
@@ -45,6 +47,7 @@ const DEMO_ROOMS = [
 function createRooms({ file, env, log, fs, path, demo }) {
   let cfg = TEMPLATE;
   const values = {};            // Ref -> Wert
+  let missingKey = null;        // zuletzt geloggte Liste fehlender Items
   const push = {};              // Name -> { v, ts }
   const status = {};            // Quelle -> 'ok' | Fehlertext
   let inflight = false;
@@ -59,6 +62,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
       }
       const c = JSON.parse(fs.readFileSync(file, 'utf8'));
       cfg = { sources: c.sources || {}, rooms: Array.isArray(c.rooms) ? c.rooms.filter((r) => r && r.id) : [] };
+      for (const r of cfg.rooms) for (const f of FIELDS) if (r[f]) r[f] = fixRef(r[f]);
       if (demo && !cfg.rooms.length) { cfg.rooms = DEMO_ROOMS; cfg.demo = true; }
       log(`Räume geladen: ${cfg.rooms.length}${cfg.demo ? ' (Demo-Räume)' : ''}`);
     } catch (e) { log(`rooms.json fehlerhaft (${e.message}) – keine Räume aktiv.`); cfg = { sources: {}, rooms: [] }; }
@@ -97,9 +101,17 @@ function createRooms({ file, env, log, fs, path, demo }) {
       const res = await fetch(`${url}/rest/items?fields=name,state`, { headers, signal: AbortSignal.timeout(6000) });
       if (res.ok) {
         const list = await res.json();
-        const want = new Set(items);
-        for (const it of list) if (want.has(it.name)) values['openhab:' + it.name] = parseState(it.state);
-        setStatus('openhab', 'ok');
+        const want = new Set(items), found = new Set();
+        for (const it of list) if (want.has(it.name)) { values['openhab:' + it.name] = parseState(it.state); found.add(it.name); }
+        const missing = items.filter((x) => !found.has(x));
+        for (const m of missing) delete values['openhab:' + m];
+        status.openhabMissing = missing;
+        const mk = missing.join(',') + '|' + items.length;
+        if (status.openhab !== 'ok' || mk !== missingKey) {
+          log(`Raumdaten: openHAB verbunden, ${found.size} von ${items.length} Items gefunden${missing.length ? ` – fehlen: ${missing.join(', ')}` : ''}.`);
+          missingKey = mk;
+        }
+        status.openhab = 'ok';
       } else {
         // Sammelabfrage nicht erlaubt: einzeln versuchen
         let ok = 0;
@@ -178,7 +190,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
         if (r.area !== '' && r.area != null && Number.isFinite(Number(r.area))) o.area = Number(r.area);
         if (r.circuit) o.circuit = String(r.circuit);
         o.lead = !!r.lead;
-        for (const f of FIELDS) if (r[f]) o[f] = String(r[f]).trim();
+        for (const f of FIELDS) if (r[f]) o[f] = fixRef(r[f]);
         return o;
       }),
     };

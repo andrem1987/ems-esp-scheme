@@ -1588,7 +1588,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.11.2';
+const UI_VERSION = '1.11.3';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2936,7 +2936,9 @@ async function loadRoomsCfg() {
   const c = AN.rooms.config, oh = (c.sources && c.sources.openhab) || {};
   $('anOhUrl').value = oh.url || ''; $('anOhToken').value = oh.token || '';
   $('anOhUrl').disabled = !!(c.envOverride && c.envOverride.url); $('anOhToken').disabled = !!(c.envOverride && c.envOverride.token);
-  const st = Object.entries(AN.rooms.status || {}).map(([k, v]) => `${k}: ${v === 'ok' ? 'verbunden' : v}`).join(' · ');
+  const sts = AN.rooms.status || {};
+  const st = Object.entries(sts).filter(([k]) => k !== 'openhabMissing').map(([k, v]) => `${k}: ${v === 'ok' ? 'verbunden' : v}`)
+    .concat(sts.openhabMissing && sts.openhabMissing.length ? [`nicht gefunden: ${sts.openhabMissing.join(', ')}`] : []).join(' · ');
   $('anRoomsInfo').textContent = [c.demoRooms ? '· Demo-Räume aktiv (bis eigene gespeichert werden)' : '', st ? '· ' + st : '',
     c.envOverride && (c.envOverride.url || c.envOverride.token) ? '· openHAB-Zugang aus Umgebungsvariablen' : ''].filter(Boolean).join(' ');
   renderRoomRows(c.rooms || []);
@@ -2951,7 +2953,7 @@ function renderRoomRows(list) {
     return `<tr>${RF.map((k) => {
       if (k === 'lead') return `<td><input type="checkbox" data-r="${k}" ${r.lead ? 'checked' : ''}></td>`;
       if (k === 'circuit') return `<td><select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option ${r.circuit === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></td>`;
-      return `<td><input class="inp" data-r="${k}" value="${esc(r[k] ?? '')}" ${k === 'area' ? 'type="number" style="min-width:52px"' : ''} ${['temp', 'setpoint', 'valve', 'window', 'humidity'].includes(k) ? 'placeholder="openhab:Item"' : ''}></td>`;
+      return `<td><input class="inp" data-r="${k}" value="${esc(r[k] ?? '')}" ${k === 'area' ? 'type="number" style="min-width:52px"' : ''} ${['temp', 'setpoint', 'valve', 'window', 'humidity'].includes(k) ? 'placeholder="openHAB-Item"' : ''}></td>`;
     }).join('')}<td class="cur">${esc(curTxt) || '<span class="dim">–</span>'}</td><td><button class="iconbtn danger" type="button" data-a="del" title="Entfernen">×</button></td></tr>`;
   }).join('') || `<tr><td colspan="13" class="sub" style="text-align:left">Noch keine Räume eingetragen.</td></tr>`;
 }

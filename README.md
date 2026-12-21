@@ -141,7 +141,7 @@ Direkt abrufbar: `GET /api/analysis/package?from=2026-11-01&to=2026-11-30&step=3
 
 Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder im Reiter Analyse bearbeiten). Quellen je Wert:
 
-- `openhab:<Item>` – openHAB-REST (`/rest/items`), Einheiten wie „21.5 °C“ und ON/OFF/OPEN/CLOSED werden umgewandelt
+- `openhab:<Item>` (oder nur der Item-Name) – openHAB-REST (`/rest/items`), Einheiten wie „21.5 °C“ und ON/OFF/OPEN/CLOSED werden umgewandelt
 - `ems:<Schlüssel>` – Rohwert aus EMS-ESP, z. B. `ems:thermostat.hc1.currtemp`
 - `push:<Name>` – Wert, der per `POST /api/ingest` kommt
 
