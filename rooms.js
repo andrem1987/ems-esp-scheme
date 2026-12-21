@@ -205,7 +205,8 @@ function createRooms({ file, env, log, fs, path, demo }) {
         else if (v == null) st = state === undefined ? 'keinwert' : 'leer';
         fields[f] = { ref, source: src, item: ref.slice(src.length + 1), state: state == null ? null : String(state), value: v, lastSeen: lastSeen[ref] || null, status: st };
       }
-      return { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null, circuit: r.circuit || '', lead: !!r.lead, fields };
+      return { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null, circuit: r.circuit || '', lead: !!r.lead,
+        heizlast_w: r.heizlast_w ?? null, norm_innen_c: r.norm_innen_c ?? null, kreise: r.kreise ?? null, fields };
     });
   }
 
@@ -231,6 +232,11 @@ function createRooms({ file, env, log, fs, path, demo }) {
         if (r.area !== '' && r.area != null && Number.isFinite(Number(r.area))) o.area = Number(r.area);
         if (r.circuit) o.circuit = String(r.circuit);
         o.lead = !!r.lead;
+        // optionale Angaben für den hydraulischen Abgleich
+        for (const [k, lo, hi] of [['heizlast_w', 0, 20000], ['norm_innen_c', 10, 30], ['kreise', 1, 20]]) {
+          const n = Number(r[k]);
+          if (r[k] !== '' && r[k] != null && Number.isFinite(n) && n >= lo && n <= hi) o[k] = k === 'kreise' ? Math.round(n) : n;
+        }
         for (const f of FIELDS) if (r[f]) o[f] = fixRef(r[f]);
         return o;
       }),

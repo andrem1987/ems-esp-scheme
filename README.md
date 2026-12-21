@@ -178,6 +178,19 @@ Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eige
 
 Schaltprotokoll, Einstellungsänderungen und Warmwasser-Protokoll sind in Seiten aufgeteilt (25, 50, 100 oder 250 Einträge pro Seite, Standard 50). Jede Kategorie des Schaltprotokolls merkt sich ihre eigene Seite. Die gewählte Seitengröße bleibt im Browser gespeichert. Es werden bis zu 5000 Einträge je Protokoll geladen; den vollständigen Stand liefert der CSV-Export.
 
+### Hydraulischer Abgleich – Richtwerte (Reiter „Analyse“)
+
+Die Karte berechnet je Raum den Soll-Durchfluss: `Durchfluss [l/h] = Raumheizlast [W] ÷ (1,163 × Spreizung [K])`.
+
+- **Gebäudeheizlast** – wählbar: aus dem Steckbrief, aus den Messdaten (Wärme fürs Heizen je Tag über der Außentemperatur, linear bis zur Norm-Außentemperatur; ab 5 vollständigen Heiztagen mit mind. 3 K Temperaturspanne) oder geschätzt über Dämmstand × Wohnfläche.
+- **Raumheizlast** – eigener Wert (z. B. aus einer Heizlastberechnung) oder anteilig nach Fläche, korrigiert um die Norm-Innentemperatur (Standard 20 °C, Bad 24 °C).
+- **Spreizung** – je Heizkreis einstellbar; Vorgabe 5 K bei Fußbodenheizung, sonst 7 K (Wärmepumpe) bzw. 15 K (Kessel).
+- **Norm-Außentemperatur** – aus `thermostat.minexttemp`, sonst −12 °C.
+- **Kreise** – Anzahl der Heizkreise (Schleifen) im Raum; der Durchfluss wird dann je Kreis angezeigt.
+- **Bewertung** – aus den gemessenen Raumtemperaturen und Ventilöffnungen im gewählten Zeitraum (über-/unterversorgt).
+
+Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Felder `heizlast_w`, `norm_innen_c` und `kreise` in `config/rooms.json` gespeichert. Die übrigen Parameter merkt sich der Browser. Das Ergebnis ist ein Richtwert und ersetzt keine Heizlastberechnung nach DIN EN 12831.
+
 ### Thermostate im Reiter „Analyse“
 
 Die Karte **Thermostate** zeigt je eingetragenem Raum:

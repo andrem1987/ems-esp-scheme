@@ -152,6 +152,16 @@ body[data-view=an] #editBtn{display:none}
 .pager .pgdots{padding:0 3px}
 .pager .pgsize{margin-left:auto;display:flex;align-items:center;gap:6px}
 .pager select{height:28px;border-radius:7px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);font:inherit;padding:0 4px}
+.hbpar{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0 4px}
+.hbpar .fld{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.hbpar select.inp{min-width:300px}.hbpar input.inp{width:110px}
+.hbtable td{vertical-align:top}
+.hbtable th.l,.hbtable td.l{text-align:left}
+.hbpar .fld span{text-align:left}
+.hbtable td .dim{font-size:11.5px;color:var(--muted);font-weight:400}
+.hbtable input.hbin{width:76px;text-align:right}
+.hbtable tfoot td{border-top:2px solid var(--border)}
+.coldtxt{color:#3b82f6}.oktxt{color:var(--ok)}
 .thlegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px;padding:9px 12px;margin-top:6px;border:1px solid var(--border);border-radius:10px;font-size:12px}
 .thlegend .lgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .thlegend .lt{width:100%;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -515,6 +525,17 @@ body.editing main > :not(#schema):not(#err){display:none!important}
         <span class="li dim">Ø Abweichung, Stunden zu kalt/warm, Anteil Ventil offen, Fenster offen, Datenvollständigkeit</span></div>
     </div>
     <div class="thgrid" id="anThGrid"></div>
+  </section>
+
+  <section class="card ancard" id="anHb" hidden>
+    <div class="loghead"><h3>Hydraulischer Abgleich – Richtwerte</h3><span class="sub" id="anHbInfo"></span><span class="spacer"></span>
+      <button class="iconbtn" id="anHbReset" type="button" title="Parameter auf die Vorgaben zurücksetzen">Vorgaben</button>
+      <button class="iconbtn" id="anHbSave" type="button">Raumangaben speichern</button></div>
+    <p class="evnote">Durchfluss je Raum = Raumheizlast ÷ (1,163 Wh/(l·K) × Spreizung). Die Gebäudeheizlast wird nach Wohnfläche und Norm-Innentemperatur auf die Räume verteilt, solange keine eigene Raumheizlast eingetragen ist (z. B. aus einer Heizlastberechnung). Bei mehreren Heizkreisen (Schleifen) in einem Raum den Durchfluss im Verhältnis der Schleifenlängen aufteilen. Die Hinweise rechts stammen aus den gemessenen Raumtemperaturen im gewählten Zeitraum. Das ist ein Richtwert, keine Heizlastberechnung nach DIN EN 12831.</p>
+    <div class="hbpar" id="anHbPar"></div>
+    <div class="logwrap"><table class="num logtable hbtable"><thead><tr>
+      <th class="l">Raum</th><th>Fläche m²</th><th>Norm-Innen °C</th><th>Heizlast W</th><th>W/m²</th><th>Spreizung K</th><th>Durchfluss l/h</th><th>l/min</th><th>Kreise</th><th class="l">Bewertung aus Messung</th>
+    </tr></thead><tbody id="anHbBody"></tbody><tfoot id="anHbFoot"></tfoot></table></div>
   </section>
 
   <section class="card ancard" id="anDaily">
@@ -1698,7 +1719,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.14.0';
+const UI_VERSION = '1.15.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3157,8 +3178,139 @@ function renderThermostats() {
         + `<span>Ventil offen ${st.vo != null ? fmt(st.vo, 0) + ' %' : '–'}</span>${st.fe ? `<span>Fenster offen ${fmt(st.fe, 1)} h</span>` : ''}<span class="${st.cov < 90 ? 'warmtxt' : ''}" title="Anteil der Minuten mit Messwert im Zeitraum (der laufende Tag zählt voll)">Daten ${fmt(st.cov, 0)} %</span>` : '<span class="dim">Im gewählten Zeitraum noch keine Tageswerte</span>'}</div>`
       + `<details><summary>Quellen und empfangene Werte</summary><table class="thsrc"><thead><tr><th>Wert</th><th>Quelle</th><th>Rohwert</th><th>Umgerechnet</th><th>Zuletzt</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
   }).join('');
+  renderBalance();
   $('anThInfo').textContent = `· ${det.length} Räume · aktualisiert ${new Date(now).toLocaleTimeString('de-DE')}`;
 }
+
+/* ---------------------------------------------------------------- Hydraulischer Abgleich (Richtwerte) */
+const HB_Q = { passivhaus: 12, kfw40: 25, kfw55: 35, kfw70: 45, neubau: 45, saniert: 60, teilsaniert: 80, unsaniert: 110 };
+const HB_CP = 1.163;   // Wh/(l·K) für Wasser
+let hbPar = {}, hbEdits = {};
+try { hbPar = JSON.parse(localStorage.getItem('hbPar') || '{}') || {}; } catch (_) { hbPar = {}; }
+const hbSave = () => { try { localStorage.setItem('hbPar', JSON.stringify(hbPar)); } catch (_) {} };
+const isBad = (n) => /bad|dusche|wc\b|bath/i.test(n || '');
+/** Heizlast des Gebäudes aus Tageswerten: mittlere Heizleistung über Außentemperatur, linear bis zur Norm-Außentemperatur */
+function hbRegression(days, ta) {
+  const pts = days.filter((d) => d.aussen_mittel != null && d.aussen_mittel < 14 && (d.vollstaendig_ems_pct ?? 100) >= 80)
+    .map((d) => [d.aussen_mittel, (d.waerme_heizen_kwh ?? (d.waerme_kwh != null ? d.waerme_kwh - (d.waerme_ww_kwh || 0) : null))])
+    .filter(([, q]) => q != null && q > 0).map(([t, q]) => [t, q / 24]);
+  if (pts.length < 5) return { n: pts.length, why: `erst ${pts.length} vollständige Heiztage (mind. 5)` };
+  const xs = pts.map((p) => p[0]), span = Math.max(...xs) - Math.min(...xs);
+  if (span < 3) return { n: pts.length, why: `Außentemperatur schwankte nur ${fmt(span, 1)} K (mind. 3 K)` };
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const sxx = pts.reduce((a, [x]) => a + (x - mx) ** 2, 0), sxy = pts.reduce((a, [x, y]) => a + (x - mx) * (y - my), 0);
+  const b = sxy / sxx, a = my - b * mx;
+  if (!(b < 0)) return { n: pts.length, why: 'kein plausibler Zusammenhang mit der Außentemperatur' };
+  const ssr = pts.reduce((s, [x, y]) => s + (y - a - b * x) ** 2, 0), sst = pts.reduce((s, [, y]) => s + (y - my) ** 2, 0);
+  return { n: pts.length, kw: a + b * ta, r2: sst > 0 ? 1 - ssr / sst : null, grenz: -a / b };
+}
+function renderBalance() {
+  if ($('anHb').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // nicht beim Tippen neu zeichnen
+  const det = ((AN.rooms && AN.rooms.details) || []).map((r) => {
+    const e = hbEdits[r.id]; if (!e) return r;
+    const o = { ...r };
+    for (const [k, v] of Object.entries(e)) o[k] = v === '' ? null : Number(v);
+    return o;
+  });
+  $('anHbSave').classList.toggle('primary', Object.keys(hbEdits).length > 0);
+  $('anHb').hidden = !det.length;
+  if (!det.length) return;
+  const prof = anProf || {}, days = (AN.summary && AN.summary.days) || [];
+  const rawTa = ctx && ctx.raw ? Number(ctx.raw['thermostat.minexttemp']) : NaN;
+  const ta = hbPar.ta ?? (Number.isFinite(rawTa) ? rawTa : -12);
+  const area = prof.wohnflaeche_m2 || det.reduce((s, r) => s + (r.area || 0), 0) || null;
+  const dk = String(prof.daemmstand || '').toLowerCase().replace(/[\s-]/g, '');
+  const qSpec = Object.entries(HB_Q).find(([k]) => dk.includes(k));
+  const reg = hbRegression(days, ta);
+  const src = {
+    steckbrief: prof.heizlast_kw ? { kw: prof.heizlast_kw, txt: 'Steckbrief' } : null,
+    messung: reg.kw > 0 ? { kw: reg.kw, txt: `Messdaten (${reg.n} Tage${reg.r2 != null ? `, R² ${fmt(reg.r2, 2)}` : ''})` } : null,
+    schaetzung: qSpec && area ? { kw: qSpec[1] * area / 1000, txt: `Schätzung ${qSpec[1]} W/m² (${prof.daemmstand})` } : area ? { kw: 50 * area / 1000, txt: 'Schätzung 50 W/m² (Dämmstand fehlt)' } : null,
+  };
+  const pick = hbPar.src && src[hbPar.src] ? hbPar.src : src.steckbrief ? 'steckbrief' : src.messung ? 'messung' : 'schaetzung';
+  const QN = src[pick] ? src[pick].kw * 1000 : null;
+  const q20 = QN && area ? QN / area : null;          // W/m² bei 20 °C innen
+  const isHp = ctx && (ctx.hpCompressor != null || ctx.hpPower != null);
+  const hkType = (id) => ((prof.heizkreise || []).find((h) => h.id === id) || {}).verteilung || ((cur && cur.circuits || []).find((c) => c.id === id) || {}).type || '';
+  const defDt = (id) => { const t = hkType(id); return /fuss|floor/.test(t) ? 5 : isHp ? 7 : 15; };
+  const dtOf = (id) => (hbPar.dt && hbPar.dt[id || '-']) || defDt(id);
+  const summ = (id) => {
+    const g = (k) => days.map((d) => d[`raum_${id}_${k}`]).filter((x) => x != null);
+    const a = g('abw_k'), v = g('ventil_offen_pct'), avg = (x) => (x.length ? x.reduce((s, y) => s + y, 0) / x.length : null);
+    return { abw: avg(a), vo: avg(v) };
+  };
+  const circs = [...new Set(det.map((r) => r.circuit || '-'))];
+  let sumQ = 0, sumV = 0, sumA = 0;
+  const rows = det.map((r) => {
+    const ti = r.norm_innen_c ?? (isBad(r.name) ? 24 : 20);
+    let Q = null, qs = '';
+    if (r.heizlast_w) { Q = r.heizlast_w; qs = 'eingetragen'; }
+    else if (q20 && r.area) { Q = q20 * r.area * (ti - ta) / (20 - ta); qs = 'anteilig'; }
+    const dt = dtOf(r.circuit), V = Q != null ? Q / (HB_CP * dt) : null;
+    if (Q != null) { sumQ += Q; sumV += V; } if (r.area) sumA += r.area;
+    const m = summ(r.id), live = (r.fields.temp && r.fields.temp.value != null && r.fields.setpoint && r.fields.setpoint.value != null) ? r.fields.temp.value - r.fields.setpoint.value : null;
+    const abw = m.abw ?? live, vo = m.vo ?? (r.fields.valve && r.fields.valve.value != null ? r.fields.valve.value * 100 : null);
+    let hint = '<span class="dim">–</span>';
+    if (abw != null) {
+      if (abw > 0.5 && (vo == null || vo < 40)) hint = '<span class="warmtxt">überversorgt: am unteren Ende einstellen</span>';
+      else if (abw > 0.5) hint = '<span class="warmtxt">zu warm trotz offenem Ventil: Durchfluss reduzieren</span>';
+      else if (abw < -0.5 && (vo == null || vo > 70)) hint = '<span class="coldtxt">unterversorgt: Durchfluss erhöhen oder Heizlast prüfen</span>';
+      else if (abw < -0.5) hint = '<span class="coldtxt">zu kalt, Ventil oft zu: Regelung prüfen</span>';
+      else hint = '<span class="oktxt">passt</span>';
+    }
+    const n = r.kreise || 1;
+    return `<tr data-id="${esc(r.id)}"><td class="l"><b>${esc(r.name)}</b><div class="dim">${esc([r.floor, r.circuit && r.circuit.toUpperCase()].filter(Boolean).join(' · '))}</div></td>`
+      + `<td>${r.area != null ? fmt(r.area, 1) : '<span class="dim">–</span>'}</td>`
+      + `<td><input class="inp hbin" data-k="norm_innen_c" type="number" step="0.5" placeholder="${ti}" value="${r.norm_innen_c ?? ''}"></td>`
+      + `<td><input class="inp hbin" data-k="heizlast_w" type="number" step="10" placeholder="${Q != null ? Math.round(Q) : ''}" value="${r.heizlast_w ?? ''}"><div class="dim">${Q != null ? `${Math.round(Q)} W ${qs}` : 'Fläche fehlt'}</div></td>`
+      + `<td>${Q != null && r.area ? fmt(Q / r.area, 0) : '<span class="dim">–</span>'}</td>`
+      + `<td>${fmt(dt, 0)}</td>`
+      + `<td><b>${V != null ? fmt(V, 0) : '–'}</b></td><td><b>${V != null ? fmt(V / 60, 2) : '–'}</b></td>`
+      + `<td><input class="inp hbin" data-k="kreise" type="number" min="1" step="1" placeholder="1" value="${r.kreise ?? ''}"><div class="dim">${V != null && n > 1 ? `je ${fmt(V / 60 / n, 2)} l/min` : ''}</div></td>`
+      + `<td class="l wrap">${hint}${abw != null ? `<div class="dim">Ø ${abw > 0 ? '+' : ''}${fmt(abw, 1)} K${vo != null ? ` · Ventil ${fmt(vo, 0)} %` : ''}</div>` : ''}</td></tr>`;
+  });
+  $('anHbBody').innerHTML = rows.join('');
+  const meas = ctx && ctx.flowRate != null ? ctx.flowRate : null;
+  $('anHbFoot').innerHTML = `<tr><td class="l"><b>Summe</b></td><td>${fmt(sumA, 1)}</td><td></td><td><b>${Math.round(sumQ)} W</b></td><td></td><td></td>`
+    + `<td><b>${fmt(sumV, 0)}</b></td><td><b>${fmt(sumV / 60, 2)}</b></td><td></td><td class="l dim">${QN ? `ganzes Haus bei Auslegung ≈ ${fmt(QN / (HB_CP * dtOf(circs[0] === '-' ? '' : circs[0])) / 60, 1)} l/min` : ''}${meas != null ? `<br>Pumpe misst gerade ${fmt(meas, 1)} l/min` : ''}</td></tr>`;
+  // Parameter
+  $('anHbPar').innerHTML = `<label class="fld"><span>Heizlast Gebäude</span><select class="inp" data-p="src">${Object.entries(src).map(([k, s]) => `<option value="${k}" ${k === pick ? 'selected' : ''} ${s ? '' : 'disabled'}>${s ? `${fmt(s.kw, 1)} kW – ${esc(s.txt)}` : { steckbrief: 'Steckbrief – nicht eingetragen', messung: `Messdaten – ${esc(reg.why || 'nicht verfügbar')}`, schaetzung: 'Schätzung – Wohnfläche fehlt' }[k]}</option>`).join('')}</select></label>`
+    + `<label class="fld"><span>Norm-Außentemperatur</span><input class="inp" data-p="ta" type="number" step="1" value="${ta}"></label>`
+    + circs.map((c) => `<label class="fld"><span>Spreizung ${c === '-' ? 'ohne Heizkreis' : esc(c.toUpperCase())} (K)</span><input class="inp" data-p="dt" data-c="${esc(c)}" type="number" step="0.5" min="2" max="25" value="${dtOf(c === '-' ? '' : c)}"></label>`).join('');
+  const covTxt = prof.wohnflaeche_m2 && sumA ? ` · Räume decken ${fmt(sumA / prof.wohnflaeche_m2 * 100, 0)} % der Wohnfläche ab` : '';
+  $('anHbInfo').textContent = QN ? `· ${fmt(QN / 1000, 1)} kW bei ${fmt(ta, 0)} °C außen${q20 ? ` · ${fmt(q20, 0)} W/m²` : ''}${covTxt}` : '· Heizlast unbekannt';
+}
+$('anHbPar').addEventListener('change', (ev) => {
+  const el = ev.target.closest('[data-p]'); if (!el) return;
+  if (el.dataset.p === 'src') hbPar.src = el.value;
+  if (el.dataset.p === 'ta') hbPar.ta = el.value === '' ? undefined : Number(el.value);
+  if (el.dataset.p === 'dt') { hbPar.dt = hbPar.dt || {}; hbPar.dt[el.dataset.c] = el.value === '' ? undefined : Number(el.value); }
+  hbSave(); renderBalance();
+});
+$('anHbBody').addEventListener('change', (ev) => {
+  const el = ev.target.closest('.hbin'); if (!el) return;
+  const id = el.closest('tr').dataset.id;
+  (hbEdits[id] = hbEdits[id] || {})[el.dataset.k] = el.value.trim();
+  setTimeout(renderBalance, 0);
+});
+$('anHbReset').addEventListener('click', () => { hbPar = {}; hbSave(); renderBalance(); });
+$('anHbSave').addEventListener('click', async () => {
+  const c = AN.rooms && AN.rooms.config; if (!c) return;
+  const inp = {};
+  for (const tr of $('anHbBody').querySelectorAll('tr[data-id]')) {
+    inp[tr.dataset.id] = {};
+    for (const el of tr.querySelectorAll('.hbin')) inp[tr.dataset.id][el.dataset.k] = el.value.trim();
+  }
+  hbEdits = {};
+  const rooms = (c.rooms || []).map((r) => {
+    const o = { ...r }, x = inp[r.id];
+    if (x) for (const k of ['heizlast_w', 'norm_innen_c', 'kreise']) { if (x[k] === '') delete o[k]; else o[k] = x[k]; }
+    return o;
+  });
+  const r = await authFetch('api/rooms', { method: 'PUT', body: JSON.stringify({ sources: c.sources, rooms }) });
+  if (!r.ok) return anError(r, 'Speichern');
+  toast('Angaben zum Abgleich gespeichert'); setTimeout(() => { loadRoomsCfg(); loadThermostats(true); }, 1200);
+});
 
 /* Notizen */
 let anNotes = [], anEditNote = null;
@@ -3238,6 +3390,7 @@ async function loadProfile() {
     f.push(`<label class="fld ${t === 'area' ? 'wide' : ''}"><span>${esc(l)}</span>${inp}</label>`);
   }
   $('anProfForm').innerHTML = f.join('');
+  renderBalance();
 }
 $('anProfSave').addEventListener('click', async () => {
   if (!anProf) return;
@@ -3275,7 +3428,8 @@ function renderRoomRows(list) {
     const lv = live[r.id];
     const curTxt = lv ? [lv.temp != null ? fmt(lv.temp) + ' °C' : null, lv.setpoint != null ? 'Soll ' + fmt(lv.setpoint) : null,
       lv.valve != null ? Math.round(lv.valve * 100) + ' %' : null, lv.window ? 'Fenster offen' : null].filter(Boolean).join(' · ') : '';
-    return `<tr>${RF.map((k) => {
+    const extra = {}; for (const k of ['heizlast_w', 'norm_innen_c', 'kreise']) if (r[k] != null && r[k] !== '') extra[k] = r[k];
+    return `<tr data-extra="${esc(JSON.stringify(extra))}">${RF.map((k) => {
       if (k === 'lead') return `<td><input type="checkbox" data-r="${k}" ${r.lead ? 'checked' : ''}></td>`;
       if (k === 'circuit') return `<td><select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option ${r.circuit === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></td>`;
       return `<td><input class="inp" data-r="${k}" value="${esc(r[k] ?? '')}" ${k === 'area' ? 'type="number" style="min-width:52px"' : ''} ${['temp', 'setpoint', 'valve', 'window', 'humidity'].includes(k) ? 'placeholder="openHAB-Item"' : ''}></td>`;
@@ -3284,7 +3438,8 @@ function renderRoomRows(list) {
 }
 function readRoomRows() {
   return [...$('anRoomBody').querySelectorAll('tr')].filter((tr) => tr.querySelector('[data-r]')).map((tr) => {
-    const o = {};
+    let o = {};
+    try { o = JSON.parse(tr.dataset.extra || '{}'); } catch (_) { o = {}; }
     for (const el of tr.querySelectorAll('[data-r]')) o[el.dataset.r] = el.type === 'checkbox' ? el.checked : el.value.trim();
     return o;
   });
