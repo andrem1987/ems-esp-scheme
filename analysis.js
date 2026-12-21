@@ -348,7 +348,11 @@ async function writePackage(out, ctx, range, step) {
     `- EMS-ESP-Version: ${ems.version || 'unbekannt'}`,
     `- Erkannte Geräte: ${dev || 'unbekannt'}`,
     `- Wärmeerzeuger: ${ctx.state.values && ctx.state.values.hpCompressor != null ? 'Wärmepumpe' : ctx.state.values && ctx.state.values.burner != null ? 'Kessel (Brenner)' : 'unbekannt'}`,
-    `- Heizkreise: ${(ctx.state.circuits || []).map((c) => `${c.id} „${c.name}“ (${c.type === 'floor' ? 'Fußboden' : 'Heizkörper'}${c.mixed ? ', gemischt' : ''})`).join('; ') || 'keine erkannt'}`,
+    `- Heizkreise: ${(ctx.state.circuits || []).map((c) => {
+      const p = (ctx.profile.getProfile().heizkreise || []).find((h) => h.id === c.id);
+      const vt = p && p.verteilung ? { fussboden: 'Fußboden', heizkoerper: 'Heizkörper', gemischt: 'Fußboden + Heizkörper' }[p.verteilung] || p.verteilung : c.type === 'floor' ? 'Fußboden' : 'Heizkörper';
+      return `${c.id} „${(p && p.name) || c.name}“ (${vt}${c.mixed ? ', gemischt' : ''}${p && p.einzelraumregelung ? ', Einzelraumregelung' : ''})`;
+    }).join('; ') || 'keine erkannt'}`,
     `- Räume mit externen Daten: ${roomsExport.length ? roomsExport.map((r) => `${r.id} „${r.name}“${r.circuit ? ` (${r.circuit}${r.lead ? ', Führungsraum' : ''})` : ''}`).join('; ') : 'keine'}`, '',
     '## Dateien', '', tbl(['Datei', 'Inhalt'], files), '',
     '## Formate', '',

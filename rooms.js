@@ -63,6 +63,16 @@ function createRooms({ file, env, log, fs, path, demo }) {
       const c = JSON.parse(fs.readFileSync(file, 'utf8'));
       cfg = { sources: c.sources || {}, rooms: Array.isArray(c.rooms) ? c.rooms.filter((r) => r && r.id) : [] };
       for (const r of cfg.rooms) for (const f of FIELDS) if (r[f]) r[f] = fixRef(r[f]);
+      // doppelte Kennungen würden sich im Verlauf überschreiben: eindeutig machen und melden
+      const seen = new Set();
+      for (const r of cfg.rooms) {
+        if (!seen.has(r.id)) { seen.add(r.id); continue; }
+        const base = `${r.id}_${String(r.floor || '').toLowerCase().replace(/[^\w-]/g, '') || 'x'}`;
+        let n = base, i = 2;
+        while (seen.has(n)) n = `${base}${i++}`;
+        log(`rooms.json: Kennung „${r.id}“ ist doppelt – „${r.name || r.id}“ wird als „${n}“ geführt. Bitte eindeutige Kennungen vergeben.`);
+        r.id = n; seen.add(n);
+      }
       if (demo && !cfg.rooms.length) { cfg.rooms = DEMO_ROOMS; cfg.demo = true; }
       log(`Räume geladen: ${cfg.rooms.length}${cfg.demo ? ' (Demo-Räume)' : ''}`);
     } catch (e) { log(`rooms.json fehlerhaft (${e.message}) – keine Räume aktiv.`); cfg = { sources: {}, rooms: [] }; }
@@ -181,6 +191,9 @@ function createRooms({ file, env, log, fs, path, demo }) {
     if (!c || typeof c !== 'object' || !Array.isArray(c.rooms)) throw Object.assign(new Error('Ungültige Raumkonfiguration'), { status: 400 });
     const old = (cfg.sources && cfg.sources.openhab) || {};
     const oh = (c.sources && c.sources.openhab) || {};
+    const ids = c.rooms.map((r) => String(r && r.id || ''));
+    const dup = ids.filter((x, i) => x && ids.indexOf(x) !== i);
+    if (dup.length) throw Object.assign(new Error(`Kennung doppelt: ${[...new Set(dup)].join(', ')} – jede Kennung darf nur einmal vorkommen`), { status: 400 });
     const next = {
       _info: TEMPLATE._info,
       sources: { ...(c.sources || {}), openhab: { url: String(oh.url || '').trim(), token: oh.token === MASK ? old.token || '' : String(oh.token || '').trim() } },

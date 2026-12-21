@@ -1626,7 +1626,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.12.0';
+const UI_VERSION = '1.12.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3092,6 +3092,8 @@ $('anRoomsSave').addEventListener('click', async () => {
   const rooms = readRoomRows();
   const bad = rooms.find((r) => !/^[\w-]{1,40}$/.test(r.id));
   if (bad) return toast('Kennung nur aus Buchstaben, Ziffern, _ und - (ohne Leerzeichen)');
+  const ids = rooms.map((r) => r.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+  if (dup.length) return toast(`Kennung doppelt: ${[...new Set(dup)].join(', ')} – z. B. ${dup[0]}_eg / ${dup[0]}_og verwenden`);
   const body = JSON.stringify({ sources: { openhab: { url: $('anOhUrl').value.trim(), token: $('anOhToken').value } }, rooms });
   const r = await authFetch('api/rooms', { method: 'PUT', body });
   if (!r.ok) return anError(r, 'Speichern');
