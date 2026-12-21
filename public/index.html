@@ -142,6 +142,16 @@ body[data-view=an] #editBtn{display:none}
 .hkrow>span{color:var(--muted);min-width:132px}
 .hkrow .inp{width:auto;padding:5px 8px;font-size:13px}
 .anform h4{grid-column:1/-1;margin:10px 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 2px 0;font-size:12.5px;color:var(--muted)}
+.pager:empty{display:none}
+.pager .pgbtns{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.pager button{min-width:30px;height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);font:inherit;cursor:pointer}
+.pager button:hover:not(:disabled){border-color:var(--chip-b)}
+.pager button.on{background:var(--sel);border-color:var(--sel);color:#fff;font-weight:650}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager .pgdots{padding:0 3px}
+.pager .pgsize{margin-left:auto;display:flex;align-items:center;gap:6px}
+.pager select{height:28px;border-radius:7px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);font:inherit;padding:0 4px}
 .thlegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px;padding:9px 12px;margin-top:6px;border:1px solid var(--border);border-radius:10px;font-size:12px}
 .thlegend .lgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .thlegend .lt{width:100%;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -428,6 +438,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="logwrap"><table class="num logtable evtable"><thead><tr>
       <th>Zeit</th><th class="l">Komponente</th><th class="l">Aktion</th><th class="l">Ursache (abgeleitet)</th><th class="l">Datengrundlage zum Schaltzeitpunkt</th>
     </tr></thead><tbody id="evBody"></tbody></table></div>
+    <div class="pager" id="evPager"></div>
     <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
   </section>
 
@@ -440,6 +451,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="logwrap"><table class="num logtable evtable"><thead><tr>
       <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
     </tr></thead><tbody id="setBody"></tbody></table></div>
+    <div class="pager" id="setPager"></div>
     <div class="sub" id="setEmpty" style="padding:8px 2px"></div>
   </section>
 
@@ -455,6 +467,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="logwrap"><table class="num logtable"><thead><tr>
       <th>Start</th><th>Dauer</th><th>Speicher</th><th>Soll</th><th>VL max</th><th>Wärme</th><th>Strom</th><th>AZ</th><th>Heizstab</th><th>Starts</th><th>Außen</th>
     </tr></thead><tbody id="dhwBody"></tbody></table></div>
+    <div class="pager" id="dhwPager"></div>
     <div class="sub" id="dhwEmpty" style="padding:8px 2px"></div>
   </section>
 
@@ -1685,7 +1698,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.13.1';
+const UI_VERSION = '1.14.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2758,22 +2771,69 @@ $('props').addEventListener('click', (ev) => {
   }
 });
 
+/* ---------------------------------------------------------------- Seitenumschaltung */
+const PAGER = {}, PAGER_RENDER = {};
+const PAGE_SIZES = [25, 50, 100, 250];
+function pagerState(key) {
+  if (!PAGER[key]) {
+    let size = 50;
+    try { size = Number(localStorage.getItem('pageSize:' + key.split(':')[0])) || 50; } catch (_) {}
+    PAGER[key] = { page: 1, size: PAGE_SIZES.includes(size) ? size : 50 };
+  }
+  return PAGER[key];
+}
+function pageSlice(key, arr) {
+  const p = pagerState(key), pages = Math.max(1, Math.ceil(arr.length / p.size));
+  if (p.page > pages) p.page = pages;
+  return arr.slice((p.page - 1) * p.size, p.page * p.size);
+}
+function renderPager(elId, key, total, render) {
+  const el = $(elId); PAGER_RENDER[elId] = render; el.dataset.key = key;
+  const p = pagerState(key), pages = Math.max(1, Math.ceil(total / p.size));
+  if (!total) { el.innerHTML = ''; return; }
+  const nums = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - p.page) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  const btn = (pg, label, dis, cls = '', title = '') => `<button type="button" data-p="${pg}" class="${cls}"${dis ? ' disabled' : ''}${title ? ` title="${title}" aria-label="${title}"` : ''}>${label}</button>`;
+  el.innerHTML = `<span class="pginfo">${(p.page - 1) * p.size + 1}–${Math.min(total, p.page * p.size)} von ${total}</span>`
+    + (pages > 1 ? `<span class="pgbtns">${btn(1, '«', p.page === 1, '', 'Erste Seite')}${btn(p.page - 1, '‹', p.page === 1, '', 'Vorherige Seite')}`
+      + nums.map((n) => (n === '…' ? '<span class="pgdots">…</span>' : btn(n, n, false, n === p.page ? 'on' : ''))).join('')
+      + `${btn(p.page + 1, '›', p.page === pages, '', 'Nächste Seite')}${btn(pages, '»', p.page === pages, '', 'Letzte Seite')}</span>` : '')
+    + `<label class="pgsize">pro Seite <select>${PAGE_SIZES.map((n) => `<option${n === p.size ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('.pager button[data-p]'); if (!b || b.disabled) return;
+  const el = b.closest('.pager'), p = pagerState(el.dataset.key);
+  p.page = Number(b.dataset.p); PAGER_RENDER[el.id]();
+  const card = el.closest('.card'); if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' });
+});
+document.addEventListener('change', (ev) => {
+  const sel = ev.target.closest('.pager select'); if (!sel) return;
+  const el = sel.closest('.pager'), key = el.dataset.key, base = key.split(':')[0], size = Number(sel.value);
+  for (const k of Object.keys(PAGER)) if (k.split(':')[0] === base) { PAGER[k].size = size; PAGER[k].page = 1; }
+  try { localStorage.setItem('pageSize:' + base, String(size)); } catch (_) {}
+  PAGER_RENDER[el.id]();
+});
+
 /* ================================================================ Warmwasser-Protokoll */
 let dhwEntries = [], dhwCurrent = null, dhwRev = null, dhwLocal = false;
 const dFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dur = (s) => (s == null ? '–' : s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 const nz = (x, d = 1, u = '') => (x == null ? '<span class="dim">–</span>' : `${fmt(x, d)}${u ? ' ' + u : ''}`);
 function renderDhwLog() {
-  const rows = [];
-  if (dhwCurrent) {
+  const rows = [], page = pageSlice('dhw', dhwEntries);
+  if (dhwCurrent && pagerState('dhw').page === 1) {
     const el_ = (Date.now() - dhwCurrent.start) / 1000;
     rows.push(`<tr class="running"><td>${dFmt.format(dhwCurrent.start)} · läuft</td><td>${dur(el_)}</td><td>${nz(dhwCurrent.tStart)} → ${nz(ctx.dhwTemp)} °C</td><td>${nz(dhwCurrent.set, 0, '°C')}</td><td>–</td><td>${nz(dhwCurrent.heat, 2, 'kWh')}</td><td>${nz(dhwCurrent.elec, 2, 'kWh')}</td><td>–</td><td>${nz(dhwCurrent.auxMin, 1, 'min')}</td><td>${dhwCurrent.starts ?? '–'}</td><td>–</td></tr>`);
   }
-  for (const e of dhwEntries) {
+  for (const e of page) {
     const dT = e.tStart != null && e.tEnd != null ? e.tEnd - e.tStart : null;
     rows.push(`<tr><td>${dFmt.format(e.start)}</td><td>${dur(e.dur)}</td><td>${nz(e.tStart)} → ${nz(e.tEnd)} °C ${dT != null ? `<span class="dim">(${dT >= 0 ? '+' : ''}${fmt(dT)} K)</span>` : ''}</td><td>${nz(e.set, 0, '°C')}</td><td>${nz(e.maxFlow, 1, '°C')}</td><td>${nz(e.heat, 2, 'kWh')}</td><td>${nz(e.elec, 2, 'kWh')}</td><td>${nz(e.cop, 1)}</td><td>${e.auxMin ? fmt(e.auxMin, 1) + ' min' : '<span class="dim">–</span>'}</td><td>${e.starts ?? '–'}</td><td>${nz(e.outdoor, 1, '°C')}</td></tr>`);
   }
   $('dhwBody').innerHTML = rows.join('');
+  renderPager('dhwPager', 'dhw', dhwEntries.length, renderDhwLog);
   $('dhwInfo').textContent = dhwLocal ? '· Vorschau, nur im Browser' : dhwEntries.length ? `· ${dhwEntries.length} Einträge` : '';
   $('dhwEmpty').textContent = rows.length ? '' : 'Noch keine Warmwasserladung erfasst. Die erste Ladung erscheint hier, sobald sie abgeschlossen ist.';
   // Übersicht
@@ -2797,7 +2857,7 @@ function renderDhwLog() {
 async function loadDhwLog() {
   if (dhwLocal) return renderDhwLog();
   try {
-    const r = await fetch('api/logs/dhw?limit=500', { cache: 'no-store' });
+    const r = await fetch('api/logs/dhw?limit=5000', { cache: 'no-store' });
     if (!r.ok) throw 0;
     const j = await r.json();
     dhwEntries = j.entries || []; dhwCurrent = j.current;
@@ -2814,9 +2874,11 @@ function renderEvents() {
     return `<button type="button" data-g="${k}" class="${evFilter === k ? 'on' : ''}">${esc(n)} <span class="dim">${c}</span></button>`;
   }).join('');
   const list = evFilter === 'all' ? evEntries : evEntries.filter((e) => e.group === evFilter);
-  $('evBody').innerHTML = list.map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.name)}</td>`
+  const key = 'ev:' + evFilter;
+  $('evBody').innerHTML = pageSlice(key, list).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.name)}</td>`
     + `<td class="l"><span class="evact ${e.group === 'fault' ? 'err' : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></td><td class="wrap">${esc(e.reason)}</td>`
     + `<td class="wrap"><div class="evbasis">${(e.basis || []).map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div></td></tr>`).join('');
+  renderPager('evPager', key, list.length, renderEvents);
   $('evInfo').textContent = evEntries.length ? `· ${evEntries.length} Einträge` : '';
   $('evEmpty').textContent = evEntries.length ? (list.length ? '' : 'Keine Einträge in dieser Kategorie.')
     : (dhwLocal ? 'Das Schaltprotokoll wird vom Server geführt und ist in der Browser-Vorschau nicht verfügbar.'
@@ -2826,7 +2888,7 @@ $('evFilter').addEventListener('click', (ev) => { const b = ev.target.closest('b
 async function loadEvents() {
   if (dhwLocal) return renderEvents();
   try {
-    const r = await fetch('api/logs/events?limit=2000', { cache: 'no-store' });
+    const r = await fetch('api/logs/events?limit=5000', { cache: 'no-store' });
     if (!r.ok) throw 0;
     evEntries = (await r.json()).entries || [];
   } catch (_) {}
@@ -2844,14 +2906,19 @@ $('evClear').addEventListener('click', async () => {
 });
 
 /* ---------------------------------------------------------- Einstellungsänderungen */
-let setRev = null;
+let setRev = null, setData = null;
 async function loadSettingsLog() {
   if (dhwLocal) { $('setEmpty').textContent = 'Das Einstellungs-Protokoll wird vom Server geführt.'; return; }
   let d = null;
-  try { const r = await fetch('api/logs/settings?limit=1000', { cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (_) {}
+  try { const r = await fetch('api/logs/settings?limit=5000', { cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (_) {}
   if (!d) return;
-  $('setBody').innerHTML = d.entries.map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
+  setData = d; renderSettingsLog();
+}
+function renderSettingsLog() {
+  const d = setData; if (!d) return;
+  $('setBody').innerHTML = pageSlice('set', d.entries).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
     + `<td class="l"><span class="dim">${esc(e.old)}</span></td><td class="l"><b>${esc(e.new)}</b></td><td class="l dim">${esc(e.key)}</td></tr>`).join('');
+  renderPager('setPager', 'set', d.entries.length, renderSettingsLog);
   $('setInfo').textContent = d.total ? `· ${d.total} Änderungen` : '';
   $('setEmpty').textContent = d.total ? '' : d.baseline
     ? `Noch keine Änderung. Ausgangsstand vom ${tFmt.format(d.baseline.ts)} mit ${d.baseline.count} Einstellungen gespeichert.`
