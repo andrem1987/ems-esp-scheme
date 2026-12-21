@@ -104,6 +104,17 @@ Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schalt
 
 EMS-ESP liefert keine Begründungen der Regelung. Die Ursache wird aus den Werten abgeleitet; ist sie nicht eindeutig (z. B. Sperrzeit des Netzbetreibers, Taktsperre), steht das im Eintrag. Neue Fehlercodes (`lastcode` von Bedieneinheit, Wärmeerzeuger, Mischermodul …) erscheinen als eigene Einträge unter *Störungen*, mit Bedeutung (soweit bekannt), Zeitraum und den Messwerten zu diesem Zeitpunkt – auch wenn sie auftraten, während die App nicht lief. Schaltvorgänge werden mit der Genauigkeit des Abfrageintervalls (`POLL_INTERVAL`) erkannt. Filter nach Kategorie, CSV-Export; gespeichert in `config/logs/events.json`.
 
+## Schaltprognose (Reiter „Anlage“)
+
+Unter dem Schema zeigt die Karte **Schaltprognose** für Kompressor/Brenner, Heizstab, Warmwasser, Heizungs-, Sole- und Heizkreispumpen:
+
+- den aktuellen Zustand und seit wann er besteht,
+- wann die Komponente voraussichtlich wieder an- bzw. ausgeht (bei gleichbleibendem Trend der letzten 15–120 Minuten),
+- die Schaltschwellen als Skala (blau = schaltet hier ein, grau = Hysterese, orange = schaltet hier aus) mit dem aktuellen Wert,
+- die Regeln im Klartext mit ihrer Herkunft: **Einstellung** (Rohwert aus EMS-ESP, z. B. `boiler.auxheaterdelay`, `boiler.dhw.settemp`, `thermostat.hc1.summertemp`), **gelernt** (aus den Schaltvorgängen der letzten 7 Tage im Verlauf) oder **Annahme**.
+
+Gelernt werden: Vorlauf-Abweichung zum Soll beim Start und Stopp des Kompressors/Brenners (nur Heizbetrieb), die Wärmebilanz seit dem Stopp beim Start (K·min), typische Lauf- und Pausenzeiten, die Speichertemperatur beim Start einer Warmwasserladung und der Nachlauf der Pumpen. Ergibt das Gelernte keine sinnvolle Hysterese, werden die Einstellungen bzw. Annahmen verwendet. Die Prognose ist eine Abschätzung; Mindestlaufzeiten, Sperrzeiten des Netzbetreibers und interne Regelparameter, die EMS-ESP nicht liefert, kann sie nicht kennen.
+
 ## Analyse-Paket
 
 Die App zeichnet dauerhaft alles auf, was man zur Optimierung der Heizung braucht (Heizkurve, Heizstab, Takten, Warmwasser), und gibt es auf Knopfdruck als ZIP-Paket aus. Das Paket ist so beschrieben, dass ein Mensch oder ein KI-Assistent es ohne Rückfragen auswerten kann.

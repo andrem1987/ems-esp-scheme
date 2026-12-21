@@ -162,6 +162,40 @@ body[data-view=an] #editBtn{display:none}
 .hbtable input.hbin{width:76px;text-align:right}
 .hbtable tfoot td{border-top:2px solid var(--border)}
 .coldtxt{color:#3b82f6}.oktxt{color:var(--ok)}
+.fccard{padding:14px 18px;margin-top:14px}
+.fcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:10px}
+.fctile{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:9px;min-width:0}
+.fchead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fchead b{font-size:14.5px}
+.fcst{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--border);color:var(--muted);white-space:nowrap}
+.fcst.on{background:rgba(34,197,94,.15);color:var(--ok)}
+.fcnext{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fcnext .fcverb{font-size:12.5px;color:var(--muted)}
+.fcnext b{font-size:19px;font-weight:700}
+.fcnext.idle b{font-size:14px;font-weight:600;color:var(--muted)}
+.fcnext .dim{font-size:12px;color:var(--muted)}
+.fcg{padding:20px 4px 22px}
+.fcg .bar{position:relative;height:10px;border-radius:5px;background:var(--border)}
+.fcg .z{position:absolute;top:0;bottom:0;display:block}
+.fcg .zon{background:rgba(59,130,246,.35);border-radius:5px 0 0 5px}
+.fcg .zoff{background:rgba(249,115,22,.35);border-radius:0 5px 5px 0}
+.fcg .zon[style*="right:0"]{border-radius:0 5px 5px 0}.fcg .zoff[style*="left:0"]{border-radius:5px 0 0 5px}
+.fcg .mk{position:absolute;top:-3px;height:16px;width:2px;margin-left:-1px;background:currentColor}
+.fcg .mk b,.fcg .mk em{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10.5px;font-style:normal}
+.fcg .mk b{top:-15px;font-weight:650}.fcg .mk em{top:17px;color:var(--muted)}
+.fcg .mon{color:#3b82f6}.fcg .moff{color:#f97316}
+.fcg .now{position:absolute;top:-4px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--text);border:3px solid var(--panel-2);box-shadow:0 0 0 1px var(--border)}
+.fcg .now b{position:absolute;top:19px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11.5px;font-weight:700;background:var(--panel-2);padding:0 4px;border-radius:4px}
+.fcg .er b,.fcg .er em{left:auto;right:-4px;transform:none}.fcg .el b,.fcg .el em{left:-4px;transform:none}
+.fcrules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.4}
+.fcrules li{display:flex;gap:8px;align-items:baseline}
+.fcrules .rk{flex:none;min-width:50px;text-align:center;font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:var(--border);color:var(--muted)}
+.fcrules .rk.on{background:rgba(59,130,246,.15);color:#3b82f6}.fcrules .rk.off{background:rgba(249,115,22,.15);color:#f97316}
+.fcrules .src{display:inline-block;margin-left:4px;font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 5px}
+.fcrules .src.warn{color:var(--warn);border-color:var(--warn)}
+.fcnote{font-size:12px;color:var(--muted)}
+.fcleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:6px}
+.fcleg i{display:inline-block;width:18px;height:8px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .thlegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px;padding:9px 12px;margin-top:6px;border:1px solid var(--border);border-radius:10px;font-size:12px}
 .thlegend .lgrp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .thlegend .lt{width:100%;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -434,6 +468,19 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   </section>
 
   <section class="details" id="details"></section>
+
+  <section class="card fccard" id="fcCard" hidden>
+    <div class="loghead"><h3>Schaltprognose</h3><span class="sub" id="fcInfo"></span></div>
+    <div class="fcleg">
+      <span><i style="background:rgba(59,130,246,.35)"></i>schaltet hier ein</span>
+      <span><i style="background:var(--border)"></i>Hysterese – keine Änderung</span>
+      <span><i style="background:rgba(249,115,22,.35)"></i>schaltet hier aus</span>
+      <span>● aktueller Wert mit Trend (↗ ↘ →)</span>
+      <span>Zeiten gelten bei gleichbleibendem Trend</span>
+    </div>
+    <div class="fcgrid" id="fcGrid"></div>
+  </section>
+
 
   <section class="card logcard" id="evLogCard">
     <div class="loghead">
@@ -1721,7 +1768,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.15.2';
+const UI_VERSION = '1.16.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2196,6 +2243,7 @@ function render(s) {
   lastCircSig = sig;
   applyData();
   renderLegend();
+  try { renderForecast(); } catch (e) { console.warn('Schaltprognose', e); }
   const v = s.values || {};
   let phase = 'Standby', cls = '';
   if (ctx.dhwOn && ctx.genOn) { phase = 'Warmwasserbereitung'; cls = 'dhw'; }
@@ -2876,6 +2924,336 @@ $('props').addEventListener('click', (ev) => {
   }
 });
 
+/* ================================================================ Schaltprognose
+   Wann gehen Kompressor/Brenner, Heizstab, Warmwasser und Pumpen wieder an oder aus?
+   Schwellen kommen aus den Einstellungen der Anlage (Rohdaten) oder werden aus dem
+   Verlauf der letzten Tage gelernt; die Zeit bis zum Schalten folgt aus dem aktuellen Trend. */
+const FC = { hist: null, at: 0, busy: false, last: 0 };
+const fcNum = (k) => { const x = ctx && ctx.raw ? ctx.raw[k] : undefined; const n = typeof x === 'number' ? x : x != null && x !== '' ? Number(String(x).replace(',', '.')) : NaN; return Number.isFinite(n) ? n : null; };
+const fcOn = (k) => { const x = ctx && ctx.raw ? ctx.raw[k] : undefined; return x == null ? null : /^(an|on|ein|true|1|ja)$/i.test(String(x).trim()); };
+const fcMed = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const fcB = (x) => (x == null ? null : typeof x === 'number' ? x >= 0.5 : !!x);
+function fcDur(min) {
+  if (min == null || !Number.isFinite(min)) return '–';
+  min = Math.max(0, Math.round(min));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return h >= 24 ? `${Math.round(h / 24 * 10) / 10} Tg` : m ? `${h} h ${m} min` : `${h} h`;
+}
+const fcClock = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+async function fcLoad() {
+  if (FC.busy || dhwLocal) return;
+  FC.busy = true;
+  try {
+    const circ = ((cur && cur.circuits) || []).map((c) => `hc.${c.id}.pump`);
+    const keys = ['genOn', 'dhwOn', 'flowTemp', 'flowSet', 'dhwTemp', 'dhwSet', 'auxStage', 'heatingPump', 'brinePumpSpeed', 'outdoorTempDamped', 'outdoorTemp', ...circ];
+    const f = new Date(); f.setDate(f.getDate() - 6);
+    const r = await fetch(`api/history?from=${isoDay(f)}&to=${isoDay(new Date())}&step=60&keys=${keys.join(',')}`, { cache: 'no-store' });
+    if (r.ok) { const h = await r.json(); if (h && h.t) { FC.hist = h; FC.at = Date.now(); } }
+  } catch (_) {}
+  FC.busy = false;
+  renderForecast(true);
+}
+/* Verlauf als Spalten mit angehängtem Live-Wert */
+function fcSeries() {
+  const h = FC.hist, now = Date.now();
+  const t = h ? h.t.slice() : [], g = (k) => (h && h.v[k] ? h.v[k].slice() : t.map(() => null));
+  const S = { t };
+  const live = {
+    genOn: ctx.hpCompressor != null || ctx.burner != null ? !!(ctx.hpCompressor || ctx.burner) : null,
+    dhwOn: ctx.dhwOn != null ? !!ctx.dhwOn : null,
+    flowTemp: ctx.flowTemp, flowSet: ctx.flowSet, dhwTemp: ctx.dhwTemp, dhwSet: ctx.dhwSet,
+    auxStage: [ctx.auxStep1, ctx.auxStep2, ctx.auxStep3].filter(Boolean).length || (ctx.auxHeater ? 1 : 0),
+    heatingPump: ctx.heatingPump, brinePumpSpeed: ctx.brinePumpSpeed, outdoorTempDamped: ctx.outdoorTempDamped, outdoorTemp: ctx.outdoorTemp,
+  };
+  for (const c of (cur && cur.circuits) || []) live[`hc.${c.id}.pump`] = c.pump;
+  for (const k of Object.keys(live)) S[k] = g(k);
+  if (!t.length || now - t[t.length - 1] > 30000) { t.push(now); for (const k of Object.keys(live)) S[k].push(live[k] ?? null); }
+  else for (const k of Object.keys(live)) if (live[k] != null) S[k][S[k].length - 1] = live[k];
+  return S;
+}
+/* Steigung je Minute aus den letzten n Minuten (lineare Regression) */
+function fcSlope(t, y, n = 20) {
+  const pts = [];
+  for (let i = t.length - 1; i >= 0 && t[t.length - 1] - t[i] <= n * 60000; i--) if (y[i] != null && Number.isFinite(y[i])) pts.push([(t[i] - t[t.length - 1]) / 60000, y[i]]);
+  if (pts.length < 3) return null;
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const sxx = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  return sxx > 0 ? pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx : null;
+}
+/* Minuten bis value (mit Steigung slope je Minute) die Schwelle erreicht */
+function fcEta(value, slope, thr, dir, maxMin = 60 * 48) {
+  if (value == null || thr == null) return null;
+  if (dir === 'down' ? value <= thr : value >= thr) return 0;
+  if (slope == null || (dir === 'down' ? slope >= -0.002 : slope <= 0.002)) return null;
+  const m = (thr - value) / slope;
+  return m > 0 && m < maxMin ? m : null;
+}
+/* Zustandswechsel einer Spalte: [{i, on}] */
+function fcEdges(S, k, filt) {
+  const out = [], y = S[k];
+  let prev = null;
+  for (let i = 0; i < y.length; i++) {
+    const b = fcB(y[i]); if (b == null) continue;
+    if (prev != null && b !== prev.b && S.t[i] - S.t[prev.i] <= 3 * 60000 && (!filt || filt(prev.i, i))) out.push({ i, from: prev.i, on: b });
+    prev = { i, b };
+  }
+  return out;
+}
+function fcSince(S, k) {
+  const y = S[k]; let last = null;
+  for (let i = y.length - 1; i >= 0; i--) { const b = fcB(y[i]); if (b == null) continue; if (last == null) last = b; else if (b !== last) return { on: last, min: (S.t[S.t.length - 1] - S.t[i + 1]) / 60000, known: true }; }
+  return { on: last, min: S.t.length ? (S.t[S.t.length - 1] - S.t[0]) / 60000 : null, known: false };
+}
+const fcD = (S, i) => (S.flowTemp[i] != null && S.flowSet[i] != null ? S.flowTemp[i] - S.flowSet[i] : null);
+
+function fcLearnGen(S) {
+  const noDhw = (a, b) => !fcB(S.dhwOn[a]) && !fcB(S.dhwOn[b]);
+  const ed = fcEdges(S, 'genOn', noDhw);
+  const on = [], off = [], gmOn = [], runs = [], pauses = [];
+  let gm = 0, lastOff = null, lastOn = null;
+  const gmAt = [];
+  for (let i = 0; i < S.t.length; i++) {
+    const g = fcB(S.genOn[i]), d = fcD(S, i);
+    if (g) gm = 0; else if (d != null) gm += d * (i ? Math.min(3, (S.t[i] - S.t[i - 1]) / 60000) : 1);
+    gmAt.push(gm);
+  }
+  for (const e of ed) {
+    const d = fcD(S, e.from);
+    if (e.on) { if (d != null) on.push(d); gmOn.push(gmAt[e.from]); if (lastOff != null) pauses.push((S.t[e.i] - S.t[lastOff]) / 60000); lastOn = e.i; }
+    else { if (d != null) off.push(d); if (lastOn != null) runs.push((S.t[e.i] - S.t[lastOn]) / 60000); lastOff = e.i; }
+  }
+  return { on, off, gmOn: gmOn.filter((x) => x < -1), runs, pauses, gmNow: gmAt[gmAt.length - 1] };
+}
+
+/* Skala mit An-Bereich, Hysterese und Aus-Bereich */
+function fcGauge(o) {
+  const vals = [o.value, o.on, o.off, o.lo, o.hi, o.split].filter((x) => x != null && Number.isFinite(x));
+  if (vals.length < 2) return '';
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = Math.max(1, (hi - lo) * 0.15); lo -= pad; hi += pad;
+  const X = (v) => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const ed = (v) => (X(v) > 82 ? ' er' : X(v) < 18 ? ' el' : '');
+  const u = o.unit || '', f = (v) => `${fmt(v, o.dec ?? 1)}${u}`;
+  // onBelow: schaltet ein, wenn der Wert unter o.on fällt (sonst über o.on steigt)
+  const zones = [];
+  if (o.split != null) {
+    const v = o.split;
+    return `<div class="fcg"><div class="bar"><i class="z zon" style="left:0;width:${X(v)}%"></i><i class="z zoff" style="left:${X(v)}%;right:0"></i>`
+      + `<span class="mk mon${ed(v)}" style="left:${X(v)}%"><b>${esc(o.mlabel || '')}</b><em>${f(v)}</em></span>`
+      + `${o.value != null ? `<span class="now${ed(o.value)}" style="left:${X(o.value)}%"><b>${f(o.value)} ${o.slope == null || Math.abs(o.slope) < 0.002 ? '→' : o.slope > 0 ? '↗' : '↘'}</b></span>` : ''}</div></div>`;
+  }
+  if (o.on != null) zones.push(o.onBelow ? `<i class="z zon" style="left:0;width:${X(o.on)}%"></i>` : `<i class="z zon" style="left:${X(o.on)}%;right:0"></i>`);
+  if (o.off != null) zones.push(o.onBelow ? `<i class="z zoff" style="left:${X(o.off)}%;right:0"></i>` : `<i class="z zoff" style="left:0;width:${X(o.off)}%"></i>`);
+  const mk = (v, cls, lbl) => `<span class="mk ${cls}${ed(v)}" style="left:${X(v)}%"><b>${lbl}</b><em>${f(v)}</em></span>`;
+  const arrow = o.slope == null || Math.abs(o.slope) < 0.002 ? '→' : o.slope > 0 ? '↗' : '↘';
+  return `<div class="fcg"><div class="bar">${zones.join('')}`
+    + `${o.on != null ? mk(o.on, 'mon', 'an') : ''}${o.off != null ? mk(o.off, 'moff', 'aus') : ''}`
+    + `${o.value != null ? `<span class="now${ed(o.value)}" style="left:${X(o.value)}%"><b>${f(o.value)} ${arrow}</b></span>` : ''}</div></div>`;
+}
+function fcTile(o) {
+  const st = o.state == null ? '<span class="fcst">unbekannt</span>' : `<span class="fcst ${o.state ? 'on' : ''}">${o.state ? 'läuft' : 'aus'}${o.since != null ? ` seit ${o.sinceKnown ? '' : 'über '}${fcDur(o.since)}` : ''}</span>`;
+  let nx = '';
+  if (o.next) {
+    const n = o.next;
+    nx = `<div class="fcnext ${n.cls || (n.min == null ? 'idle' : '')}"><span class="fcverb">${esc(n.verb)}</span>`
+      + (n.min != null ? `<b>${n.min < 1 ? 'jetzt' : `in ≈ ${fcDur(n.min)}`}</b>${n.min >= 1 ? `<span class="dim">gegen ${fcClock(n.min)} Uhr</span>` : ''}` : `<b>${esc(n.txt || 'nicht absehbar')}</b>`)
+      + `</div>`;
+  }
+  return `<div class="fctile"><div class="fchead"><b>${esc(o.name)}</b>${st}</div>${nx}${o.gauge || ''}`
+    + `<ul class="fcrules">${(o.rules || []).map((r) => `<li><span class="rk ${r.k || ''}">${esc(r.l)}</span><span>${r.h}</span></li>`).join('')}</ul>`
+    + `${o.note ? `<div class="fcnote">${o.note}</div>` : ''}</div>`;
+}
+const fcSrc = (learned, n, cfg) => (learned ? `<span class="src">gelernt aus ${n} Schaltvorgang${n === 1 ? '' : 'en'}</span>` : cfg ? `<span class="src">Einstellung ${esc(cfg)}</span>` : '<span class="src warn">Annahme</span>');
+
+function renderForecast(force) {
+  if (document.body.dataset.view !== 'plant' || !ctx || !cur) return;
+  if (!force && Date.now() - FC.last < 5000) return;
+  FC.last = Date.now();
+  if (!dhwLocal && !FC.busy && Date.now() - FC.at > 10 * 60000) fcLoad();
+  const S = fcSeries(), N = S.t.length - 1, tiles = [];
+  const isHp = ctx.hpCompressor != null, hasGen = isHp || ctx.burner != null;
+  const learnDays = FC.hist && FC.hist.t.length ? Math.max(1, Math.round((S.t[N] - S.t[0]) / 864e5)) : 0;
+  const hc1 = (cur.circuits || [])[0];
+  const sumT = fcNum(`thermostat.${hc1 ? hc1.id : 'hc1'}.summertemp`), damped = ctx.outdoorTempDamped ?? ctx.outdoorTemp;
+  const summerMode = hc1 ? String((ctx.raw || {})[`thermostat.${hc1.id}.summermode`] || '') : '';
+  const isSummer = /sommer|summer/i.test(summerMode) || (sumT != null && damped != null && damped >= sumT);
+  const dhwRun = fcB(S.dhwOn[N]);
+  let genNext = null, genL = null;
+
+  /* ---- Kompressor / Brenner */
+  if (hasGen) {
+    const L = genL = fcLearnGen(S), on = fcB(S.genOn[N]), d = fcD(S, N), sl = fcSlope(S.t, S.flowTemp.map((x, i) => fcD(S, i)), 20);
+    const set = ctx.flowSet, since = fcSince(S, 'genOn');
+    let dOn = fcMed(L.on), dOff = fcMed(L.off), srcOn = fcSrc(L.on.length >= 1, L.on.length), srcOff = fcSrc(L.off.length >= 1, L.off.length);
+    if (dOn == null) { const h = fcNum('boiler.boilhyston'); dOn = !isHp && h != null ? h : -2; srcOn = fcSrc(false, 0, !isHp && h != null ? 'boiler.boilhyston' : null); }
+    if (dOff == null) { const h = fcNum('boiler.boilhystoff'); dOff = !isHp && h != null ? h : 4; srcOff = fcSrc(false, 0, !isHp && h != null ? 'boiler.boilhystoff' : null); }
+    // Gelerntes nur übernehmen, wenn es eine echte Hysterese ergibt (an unterhalb von aus)
+    if (dOn >= dOff - 0.5) {
+      const h0 = fcNum('boiler.boilhyston'), h1 = fcNum('boiler.boilhystoff');
+      dOn = !isHp && h0 != null ? h0 : -2; dOff = !isHp && h1 != null ? h1 : 4;
+      srcOn = fcSrc(false, 0, !isHp && h0 != null ? 'boiler.boilhyston' : null); srcOff = fcSrc(false, 0, !isHp && h1 != null ? 'boiler.boilhystoff' : null);
+    }
+    const gmOn = L.gmOn.length >= 2 ? fcMed(L.gmOn) : null;
+    const rules = [];
+    let next;
+    if (on) {
+      const eta = dhwRun ? null : fcEta(d, sl, dOff, 'up');
+      const runMed = fcMed(L.runs);
+      next = dhwRun ? { verb: 'Lädt Warmwasser', txt: 'siehe Warmwasser', cls: '' }
+        : { verb: 'Geht aus', min: eta ?? (runMed != null && since.known ? Math.max(0, runMed - since.min) : null), txt: 'Trend steigt noch nicht' };
+      if (eta == null && !dhwRun && runMed != null && since.known) next.note = 'nach typischer Laufzeit';
+      genNext = { on: true, min: next.min };
+    } else {
+      let eta = null, how = '';
+      if (isSummer) next = { verb: 'Heizt erst wieder', txt: sumT != null ? `unter ${fmt(sumT, 0)} °C gedämpfter Außentemperatur` : 'nach dem Sommerbetrieb', cls: 'idle' };
+      else {
+        if (gmOn != null && d != null) {
+          // Wärmebilanz weiterrechnen: Abweichung ändert sich mit ihrer Steigung, die Bilanz summiert sie je Minute
+          let g = L.gmNow, dd = d, m = 0;
+          const s = sl ?? 0;
+          while (m < 720 && g > gmOn) { dd += s; g += Math.min(dd, 0) + Math.max(0, dd) ; m++; if (s >= 0 && dd >= 0) { m = null; break; } }
+          eta = m != null && m < 720 ? m : null; how = 'Wärmebilanz';
+        }
+        if (eta == null) { eta = fcEta(d, sl, dOn, 'down'); how = how || 'Vorlauf'; }
+        next = eta === 0 ? { verb: 'Geht an', txt: 'Schwelle erreicht – Start verzögert (z. B. Mindestpause oder Sperrzeit)' }
+          : { verb: 'Geht an', min: eta, txt: 'Vorlauf fällt gerade nicht' };
+      }
+      genNext = { on: false, min: next.min };
+    }
+    rules.push({ l: 'an', k: 'on', h: `wenn der Vorlauf ${dOn < 0 ? `${fmt(-dOn, 1)} K unter` : `${fmt(dOn, 1)} K über`} Soll fällt${set != null ? ` (jetzt ≤ <b>${fmt(set + dOn, 1)} °C</b>)` : ''} ${srcOn}` });
+    if (gmOn != null) rules.push({ l: 'oder', k: 'on', h: `wenn die Wärmebilanz seit dem Stopp <b>${fmt(gmOn, 0)} K·min</b> erreicht (jetzt ${fmt(on ? 0 : L.gmNow, 0)} K·min) ${fcSrc(true, L.gmOn.length)}` });
+    rules.push({ l: 'aus', k: 'off', h: `wenn der Vorlauf ${fmt(Math.abs(dOff), 1)} K ${dOff >= 0 ? 'über' : 'unter'} Soll steigt${set != null ? ` (jetzt ≥ <b>${fmt(set + dOff, 1)} °C</b>)` : ''} ${srcOff}` });
+    if (sumT != null) rules.push({ l: 'Sperre', k: 'blk', h: `Sommerbetrieb ab ${fmt(sumT, 0)} °C gedämpfter Außentemperatur (jetzt ${damped != null ? fmt(damped, 1) + ' °C' : '–'})` });
+    if (isHp) rules.push({ l: 'Vorrang', k: 'blk', h: 'Warmwasser – während der Ladung heizt der Kompressor den Speicher' });
+    const sil0 = fcNum('boiler.silentfrom'), sil1 = fcNum('boiler.silentto');
+    if (isHp && sil0 != null && sil1 != null && sil0 !== sil1) { const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; rules.push({ l: 'leise', k: 'blk', h: `Silent-Betrieb ${hm(sil0)}–${hm(sil1)} Uhr (Drehzahl begrenzt)` }); }
+    const runMed = fcMed(L.runs), pMed = fcMed(L.pauses);
+    tiles.push({
+      name: isHp ? 'Kompressor (Heizen)' : 'Brenner', state: on, since: since.min, sinceKnown: since.known, next, rules,
+      gauge: fcGauge({ value: set != null && d != null ? set + d : null, on: set != null ? set + dOn : null, off: set != null ? set + dOff : null, onBelow: true, unit: ' °C', slope: sl }),
+      note: [`Vorlauf ${ctx.flowTemp != null ? fmt(ctx.flowTemp, 1) + ' °C' : '–'} · Soll ${set != null ? fmt(set, 1) + ' °C' : '–'}`,
+        runMed != null ? `typisch ${fcDur(runMed)} Laufzeit` : null, pMed != null ? `${fcDur(pMed)} Pause` : null,
+        next && next.note ? `Prognose ${next.note}` : null].filter(Boolean).join(' · '),
+    });
+  }
+
+  /* ---- Heizstab */
+  const auxDelay = fcNum('boiler.auxheaterdelay');
+  if (isHp && (auxDelay != null || ctx.auxHeater != null || ctx.auxStep1 != null)) {
+    const on = fcB(S.auxStage[N]) || !!ctx.auxHeater, blocked = fcOn('boiler.auxheateroff'), lim = fcNum('boiler.auxlimitstart');
+    // Wärmedefizit seit Kompressorstart: Summe (Soll − Vorlauf) je Minute
+    let def = 0;
+    for (let i = N; i >= 0; i--) { if (!fcB(S.genOn[i])) break; const d = fcD(S, i); if (d != null && d < 0) def += -d * (i ? Math.min(3, (S.t[i] - S.t[i - 1]) / 60000) : 1); }
+    const d = fcD(S, N), comp = fcB(S.genOn[N]);
+    let next;
+    if (blocked) next = { verb: 'Gesperrt', txt: 'Zuheizer abgeschaltet (auxheateroff)', cls: 'idle' };
+    else if (on) next = { verb: 'Geht aus', txt: 'sobald der Vorlauf das Soll erreicht' };
+    else if (!comp) next = { verb: 'Geht an', txt: 'nur während der Kompressor läuft', cls: 'idle' };
+    else if (auxDelay != null) {
+      // Defizit weiterrechnen, solange der Vorlauf (mit seinem Trend) unter dem Soll bleibt
+      const s = fcSlope(S.t, S.flowTemp.map((x, i) => fcD(S, i)), 15) ?? 0;
+      let g = def, dd = d ?? 0, m = 0;
+      while (m < 180 && g < auxDelay && dd < 0) { g += -dd; dd += s; m++; }
+      next = g >= auxDelay ? { verb: 'Geht an', min: m } : { verb: 'Geht an', txt: dd >= 0 ? 'nicht absehbar – der Kompressor holt das Soll ein' : 'nicht in den nächsten 3 h', cls: 'idle' };
+    }
+    const since = fcSince(S, 'auxStage');
+    tiles.push({
+      name: 'Heizstab', state: on, since: since.min, sinceKnown: since.known, next,
+      gauge: auxDelay != null ? fcGauge({ value: comp ? def : 0, on: auxDelay, lo: 0, onBelow: false, unit: ' K·min', dec: 0 }) : '',
+      rules: [
+        auxDelay != null ? { l: 'an', k: 'on', h: `wenn das Wärmedefizit seit Kompressorstart <b>${fmt(auxDelay, 0)} K·min</b> erreicht (jetzt ${fmt(comp ? def : 0, 0)}) <span class="src">Einstellung boiler.auxheaterdelay</span>` } : null,
+        lim != null ? { l: 'Grenze', k: 'blk', h: `zusätzlich mind. ${fmt(lim, 1)} K unter Soll <span class="src">boiler.auxlimitstart</span>` } : null,
+        { l: 'aus', k: 'off', h: 'wenn der Vorlauf das Soll wieder erreicht' },
+        blocked != null ? { l: 'Sperre', k: 'blk', h: `Zuheizer ${blocked ? '<b>gesperrt</b>' : 'freigegeben'} <span class="src">boiler.auxheateroff</span>` } : null,
+      ].filter(Boolean),
+      note: 'Wärmedefizit: 10 Minuten lang 3 K unter Soll ergeben 30 K·min.',
+    });
+  }
+
+  /* ---- Warmwasser */
+  if (ctx.dhwTemp != null) {
+    const ed = fcEdges(S, 'dhwOn'), st = [], sp = [];
+    for (const e of ed) { const v = S.dhwTemp[e.from]; if (v != null) (e.on ? st : sp).push(v); }
+    const cfgOff = fcNum('boiler.dhw.settemp') ?? ctx.dhwSet;
+    let tOn = st.length ? fcMed(st) : ctx.dhwSet != null ? ctx.dhwSet - 5 : null;
+    const tOff = cfgOff ?? (sp.length ? fcMed(sp) : null);
+    const learnedOn = st.length && !(tOff != null && tOn >= tOff - 1);
+    if (!learnedOn) tOn = (ctx.dhwSet ?? tOff) != null ? (ctx.dhwSet ?? tOff) - 5 : null;
+    const sl = fcSlope(S.t, S.dhwTemp, dhwRun ? 15 : 120), since = fcSince(S, 'dhwOn');
+    const next = dhwRun ? { verb: 'Ladung endet', min: fcEta(ctx.dhwTemp, sl, tOff, 'up'), txt: 'Temperatur steigt noch nicht' }
+      : tOn != null && ctx.dhwTemp <= tOn ? { verb: 'Lädt wieder', txt: 'Schwelle unterschritten – wartet auf Freigabe (z. B. Zeitprogramm oder laufender Heizbetrieb)' }
+      : { verb: 'Lädt wieder', min: fcEta(ctx.dhwTemp, sl, tOn, 'down'), txt: 'Speicher kühlt kaum ab' };
+    const mode = String((ctx.raw || {})['thermostat.dhw.mode'] || '');
+    tiles.push({
+      name: 'Warmwasser', state: dhwRun, since: since.min, sinceKnown: since.known, next,
+      gauge: fcGauge({ value: ctx.dhwTemp, on: tOn, off: tOff, onBelow: true, unit: ' °C', slope: sl }),
+      rules: [
+        { l: 'an', k: 'on', h: `wenn der Speicher unter <b>${tOn != null ? fmt(tOn, 1) + ' °C' : '–'}</b> fällt ${fcSrc(learnedOn, st.length)}` },
+        { l: 'aus', k: 'off', h: `bei <b>${tOff != null ? fmt(tOff, 1) + ' °C' : '–'}</b> ${cfgOff != null ? fcSrc(false, 0, 'boiler.dhw.settemp') : fcSrc(sp.length >= 1, sp.length)}` },
+        mode ? { l: 'Modus', k: 'blk', h: esc(mode) } : null,
+      ].filter(Boolean),
+      note: sl != null && Math.abs(sl) * 60 < 40 ? `Speicher ${sl >= 0 ? 'steigt' : 'fällt'} um ${fmt(Math.abs(sl) * 60, 1)} K/h` : '',
+    });
+  }
+
+  /* ---- Pumpen, die dem Kompressor folgen (Heizungspumpe, Solepumpe) */
+  const follow = (name, key, fallbackOn) => {
+    const y = S[key]; if (!y || (y.every((x) => x == null) && fallbackOn == null)) return;
+    let offWhileGen = 0, nOff = 0; const lag = [];
+    for (let i = 0; i < y.length; i++) { if (y[i] == null || fcB(S.genOn[i]) || S.genOn[i] == null) continue; nOff++; if (fcB(y[i]) || y[i] > 0) offWhileGen++; }
+    for (const e of fcEdges(S, 'genOn')) if (!e.on) { for (let i = e.i; i < y.length && S.t[i] - S.t[e.i] < 60 * 60000; i++) { if (!(fcB(y[i]) || y[i] > 0)) { lag.push((S.t[i] - S.t[e.i]) / 60000); break; } } }
+    const cont = nOff >= 30 && offWhileGen / nOff > 0.9;
+    const on = y[N] != null ? (fcB(y[N]) || y[N] > 0) : fallbackOn;
+    const pd = fcNum('boiler.pumpdelay'), lagMed = fcMed(lag);
+    let next;
+    if (cont && on) next = { verb: 'Läuft durchgehend', txt: isSummer ? 'bis zum Sommerbetrieb' : 'in der Heizperiode', cls: 'idle' };
+    else if (cont) next = { verb: 'Geht an', txt: dhwRun ? 'nach der Warmwasserladung' : 'bei der nächsten Heizanforderung' };
+    else if (genNext) next = genNext.on ? { verb: 'Geht aus', min: genNext.min != null ? genNext.min + (lagMed || 0) : null, txt: isHp ? 'mit dem Kompressor' : 'mit dem Brenner' } : { verb: 'Geht an', min: genNext.min, txt: isHp ? 'mit dem Kompressor' : 'mit dem Brenner' };
+    const ys = y.map((x) => (x == null ? null : fcB(x) || x > 0));
+    const since = fcSince({ ...S, _p: ys }, '_p');
+    tiles.push({
+      name, state: on, since: since.min, sinceKnown: since.known, next,
+      rules: cont ? [{ l: 'an', k: 'on', h: `läuft auch bei stehendem ${isHp ? 'Kompressor' : 'Brenner'} (${fmt(offWhileGen / nOff * 100, 0)} % der Zeit)` }]
+        : [{ l: 'an', k: 'on', h: isHp ? 'mit dem Kompressor (Vorlauf vor dem Verdichter)' : 'mit dem Brenner' },
+          { l: 'aus', k: 'off', h: `nach dem ${isHp ? 'Kompressor' : 'Brenner'}${lagMed != null ? `, Nachlauf ≈ <b>${fcDur(lagMed)}</b> <span class="src">gelernt</span>` : pd != null ? `, Nachlauf ${fmt(pd, 0)} min <span class="src">boiler.pumpdelay</span>` : ''}` }],
+    });
+  };
+  if (hasGen) { follow(isHp ? 'Heizungspumpe' : 'Kesselpumpe', 'heatingPump'); if (isHp) follow('Solepumpe', 'brinePumpSpeed'); }
+
+  /* ---- Heizkreispumpen */
+  for (const c of cur.circuits || []) {
+    // Werte des Heizkreises, sonst die des ersten Heizkreises mit Angabe
+    const firstOf = (k) => { for (const id of [c.id, ...(cur.circuits || []).map((x) => x.id)]) { const v = fcNum(`thermostat.${id}.${k}`); if (v != null) return { v, id }; } return null; };
+    const sumO = firstOf('summertemp'), key = `hc.${c.id}.pump`, sT = sumO && sumO.v, fr = (firstOf('nofrosttemp') || {}).v ?? null;
+    const dly = (firstOf('heatoffdelay') || {}).v ?? null, dlyOn = (firstOf('heatondelay') || {}).v ?? null;
+    const hcx = ctx.hc && ctx.hc[c.id];
+    const sl = fcSlope(S.t, S.outdoorTempDamped, 360), on = c.pump != null ? !!c.pump : hcx ? !!hcx.active : fcB(S[key][N]);
+    const since = fcSince(S, key);
+    let next;
+    if (sT == null || damped == null) next = { verb: on ? 'Läuft' : 'Aus', txt: 'Bedingung unbekannt', cls: 'idle' };
+    else if (on) next = damped >= sT ? { verb: 'Geht aus', txt: `nach ${dly != null ? fmt(dly, 0) + ' h ' : ''}über ${fmt(sT, 0)} °C`, cls: '' }
+      : { verb: 'Geht aus', min: fcEta(damped, sl, sT, 'up', 720), txt: `erst bei ${fmt(sT, 0)} °C gedämpft – nicht absehbar`, cls: 'idle' };
+    else if (damped >= sT) next = { verb: 'Geht an', min: fcEta(damped, sl, sT, 'down', 720), txt: `erst unter ${fmt(sT, 0)} °C gedämpft`, cls: 'idle' };
+    else if (dhwRun) next = { verb: 'Geht an', txt: 'nach der Warmwasserladung' };
+    else if (genNext && !genNext.on && genNext.min != null) next = { verb: 'Geht an', min: genNext.min, txt: '' };
+    else next = { verb: 'Geht an', txt: 'bei der nächsten Heizanforderung' };
+    tiles.push({
+      name: `Heizkreispumpe ${c.name || c.id.toUpperCase()}`, state: on, since: since.min, sinceKnown: since.known, next,
+      gauge: sT != null ? fcGauge({ value: damped, split: sT, mlabel: 'Heizen ⇄ Sommer', unit: ' °C', slope: sl, lo: fr != null ? fr : undefined }) : '',
+      rules: [
+        sT != null ? { l: 'an', k: 'on', h: `Heizbetrieb, solange die gedämpfte Außentemperatur unter <b>${fmt(sT, 0)} °C</b> liegt${dlyOn != null ? ` (Verzögerung ${fmt(dlyOn, 0)} h)` : ''} <span class="src">thermostat.${esc(sumO.id)}.summertemp</span>` } : null,
+        sT != null ? { l: 'aus', k: 'off', h: `Sommerbetrieb ab <b>${fmt(sT, 0)} °C</b>${dly != null ? ` (Verzögerung ${fmt(dly, 0)} h)` : ''}` } : null,
+        fr != null ? { l: 'Frost', k: 'blk', h: `läuft immer unter ${fmt(fr, 0)} °C Außentemperatur <span class="src">nofrosttemp</span>` } : null,
+      ].filter(Boolean),
+      note: `gedämpfte Außentemperatur ${damped != null ? fmt(damped, 1) + ' °C' : '–'}${ctx.outdoorTemp != null ? ` · aktuell ${fmt(ctx.outdoorTemp, 1)} °C` : ''}`,
+    });
+  }
+
+  $('fcGrid').innerHTML = tiles.map(fcTile).join('');
+  $('fcCard').hidden = !tiles.length;
+  $('fcInfo').textContent = dhwLocal ? '· nur Einstellungen (ohne Verlauf)' : FC.hist ? `· Schwellen aus ${fcDur((S.t[N] - S.t[0]) / 60000)} Verlauf gelernt` : '· Verlauf wird geladen…';
+}
+
 /* ---------------------------------------------------------------- Seitenumschaltung */
 const PAGER = {}, PAGER_RENDER = {};
 const PAGE_SIZES = [25, 50, 100, 250];
@@ -3550,6 +3928,7 @@ function setView() {
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
   if (v === 'log') { loadDhwLog(); loadEvents(); loadSettingsLog(); window.scrollTo(0, 0); }
   if (v === 'an') { anOpen(); window.scrollTo(0, 0); }
+  if (v === 'plant') try { renderForecast(true); } catch (_) {}
 }
 window.addEventListener('hashchange', setView);
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });
