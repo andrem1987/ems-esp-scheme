@@ -237,6 +237,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 .vchev{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.35;transition:opacity .6s}
 .vchev.on{opacity:.8}
 .p-col.gas{stroke-dasharray:.1 4.2;stroke-linecap:round}
+.p-base.butt,.p-col.butt{stroke-linecap:butt}
 .hx-zig{fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .heater-body{fill:var(--panel);stroke:var(--muted);stroke-width:1.8;transition:fill .5s,stroke .5s}
 .heater-zig{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
@@ -684,6 +685,19 @@ function hpDraw2(g, e, style) {
     const v = el('path', { d: vesselPath(x, vt, vw, vb - vt, vr), class: 'hx' + (cls ? ' ' + cls : '') }, g);
     return { v, x };
   };
+  // Wendel: Rohr hinter dem Gefäß zuerst, dann das Gefäß deckend darüber, vordere Lagen zuletzt
+  const back = style === 'wendel' ? el('g', null, g) : null;
+  let defs, uid, grad;
+  if (back) {
+    defs = el('defs', null, g); uid = 'hpg' + String(e.id).replace(/[^\w-]/g, '');
+    grad = (id, y1, y2) => {
+      const lg = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, y1, x2: 0, y2 }, defs);
+      return [el('stop', { offset: 0 }, lg), el('stop', { offset: 1 }, lg)];
+    };
+    r.gE = { id: uid + 'e', stops: grad(uid + 'e', pin, pout), pipe: innerPipe(back, rp(E, R)), fronts: [] };
+    r.gC = { id: uid + 'c', stops: grad(uid + 'c', pout, pin), pipe: innerPipe(back, rp(C, R)), fronts: [] };
+    for (const cx of [cx1, cx2]) el('path', { d: vesselPath(cx - vw / 2, vt, vw, vb - vt, vr), class: 'hx' }, g);
+  }
   const ve = vessel(cx1), vc = vessel(cx2);
   r.ev = ve.v; r.co = vc.v;
   // Kältemittel: Flüssigkeit unten, Dampf steigt (Verdampfer) bzw. kondensiert und fällt (Verflüssiger)
@@ -707,14 +721,15 @@ function hpDraw2(g, e, style) {
   r.cold = innerPipe(g, rp([[w / 2 - 12, yB], [cx1, yB], [cx1, vb]], 14), 'thin');
   // Sole / Heizwasser
   if (style === 'wendel') {
-    // eine durchgehende Leitung je Tauscher mit Farbverlauf von oben nach unten (Ein- → Austritt)
-    const defs = el('defs', null, g), uid = 'hpg' + String(e.id).replace(/[^\w-]/g, '');
-    const grad = (id, y1, y2) => {
-      const lg = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, y1, x2: 0, y2 }, defs);
-      return [el('stop', { offset: 0 }, lg), el('stop', { offset: 1 }, lg)];
-    };
-    r.gE = { id: uid + 'e', stops: grad(uid + 'e', pin, pout), pipe: innerPipe(g, rp(E, R)) };
-    r.gC = { id: uid + 'c', stops: grad(uid + 'c', pout, pin), pipe: innerPipe(g, rp(C, R)) };
+    // jede zweite Lage läuft vor dem Gefäß (gerades Stück über die Gefäßbreite), die übrigen dahinter
+    const n = 6, s = (pout - pin) / (n - 1);
+    for (let i = 0; i < n; i += 2) {
+      const y = pin + i * s, dirR = i % 2 === 0;   // vordere Lagen laufen im Verdampfer nach rechts
+      const x0 = cx1 - vw / 2 - 3, x1 = cx1 + vw / 2 + 3;
+      r.gE.fronts.push(innerPipe(g, rp(dirR ? [[x0, y], [x1, y]] : [[x1, y], [x0, y]], 0), 'butt'));
+      // Verflüssiger gespiegelt, Strömung von unten nach oben -> gespiegelte Lage läuft nach links
+      r.gC.fronts.push(innerPipe(g, rp(dirR ? [[w - x0, y], [w - x1, y]].reverse() : [[w - x1, y], [w - x0, y]].reverse(), 0), 'butt'));
+    }
   } else {
     const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
     r.coilE.push(Object.assign(innerPipe(g, rp(e1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(e2, R)), { half: 1 }));
@@ -748,6 +763,7 @@ function hpGrad(G, t1, t2, role1, role2, active, dur) {
   G.stops[0].setAttribute('stop-color', col(t1, role1));
   G.stops[1].setAttribute('stop-color', col(t2, role2));
   G.pipe.col.style.stroke = `url(#${G.id})`;
+  for (const f of G.fronts || []) { paintPipe(f, t1, active, dur, role1); f.col.style.stroke = `url(#${G.id})`; }
 }
 function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
   if (r.gE) { hpGrad(r.gE, bi, bo, 'brineIn', 'brineOut', brine, bd); hpGrad(r.gC, rt, ft, 'ret', 'flow', circ, cd); }
@@ -1384,7 +1400,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.7.3';
+const UI_VERSION = '1.7.4';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
