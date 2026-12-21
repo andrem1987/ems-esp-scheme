@@ -508,6 +508,15 @@ function roundPath(pts, R = 18, hops, hopR = 9) {
   return d;
 }
 // Wendel im Speicher: weiche Zickzacklinie
+// Rohrschlange mit waagerechten Lagen und runden Bögen: rein bei y1, raus bei y2 (beide auf der Seite xEnter)
+function serpPts(xEnter, y1, y2, rows, xFar, xNear) {
+  const s = (y2 - y1) / (rows - 1), pts = [[xEnter, y1]];
+  for (let k = 0; k < rows; k++) {
+    const y = y1 + k * s, x = k % 2 === 0 ? xFar : xNear;
+    if (k === rows - 1) pts.push([xEnter, y]); else pts.push([x, y], [x, y + s]);
+  }
+  return { pts, R: s / 2 };
+}
 function coilPts(xEnter, y1, y2, legs, xa, xb) {
   const pts = [[xEnter, y1]];
   for (let i = 0; i < legs; i++) pts.push([i % 2 === 0 ? xa : xb, y1 + (y2 - y1) * (i + 0.5) / legs]);
@@ -948,22 +957,32 @@ const TYPES = {
       const w = e.w, h = e.h, rx = Math.min(30, w / 4);
       const gid = 'tg_' + e.id;
       const lg = el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, g);
-      const r = { s1: el('stop', { offset: '0.08' }, lg), s2: el('stop', { offset: '0.95' }, lg) };
+      // Schichtung: oben warm (rötlich), unten kalt (bläulich, Kaltwasserzulauf)
+      const r = { s1: el('stop', { offset: '0.06' }, lg), sm: el('stop', { offset: '0.5' }, lg), s2: el('stop', { offset: '0.97' }, lg) };
       el('rect', { width: w, height: h, rx, class: 'tank-bg' }, g);
       el('rect', { width: w, height: h, rx, fill: `url(#${gid})` }, g);
-      r.c1 = innerPipe(g, rp(coilPts(0, h * .25, h * .617, 6, w - 28, 34), 12));
+      const s1 = serpPts(0, h * .25, h * .617, 6, w - 28, 30);
+      r.c1 = innerPipe(g, rp(s1.pts, s1.R));
+      // Wendel: oben Vorlauf (heiß), unten Rücklauf (abgekühlt) – Farbverlauf entlang der Höhe
+      const cg = el('linearGradient', { id: gid + 'c', gradientUnits: 'userSpaceOnUse', x1: 0, y1: h * .25, x2: 0, y2: h * .617 }, g);
+      r.cg = { id: gid + 'c', stops: [el('stop', { offset: 0 }, cg), el('stop', { offset: 1 }, cg)], pipe: r.c1 };
       r.c2g = el('g', null, g);
-      r.c2 = innerPipe(r.c2g, rp(coilPts(w, h * .683, h * .933, 4, 34, w - 26), 12));
+      const s2 = serpPts(w, h * .683, h * .933, 4, 30, w - 28);
+      r.c2 = innerPipe(r.c2g, rp(s2.pts, s2.R));
       el('rect', { width: w, height: h, rx, class: 'tank-frame' }, g);
       r.t = txt(g, w / 2, Math.min(55, h * .18), 'val', '–');
       return r;
     },
     update(r, e) {
       const top = toNum(resolve(e.temp)), bot = toNum(resolve(e.bottom));
-      r.s1.setAttribute('stop-color', tColor(top, 0.5) || 'transparent');
-      r.s2.setAttribute('stop-color', tColor(bot != null ? bot : top, 0.3) || 'transparent');
+      const warm = colorMode === 'temp' && top != null ? tColor(top, 0.55) : 'rgba(239,68,68,0.5)';
+      const mid = colorMode === 'temp' && (bot ?? top) != null ? tColor(bot ?? top, 0.3) : 'rgba(168,85,140,0.28)';
+      r.s1.setAttribute('stop-color', top != null || colorMode !== 'temp' ? warm : 'transparent');
+      r.sm.setAttribute('stop-color', mid);
+      r.s2.setAttribute('stop-color', 'rgba(59,130,246,0.42)');
       r.t.textContent = top != null ? fmt(top) + ' °C' : '–';
-      paintPipe(r.c1, toNum(resolve(e.coilTemp)), toBool(resolve(e.coilActive)), pipeDur('circSpeed'), 'flow');
+      const ct = toNum(resolve(e.coilTemp));
+      hpGrad(r.cg, ct, ctx.ret != null ? ctx.ret : ct, 'flow', 'ret', toBool(resolve(e.coilActive)), pipeDur('circSpeed'));
       const showS = e.solar === 'on' || (e.solar !== 'off' && hasVal(e.solarTemp));
       r.c2g.style.display = showS ? '' : 'none';
       if (showS) paintPipe(r.c2, toNum(resolve(e.solarTemp)), toBool(resolve(e.solarActive)), pipeDur('solarPumpMod'), 'solar');
@@ -1431,7 +1450,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.8.0';
+const UI_VERSION = '1.8.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
