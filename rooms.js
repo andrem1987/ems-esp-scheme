@@ -47,6 +47,8 @@ const DEMO_ROOMS = [
 function createRooms({ file, env, log, fs, path, demo }) {
   let cfg = TEMPLATE;
   const values = {};            // Ref -> Wert
+  const rawState = {};          // Ref -> Rohzustand der Quelle (z. B. „21.5 °C“)
+  const lastSeen = {};          // Ref -> Zeit des letzten gültigen Werts
   let missingKey = null;        // zuletzt geloggte Liste fehlender Items
   const push = {};              // Name -> { v, ts }
   const status = {};            // Quelle -> 'ok' | Fehlertext
@@ -112,7 +114,12 @@ function createRooms({ file, env, log, fs, path, demo }) {
       if (res.ok) {
         const list = await res.json();
         const want = new Set(items), found = new Set();
-        for (const it of list) if (want.has(it.name)) { values['openhab:' + it.name] = parseState(it.state); found.add(it.name); }
+        const now = Date.now();
+        for (const it of list) if (want.has(it.name)) {
+          const k = 'openhab:' + it.name;
+          values[k] = parseState(it.state); rawState[k] = it.state; found.add(it.name);
+          if (values[k] != null) lastSeen[k] = now;
+        }
         const missing = items.filter((x) => !found.has(x));
         for (const m of missing) delete values['openhab:' + m];
         status.openhabMissing = missing;
@@ -128,7 +135,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
         for (const it of items) {
           try {
             const r = await fetch(`${url}/rest/items/${encodeURIComponent(it)}/state`, { headers: { ...headers, Accept: 'text/plain' }, signal: AbortSignal.timeout(4000) });
-            if (r.ok) { values['openhab:' + it] = parseState(await r.text()); ok++; }
+            if (r.ok) { const t = await r.text(); values['openhab:' + it] = parseState(t); rawState['openhab:' + it] = t; if (values['openhab:' + it] != null) lastSeen['openhab:' + it] = Date.now(); ok++; }
           } catch (_) {}
         }
         setStatus('openhab', ok ? 'ok' : `HTTP ${res.status}`);
@@ -144,7 +151,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
     let n = 0;
     for (const [k, v] of Object.entries(obj || {})) {
       if (!/^[\w.\-:]{1,80}$/.test(k)) continue;
-      push[k] = { v: parseState(v), ts }; n++;
+      push[k] = { v: parseState(v), ts }; rawState['push:' + k] = String(v); if (push[k].v != null) lastSeen['push:' + k] = ts; n++;
     }
     return n;
   }
@@ -179,6 +186,27 @@ function createRooms({ file, env, log, fs, path, demo }) {
     const snap = snapshot(raw, ts);
     return cfg.rooms.map((r) => ({ id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
       circuit: r.circuit || '', lead: !!r.lead, ...snap[r.id] }));
+  }
+
+  /** Je Raum und Feld: Quelle, Rohzustand, umgerechneter Wert, letzter gültiger Wert, Status */
+  function details(raw, ts) {
+    const missing = new Set((status.openhabMissing || []).map((x) => 'openhab:' + x));
+    return cfg.rooms.map((r) => {
+      const fields = {};
+      for (const f of FIELDS) {
+        if (!r[f]) continue;
+        const ref = String(r[f]), src = ref.split(':')[0];
+        let v = valueOf(ref, raw, ts), state = rawState[ref];
+        if (src === 'ems') { state = raw ? raw[norm(ref.slice(4))] : undefined; if (v != null) lastSeen[ref] = ts; }
+        if (f === 'valve') v = toFraction(v);
+        let st = 'ok';
+        if (src === 'openhab' && status.openhab && status.openhab !== 'ok') st = 'quelle';
+        else if (missing.has(ref)) st = 'fehlt';
+        else if (v == null) st = state === undefined ? 'keinwert' : 'leer';
+        fields[f] = { ref, source: src, item: ref.slice(src.length + 1), state: state == null ? null : String(state), value: v, lastSeen: lastSeen[ref] || null, status: st };
+      }
+      return { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null, circuit: r.circuit || '', lead: !!r.lead, fields };
+    });
   }
 
   /** Konfiguration ohne Geheimnisse (Token maskiert) */
@@ -221,7 +249,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
     });
   }
 
-  return { isDemo: () => !!cfg.demo, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
+  return { isDemo: () => !!cfg.demo, details, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
 }
 
 module.exports = { createRooms, parseState };

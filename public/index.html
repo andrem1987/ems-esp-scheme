@@ -142,6 +142,36 @@ body[data-view=an] #editBtn{display:none}
 .hkrow>span{color:var(--muted);min-width:132px}
 .hkrow .inp{width:auto;padding:5px 8px;font-size:13px}
 .anform h4{grid-column:1/-1;margin:10px 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.thgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:10px}
+.thcard{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:8px;min-width:0}
+.thhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.thhead b{font-size:15px}
+.thlead{margin-left:8px;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--chip-b);color:var(--sel)}
+.thnow{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap}
+.thnow .big{font-size:24px;font-weight:700;line-height:1}
+.thnow .sub{display:block!important}
+.thdev{font-size:12px;font-weight:650;padding:1px 7px;border-radius:999px;margin-top:3px}
+.thdev.warm{color:#f97316;background:rgba(249,115,22,.12)}.thdev.cold{color:#3b82f6;background:rgba(59,130,246,.12)}.thdev.ok{color:var(--ok);background:rgba(34,197,94,.12)}
+.warmtxt{color:#f97316}
+.thbars{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.thbars>div{display:flex;align-items:center;gap:8px}
+.thbars .l{color:var(--muted);min-width:52px}.thbars .thv{min-width:60px}
+.thbars .thbar{flex:1;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.thbars .thbar i{display:block;height:100%;background:var(--sel);border-radius:3px;transition:width .6s}
+.thspark{width:100%;height:64px;display:block}
+.thspark .tp{fill:none;stroke:#f97316;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.thspark .sp{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.thspark .va{fill:var(--sel);opacity:.16}
+.thspark .tk{fill:var(--muted);font-size:9px}
+.thnone{display:block!important;font-size:12px;padding:6px 0}
+.thstats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.thcard details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+.thsrc{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.thsrc th{text-align:left;font-weight:500;color:var(--muted);padding:3px 4px;border-bottom:1px solid var(--border)}
+.thsrc td{padding:3px 4px;border-bottom:1px solid var(--border);vertical-align:top}
+.thsrc td{font-family:inherit}.thsrc td:first-child{white-space:nowrap;word-break:normal;font-family:inherit;color:var(--muted)}.thsrc td.src{overflow-wrap:anywhere}
+.thdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.thdot.ok{background:var(--ok)}.thdot.warn{background:var(--warn)}.thdot.bad{background:var(--err)}
 .anroomtbl td{padding:3px 3px}
 .anroomtbl .inp{padding:4px 6px;font-size:12.5px;min-width:70px}
 .anroomtbl td.cur{font-size:12px;color:var(--muted);white-space:nowrap;text-align:left}
@@ -443,6 +473,12 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="loghead"><h3>Datenlage</h3></div>
     <div class="logsum" id="anCovBox"></div>
     <div class="sub" id="anCovWarn"></div>
+  </section>
+
+  <section class="card ancard" id="anTh" hidden>
+    <div class="loghead"><h3>Thermostate</h3><span class="sub" id="anThInfo"></span></div>
+    <p class="evnote">Je Raum die aktuell empfangenen Werte, der Verlauf der letzten 24 Stunden (Temperatur, Soll gestrichelt, Ventil als Fläche) und die Auswertung im gewählten Zeitraum. Unter „Quellen“ siehst du je Wert das Item, den Rohwert und wann zuletzt ein gültiger Wert kam.</p>
+    <div class="thgrid" id="anThGrid"></div>
   </section>
 
   <section class="card ancard" id="anDaily">
@@ -1626,7 +1662,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.12.1';
+const UI_VERSION = '1.13.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2890,6 +2926,9 @@ async function anOpen() {
   }
   if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadNotes(); loadProfile(); loadRoomsCfg(); }
   else loadAnalysis();
+  loadThermostats(true);
+  clearInterval(thTimer);
+  thTimer = setInterval(() => { if (document.body.dataset.view === 'an') loadThermostats(); else clearInterval(thTimer); }, 30000);
 }
 
 let anReq = 0;
@@ -2904,6 +2943,7 @@ async function loadAnalysis() {
   } catch (_) { return; }
   if (my !== anReq) return;
   AN.summary = d;
+  renderThermostats();
   $('anInfo').textContent = d.firstDay ? `· Verlauf seit ${new Date(d.firstDay).toLocaleDateString('de-DE')}` : '· noch kein Verlauf aufgezeichnet';
   renderCoverage(d); renderDaily(d.days);
 }
@@ -2955,6 +2995,79 @@ function scatter(id, pts, cls, dec) {
   h += `<text class="tk" x="${W - R}" y="${H - 2}" text-anchor="end">Außentemperatur Ø °C</text>`;
   for (const [x, y] of p) h += `<circle class="${cls}" cx="${sx(x).toFixed(1)}" cy="${sy(y).toFixed(1)}" r="4.5"><title>${fmt(x)} °C → ${fmt(y, dec ? 2 : 0)}</title></circle>`;
   svg.innerHTML = h;
+}
+
+/* Thermostate / Räume im Detail */
+const TF = { temp: 'Temperatur', setpoint: 'Soll', valve: 'Ventil', window: 'Fenster', humidity: 'Feuchte' };
+const TST = { ok: ['ok', 'empfangen'], fehlt: ['bad', 'Item nicht gefunden'], quelle: ['bad', 'Quelle nicht erreichbar'], leer: ['warn', 'kein gültiger Wert (z. B. NULL)'], keinwert: ['warn', 'noch kein Wert empfangen'] };
+let thHist = null, thHistAt = 0, thTimer = null;
+const ago = (ts, now) => { if (!ts) return '–'; const s = Math.max(0, Math.round((now - ts) / 1000)); return s < 90 ? `vor ${s} s` : s < 5400 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; };
+async function loadThermostats(force) {
+  if (dhwLocal || document.body.dataset.view !== 'an') return;
+  try { AN.rooms = await (await fetch('api/rooms', { cache: 'no-store' })).json(); } catch (_) { return; }
+  const det = AN.rooms.details || [];
+  if (det.length && (force || Date.now() - thHistAt > 300000)) {
+    const keys = det.flatMap((r) => ['temp', 'setpoint', 'valve'].map((f) => `room.${r.id}.${f}`));
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    try {
+      const h = await (await fetch(`api/history?from=${isoDay(y)}&to=${isoDay(new Date())}&step=900&keys=${keys.join(',')}`, { cache: 'no-store' })).json();
+      if (h && h.t) { thHist = h; thHistAt = Date.now(); }
+    } catch (_) {}
+  }
+  renderThermostats();
+}
+function thSpark(id) {
+  const W = 300, H = 64;
+  if (!thHist || !thHist.t.length) return '<div class="sub thnone">Verlauf erscheint nach einigen Minuten.</div>';
+  const t0 = Date.now() - 86400000;
+  const idx = thHist.t.map((t, i) => [t, i]).filter(([t]) => t >= t0);
+  const get = (f) => idx.map(([t, i]) => [t, (thHist.v[`room.${id}.${f}`] || [])[i]]).filter(([, v]) => v != null);
+  const T = get('temp'), S = get('setpoint'), V = get('valve');
+  if (!T.length) return '<div class="sub thnone">Noch keine Temperaturwerte im Verlauf.</div>';
+  const vals = [...T, ...S].map(([, v]) => v);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+  const sx = (t) => ((t - t0) / 86400000 * W).toFixed(1), sy = (v) => (H - 4 - (v - lo) / (hi - lo) * (H - 14)).toFixed(1);
+  const line = (pts) => pts.map(([t, v], i) => `${i ? 'L' : 'M'}${sx(t)},${sy(v)}`).join(' ');
+  const area = V.length ? `M${sx(V[0][0])},${H} ` + V.map(([t, v]) => `L${sx(t)},${(H - v * (H - 8)).toFixed(1)}`).join(' ') + ` L${sx(V[V.length - 1][0])},${H} Z` : '';
+  return `<svg class="thspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${area ? `<path class="va" d="${area}"/>` : ''}`
+    + `${S.length ? `<path class="sp" d="${line(S)}"/>` : ''}<path class="tp" d="${line(T)}"/>`
+    + `<text x="2" y="9" class="tk">${fmt(hi, 1)}°</text><text x="2" y="${H - 2}" class="tk">${fmt(lo, 1)}°</text><text x="${W - 2}" y="9" class="tk" text-anchor="end">24 h</text></svg>`;
+}
+function renderThermostats() {
+  const det = (AN.rooms && AN.rooms.details) || [], now = (AN.rooms && AN.rooms.now) || Date.now();
+  $('anTh').hidden = !det.length;
+  if (!det.length) return;
+  const days = (AN.summary && AN.summary.days) || [];
+  const stat = (id) => {
+    const g = (k) => days.map((d) => d[`raum_${id}_${k}`]).filter((x) => x != null);
+    const abw = g('abw_k'), un = g('unter_h'), ue = g('ueber_h'), vo = g('ventil_offen_pct'), fe = g('fenster_h'), cov = days.map((d) => d[`vollstaendig_raum_${id}_pct`]).filter((x) => x != null);
+    const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null), sum = (a) => (a.length ? a.reduce((s, x) => s + x, 0) : null);
+    return { abw: avg(abw), un: sum(un), ue: sum(ue), vo: avg(vo), fe: sum(fe), cov: avg(cov), n: abw.length };
+  };
+  $('anThGrid').innerHTML = det.map((r) => {
+    const f = r.fields, v = (k) => (f[k] ? f[k].value : null);
+    const t = v('temp'), s = v('setpoint'), d = t != null && s != null ? t - s : null;
+    const st = stat(r.id);
+    const rows = Object.entries(TF).map(([k, n]) => {
+      const x = f[k];
+      if (!x) return `<tr><td>${n}</td><td colspan="4" class="dim">nicht zugeordnet</td></tr>`;
+      const [cls, tip] = TST[x.status] || ['warn', x.status];
+      const val = x.value == null ? '–' : k === 'valve' ? `${Math.round(x.value * 100)} %` : k === 'window' ? (x.value ? 'offen' : 'zu') : k === 'humidity' ? `${fmt(x.value, 0)} %` : `${fmt(x.value, 1)} °C`;
+      return `<tr><td>${n}</td><td class="src" title="${esc(x.ref)}"><span class="dim">${esc(x.source)}:</span> ${esc(x.item)}</td>`
+        + `<td class="dim">${esc(x.state ?? '–')}</td><td><b>${val}</b></td><td><span class="thdot ${cls}" title="${esc(tip)}"></span>${ago(x.lastSeen, now)}</td></tr>`;
+    }).join('');
+    return `<div class="thcard"><div class="thhead"><div><b>${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}`
+      + `<div class="sub">${[r.floor && r.floor.toUpperCase(), r.area != null ? fmt(r.area, 1) + ' m²' : null, r.circuit ? r.circuit.toUpperCase() : null, r.id].filter(Boolean).map(esc).join(' · ')}</div></div>`
+      + `<div class="thnow"><span class="big">${t != null ? fmt(t, 1) + '°' : '–'}</span><span class="sub">Soll ${s != null ? fmt(s, 1) + '°' : '–'}</span>`
+      + `${d != null ? `<span class="thdev ${d > 0.5 ? 'warm' : d < -0.5 ? 'cold' : 'ok'}">${d > 0 ? '+' : ''}${fmt(d, 1)} K</span>` : ''}</div></div>`
+      + `<div class="thbars"><div><span class="l">Ventil</span><span class="thbar"><i style="width:${v('valve') != null ? Math.round(v('valve') * 100) : 0}%"></i></span><span>${v('valve') != null ? Math.round(v('valve') * 100) + ' %' : '–'}</span></div>`
+      + `<div><span class="l">Fenster</span><span class="thv">${v('window') == null ? '–' : v('window') ? '<b class="warmtxt">offen</b>' : 'zu'}</span><span class="l">Feuchte</span><span class="thv">${v('humidity') != null ? fmt(v('humidity'), 0) + ' %' : '–'}</span></div></div>`
+      + thSpark(r.id)
+      + `<div class="thstats">${st.n ? `<span>Ø ${st.abw > 0 ? '+' : ''}${fmt(st.abw, 1)} K zum Soll</span><span>${fmt(st.un, 1)} h zu kalt</span><span>${fmt(st.ue, 1)} h zu warm</span>`
+        + `<span>Ventil offen ${st.vo != null ? fmt(st.vo, 0) + ' %' : '–'}</span>${st.fe ? `<span>Fenster offen ${fmt(st.fe, 1)} h</span>` : ''}<span class="${st.cov < 90 ? 'warmtxt' : ''}" title="Anteil der Minuten mit Messwert im Zeitraum (der laufende Tag zählt voll)">Daten ${fmt(st.cov, 0)} %</span>` : '<span class="dim">Im gewählten Zeitraum noch keine Tageswerte</span>'}</div>`
+      + `<details><summary>Quellen und empfangene Werte</summary><table class="thsrc"><thead><tr><th>Wert</th><th>Quelle</th><th>Rohwert</th><th>Umgerechnet</th><th>Zuletzt</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
+  }).join('');
+  $('anThInfo').textContent = `· ${det.length} Räume · aktualisiert ${new Date(now).toLocaleTimeString('de-DE')}`;
 }
 
 /* Notizen */

@@ -173,6 +173,18 @@ und in `rooms.json` z. B. `"temp": "push:wz_temp"`. Push-Werte gelten 15 Minuten
 
 Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eigenen Räume enthält.
 
+
+### Thermostate im Reiter „Analyse“
+
+Die Karte **Thermostate** zeigt je eingetragenem Raum:
+
+- aktuelle Ist- und Solltemperatur mit Abweichung in K, Ventilöffnung, Fenster, Feuchte
+- den Verlauf der letzten 24 Stunden (Ist orange, Soll gestrichelt, Ventil als Fläche)
+- die Auswertung im gewählten Zeitraum: Ø Abweichung, Stunden zu kalt/zu warm, Ventil offen, Fenster offen, Datenvollständigkeit
+- unter „Quellen und empfangene Werte“ je Feld Item/Ref, Rohwert der Quelle, umgerechneten Wert, Zeit des letzten gültigen Werts und Status (grün: ok, gelb: kein gültiger Wert, rot: Item fehlt oder Quelle nicht erreichbar)
+
+Die Karte aktualisiert sich alle 30 Sekunden, solange der Reiter offen ist. Die Daten liefert `GET /api/rooms` im Feld `details` (Tokens werden nicht ausgegeben).
+
 ## Zoom
 
 Rechts unten im Schema: **−**, **+** und **Ganze Anlage**. Außerdem Strg/⌘ + Mausrad (zoomt auf die Mausposition), Doppelklick (2×, beim Höchstwert zurück), Zwei-Finger-Geste auf Touchgeräten und die Tasten `+`, `-`, `0`. Vergrößert lässt sich das Schema durch Ziehen verschieben; im Bearbeitungsmodus mit der mittleren Maustaste, mit gedrückter Alt- oder Leertaste.

@@ -739,7 +739,7 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/rooms') {
     if (req.method === 'PUT') return handleJsonPut(req, res, (data) => { rooms.saveConfig(data); log('Raumkonfiguration gespeichert.'); });
-    return sendJson(res, 200, { config: rooms.publicConfig(), rooms: rooms.list(state.raw, Date.now()), status: rooms.status(), ingest: !!INGEST_TOKEN });
+    return sendJson(res, 200, { config: rooms.publicConfig(), rooms: rooms.list(state.raw, Date.now()), details: rooms.details(state.raw, Date.now()), status: rooms.status(), ingest: !!INGEST_TOKEN, now: Date.now() });
   }
   if (p === '/api/state') return sendJson(res, 200, publicState());
   if (p === '/api/events') {
