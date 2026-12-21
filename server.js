@@ -37,6 +37,7 @@ const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
 const { createRooms } = require('./rooms');
 const { createProfile } = require('./profile');
+const { createAnalysis, writePackage } = require('./analysis');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -409,6 +410,37 @@ function demoRooms(ts) {
 const profile = createProfile({ file: env.PROFILE_FILE || path.join(path.dirname(cfg.mappingFile), 'anlage.json'),
   notesFile: path.join(logDir, 'notes.json'), log, fs, path });
 
+const analysis = createAnalysis({ history, fs, path, log });
+
+/* EMS-ESP-Version und Geräte (ohne Adressen), höchstens stündlich abgefragt */
+let emsInfoCache = null;
+async function emsInfo() {
+  if (cfg.demo) return { version: 'Demo', devices: (state.devices || []).map((t) => ({ type: t })) };
+  if (emsInfoCache && Date.now() - emsInfoCache.ts < 3600000) return emsInfoCache.data;
+  const data = { version: null, devices: [] };
+  try {
+    const headers = { Accept: 'application/json' };
+    if (cfg.token) headers.Authorization = 'Bearer ' + cfg.token;
+    const res = await fetch(`${baseUrl}/api/system`, { headers, signal: AbortSignal.timeout(cfg.timeout) });
+    if (res.ok) {
+      const j = await res.json();
+      const find = (o, depth = 0) => {
+        if (!o || typeof o !== 'object' || depth > 3) return;
+        for (const [k, v] of Object.entries(o)) {
+          if (!data.version && /^version$/i.test(k) && typeof v === 'string') data.version = v;
+          if (/^devices$/i.test(k) && Array.isArray(v)) {
+            for (const d of v) if (d && typeof d === 'object') data.devices.push({ type: String(d.type || d.devicetype || ''), name: String(d.name || ''), brand: d.brand ? String(d.brand) : undefined });
+          } else if (v && typeof v === 'object') find(v, depth + 1);
+        }
+      };
+      find(j);
+    }
+  } catch (_) {}
+  if (!data.devices.length) data.devices = (state.devices || []).map((t) => ({ type: t }));
+  emsInfoCache = { ts: Date.now(), data };
+  return data;
+}
+
 const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, log, fs, path });
 
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
@@ -657,6 +689,39 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/ingest') return handleIngest(req, res);
+  if (p === '/api/analysis/summary') {
+    if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
+    const range = parseRange(url, 30);
+    if (range.error) return sendJson(res, 400, { error: range.error });
+    try {
+      const days = analysis.daily(range.fromDay, range.toDay);
+      const avail = new Set(history.listDays());
+      let n = 0, nd = 0;
+      for (let d = range.fromDay; d <= range.toDay; d = nextDay(d)) nd++;
+      for (const d of days) n += d.vollstaendig_ems_pct ?? 0;
+      const roomCov = {};
+      for (const r of rooms.list({}, Date.now())) {
+        const vals = days.map((d) => d[`vollstaendig_raum_${r.id}_pct`]).filter((x) => x != null);
+        roomCov[r.id] = { name: r.name, pct: nd ? Math.round(vals.reduce((a, b) => a + b, 0) / nd * 10) / 10 : null };
+      }
+      return sendJson(res, 200, { from: range.fromDay, to: range.toDay, days, firstDay: history.listDays()[0] || null,
+        coverage: { ems: nd ? Math.round(n / nd * 10) / 10 : null, daysWithData: days.length, daysTotal: nd, rooms: roomCov },
+        hasHistory: avail.size > 0 });
+    } catch (e) { log('Analyse: ' + e.message); return sendJson(res, 500, { error: e.message }); }
+  }
+  if (p === '/api/analysis/package') {
+    if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
+    const range = parseRange(url, 30);
+    if (range.error) return sendJson(res, 400, { error: range.error });
+    let step = [60, 300, 900].includes(Number(url.searchParams.get('step'))) ? Number(url.searchParams.get('step')) : 300;
+    if ((range.to - range.from) / 86400000 > 60.5) step = Math.max(step, 900);
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="heizung-analyse_${range.fromDay}_${range.toDay}.zip"` });
+    const ctx = { history, analysis, settings, profile, rooms, events, mapping, state, version: APP_VERSION, demo: cfg.demo,
+      emsInfo, settingLabel, dhwLog: () => dhwLog };
+    writePackage(res, ctx, range, step).then(() => res.end()).catch((e) => { log('Analyse-Paket: ' + e.message); res.destroy(e); });
+    return;
+  }
   if (p === '/api/anlage') {
     if (req.method === 'PUT') return handleJsonPut(req, res, (d) => ({ ok: true, anlage: profile.saveProfile(d) }));
     return sendJson(res, 200, { anlage: profile.getProfile(), protected: !!editPassword });

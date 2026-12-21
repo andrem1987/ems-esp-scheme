@@ -285,6 +285,7 @@ function createTracker({ file, max, log, fs, path }) {
   return {
     track,
     list: (limit) => entries.slice(-limit).reverse(),
+    all: () => entries,
     total: () => entries.length,
     rev: () => (entries.length ? `${entries.length}:${entries[entries.length - 1].ts}` : '0'),
     clear: () => { entries = []; save(); },

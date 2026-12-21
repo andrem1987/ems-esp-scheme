@@ -5,7 +5,7 @@
  *   <dir>/JJJJ-MM-TT.ndjson      laufender Tag (jede abgeschlossene Minute wird sofort angehängt)
  *   <dir>/JJJJ-MM-TT.ndjson.gz   abgeschlossener Tag (am Tageswechsel komprimiert, .tmp → umbenennen)
  *
- * Eine Zeile: { "t": <Minutenbeginn ms>, "n": <Abfragen>, "v": {key: Wert}, "lo": {key: Min}, "hi": {key: Max} }
+ * Eine Zeile: { "t": <Minutenbeginn ms>, "n": <Abfragen>, "v": {key: Wert}, "lo": {key: Min}, "hi": {key: Max}, "s": [Schaltwerte] }
  *   Zahlen      → Mittelwert in v, zusätzlich Min/Max in lo/hi
  *   Schaltwerte → Anteil „an“ in der Minute (0–1) in v
  *   Texte       → letzter Wert in v
@@ -37,16 +37,17 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
   /* --------------------------------------------------------- Schreiben */
   function flush() {
     if (!acc || !acc.n) { acc = null; return; }
-    const line = { t: acc.t, n: acc.n, v: {}, lo: {}, hi: {} };
+    const line = { t: acc.t, n: acc.n, v: {}, lo: {}, hi: {}, s: [] };
     for (const [k, a] of Object.entries(acc.k)) {
       if (a.type === 'num') {
         if (!a.c) continue;
         line.v[k] = r4(a.sum / a.c);
         if (!isCounter(k)) { line.lo[k] = a.min; line.hi[k] = a.max; }
       } else if (a.type === 'cnt') line.v[k] = a.last;
-      else if (a.type === 'bool') line.v[k] = r4(a.on / a.c);
+      else if (a.type === 'bool') { line.v[k] = r4(a.on / a.c); line.s.push(k); }
       else line.v[k] = a.last;
     }
+    if (!line.s.length) delete line.s;
     if (!Object.keys(line.lo).length) delete line.lo;
     if (!Object.keys(line.hi).length) delete line.hi;
     const day = dayOf(acc.t);
@@ -144,7 +145,7 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
     let b = null;
     const fin = () => {
       if (!b) return;
-      const r = { t: b.t, n: b.n, v: {}, lo: {}, hi: {} };
+      const r = { t: b.t, n: b.n, v: {}, lo: {}, hi: {}, s: [...b.s] };
       for (const [k, a] of Object.entries(b.k)) {
         if (a.type === 'num') { r.v[k] = r4(a.sum / a.w); if (a.lo != null) { r.lo[k] = a.lo; r.hi[k] = a.hi; } }
         else r.v[k] = a.last;
@@ -154,8 +155,9 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
     for (const row of rows) {
       const t = Math.floor(row.t / ms) * ms;
       if (b && b.t !== t) fin();
-      if (!b) b = { t, n: 0, k: {} };
+      if (!b) b = { t, n: 0, k: {}, s: new Set() };
       b.n += row.n || 1;
+      for (const k of row.s || []) b.s.add(k);
       const w = row.n || 1;
       for (const [k, x] of Object.entries(row.v || {})) {
         let a = b.k[k];
@@ -190,16 +192,22 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
   }
   const pickKeys = (o, ks) => { const r = {}; for (const k of Object.keys(o || {})) if (ks.has(k)) r[k] = o[k]; return r; };
   function currentRow() {
-    const r = { t: acc.t, n: acc.n, v: {}, lo: {}, hi: {} };
+    const r = { t: acc.t, n: acc.n, v: {}, lo: {}, hi: {}, s: [] };
     for (const [k, a] of Object.entries(acc.k)) {
       if (a.type === 'num' && a.c) { r.v[k] = r4(a.sum / a.c); r.lo[k] = a.min; r.hi[k] = a.max; }
-      else if (a.type === 'bool' && a.c) r.v[k] = r4(a.on / a.c);
+      else if (a.type === 'bool' && a.c) { r.v[k] = r4(a.on / a.c); r.s.push(k); }
       else if (a.last !== undefined) r.v[k] = a.last;
     }
     return r;
   }
 
-  return { record, flush, housekeeping, listDays, readDay, dayMtime, bucket, query, enabled, dir };
+  /** Minutenzeilen eines Tages im Zeitraum, inkl. laufender Minute */
+  function rowsOfDay(day, fromTs, toTs) {
+    const rows = readDay(day).filter((r) => r.t >= fromTs && r.t < toTs);
+    if (acc && acc.n && dayOf(acc.t) === day && acc.t >= fromTs && acc.t < toTs) rows.push(currentRow());
+    return rows;
+  }
+  return { record, flush, housekeeping, listDays, readDay, rowsOfDay, dayMtime, bucket, query, enabled, dir };
 }
 
 module.exports = { createHistory, dayOf, dayStart, nextDay, isoLocal, isCounter };
