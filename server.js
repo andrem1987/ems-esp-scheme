@@ -33,6 +33,7 @@ const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const { createTracker } = require('./events');
+const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -54,6 +55,7 @@ function loadMapping() {
     // neue Werte aus der Vorlage ergänzen, eigene Zuordnungen haben Vorrang
     const def = JSON.parse(fs.readFileSync(DEFAULT_MAPPING, 'utf8'));
     mapping.values = { ...def.values, ...(mapping.values || {}) };
+    for (const k of ['historyRaw', 'settingsInclude', 'settingsExclude']) if (!Array.isArray(mapping[k])) mapping[k] = def[k] || [];
     log(`Mapping geladen: ${cfg.mappingFile}`);
   } catch (e) {
     log(`Mapping fehlerhaft (${e.message}) – nutze Standard-Mapping.`);
@@ -186,7 +188,7 @@ async function pollLive() {
 
 /* ------------------------------------------------------------- Demo-Modus */
 const sim = { flow: 42, ret: 36, boil: 44, dhw: 50, bottom: 38, r1: 20.6, r2: 21.2, r3: 20.4, mix: 30,
-  coll: 25, starts: 18342, work: 287654, up: 1250000, wasBurner: false, last: Date.now() };
+  coll: 25, starts: 18342, work: 287654, up: 1250000, wasBurner: false, last: Date.now(), startsW: 6120, workW: 41200 };
 
 function demoRaw() {
   const now = Date.now();
@@ -213,7 +215,8 @@ function demoRaw() {
   sim.coll += (8 + 62 * sun - sim.coll) * k * 0.3;
   const solarPump = sim.coll > sim.bottom + 6;
   sim.bottom = Math.min(58, Math.max(30, sim.bottom + (solarPump ? 0.03 : -0.004) * dt));
-  if (burner && !sim.wasBurner) sim.starts++;
+  if (burner && !sim.wasBurner) { sim.starts++; if (dhw) sim.startsW++; }
+  if (burner && dhw) sim.workW += dt / 60;
   sim.wasBurner = burner;
   if (burner) sim.work += dt / 60;
   sim.up += dt / 60;
@@ -232,11 +235,13 @@ function demoRaw() {
       heatingpump: onoff(pump), heatingpumpmod: pump ? (burner ? 70 : 35) : 0,
       burnstarts: sim.starts, burnworkmin: Math.round(sim.work), ubauptime: Math.round(sim.up),
       servicecode: dhw ? '=H' : heat ? '-H' : '0Y', lastcode: '6A(227) 12.11.2026 08:13 (2 min)',
-      dhw: { seltemp: 55, curtemp: r1(sim.dhw), charging: onoff(dhw), '3wayvalve': onoff(dhw), circpump: onoff(circ) },
+      dhw: { seltemp: 55, curtemp: r1(sim.dhw), charging: onoff(dhw), '3wayvalve': onoff(dhw), circpump: onoff(circ), starts: sim.startsW, workm: Math.round(sim.workW) },
+      heatingtemp: 75, burnmaxpower: 100, burnminpower: 20, boilhyston: -6, boilhystoff: 6, burnminperiod: 10, pumpdelay: 2,
     },
     thermostat: {
-      dampedoutdoortemp: r1(outdoor + 0.6),
-      hc1: { seltemp: 21, currtemp: r1(sim.r1), mode: 'auto', targetflowtemp: 54 },
+      dampedoutdoortemp: r1(outdoor + 0.6), building: 'medium', minexttemp: -12,
+      hc1: { seltemp: 21, currtemp: r1(sim.r1), mode: 'auto', targetflowtemp: 54, designtemp: Math.floor(t / 600) % 2 ? 70 : 72, offsettemp: 0,
+        minflowtemp: 25, maxflowtemp: 80, controlmode: 'outdoor', comforttemp: 21, ecotemp: 17, summertemp: 18 },
       hc2: { seltemp: 22, currtemp: r1(sim.r2), mode: 'auto', targetflowtemp: 34 },
     },
     mixer: { hc2: { flowtemphc: r1(sim.mix), pumpstatus: onoff(pump && !dhw), valvestatus: heat ? Math.round(40 + 25 * Math.sin(t / 13)) : 12, flowsettemp: 34 } },
@@ -249,7 +254,8 @@ function demoRaw() {
 
 /* Demo: Sole/Wasser-Wärmepumpe (Erdsonden) */
 const hps = { tc1: 32, tc0: 28, tc3: 34, bin: 9.5, bout: 6.5, dhw: 47, r1: 20.8, r2: 21.4, mix: 28,
-  nrg: 18450, cons: 4210, aux: 312, last: Date.now() };
+  nrg: 18450, cons: 4210, aux: 312, last: Date.now(),
+  nrgH: 15120, nrgW: 3330, consH: 3320, consW: 890, auxH: 260, auxW: 52, starts: 8127, startsW: 1434, rtH: 469180, rtW: 91062, wasComp: false };
 function demoRawHP() {
   const now = Date.now();
   const dt = Math.min(10, (now - hps.last) / 1000);
@@ -274,6 +280,10 @@ function demoRawHP() {
   const kw = comp ? spd / 100 * 7.5 : 0;
   hps.nrg += kw * dt / 3600;
   hps.cons += kw / 4.4 * dt / 3600;
+  if (dhw) { hps.nrgW += kw * dt / 3600; hps.consW += kw / 3.2 * dt / 3600; hps.rtW += dt / 60; }
+  else if (heat) { hps.nrgH += kw * dt / 3600; hps.consH += kw / 5.1 * dt / 3600; hps.rtH += dt / 60; }
+  if (comp && !hps.wasComp) { hps.starts++; if (dhw) hps.startsW++; }
+  hps.wasComp = comp;
   const onoff = (b) => (b ? 'on' : 'off');
   const r1 = (x) => Math.round(x * 10) / 10;
   const circOn = !(ph >= 200 && ph < 215);
@@ -281,6 +291,8 @@ function demoRawHP() {
   // Heizstab: in jedem zweiten Zyklus zugeschaltet (Stufe 2 bei Warmwasser, sonst Stufe 1)
   const aux = Math.floor(t / 240) % 2 === 0 && comp ? (dhw ? 2 : 1) : 0;
   hps.aux += aux * 3 * dt / 3600;
+  if (dhw) hps.auxW += aux * 3 * dt / 3600; else hps.auxH += aux * 3 * dt / 3600;
+  const set10 = Math.floor(t / 600) % 2;   // Demo: alle 10 Minuten wechselt eine Einstellung
   const data = {
     boiler: {
       hpcompon: onoff(comp), hpactivity: dhw ? 'hot water' : heat ? 'heating' : 'none', hpcompspd: spd,
@@ -295,12 +307,20 @@ function demoRawHP() {
       heatingactive: onoff(heat), tapwateractive: onoff(false),
       nrgtotal: Math.round(hps.nrg), nrgconstotal: Math.round(hps.cons),
       auxheaterstatus: onoff(aux > 0), elheatstep1: onoff(aux >= 1), elheatstep2: onoff(aux >= 2), elheatstep3: onoff(false),
-      auxelecheatnrgconstotal: Math.round(hps.aux),
-      dhw: { seltemp: 50, curtemp: r1(hps.dhw), charging: onoff(dhw), circpump: onoff((t % 600) < 150) },
+      auxelecheatnrgconstotal: r1(hps.aux), auxelecheatnrgconsheating: r1(hps.auxH),
+      nrgsupptotal: r1(hps.nrg), nrgsuppheating: r1(hps.nrgH), nrgconscomptotal: r1(hps.cons), nrgconscompheating: r1(hps.consH),
+      totalcompstarts: hps.starts, uptimecompheating: Math.round(hps.rtH), pc0lpm: circOn ? (dhw ? 24 : 18.5) : 0,
+      hptargetspd: comp ? Math.min(100, spd + 4) : 0, auxheaterlevel: aux ? aux * 50 : 0,
+      tempparmode: -7, auxheaterdelay: 300, auxheateroff: 'off', auxmaxlimit: 2, maxheatcomp: '6 kW', maxheatheat: '9 kW',
+      silentmode: 'off', silentfrom: 1320, silentto: 420, hpmaxpower: 100, tempdiffheat: 5,
+      dhw: { seltemp: 50, curtemp: r1(hps.dhw), charging: onoff(dhw), circpump: onoff((t % 600) < 150),
+        nrgsupp: r1(hps.nrgW), nrgconscomp: r1(hps.consW), auxelecheatnrgcons: r1(hps.auxW), startshp: hps.startsW, uptimecomp: Math.round(hps.rtW),
+        comfoff: 62, ecooff: 63, ecoplusoff: 55, disinfectiontemp: 65 },
     },
     thermostat: {
-      dampedoutdoortemp: r1(outdoor + 0.4),
-      hc1: { seltemp: 21, currtemp: r1(hps.r1), mode: 'auto', targetflowtemp: 34 },
+      dampedoutdoortemp: r1(outdoor + 0.4), building: 'medium', damping: 'on', minexttemp: -12, datetime: new Date().toLocaleString('de-DE'),
+      hc1: { seltemp: 21, currtemp: r1(hps.r1), mode: 'auto', targetflowtemp: 34, designtemp: set10 ? 40 : 42, offsettemp: 0,
+        minflowtemp: 0, maxflowtemp: 45, baseflowtemp: 25, controlmode: 'weather compensated', roominfluence: 0, comforttemp: 21, ecotemp: 19, summertemp: 16 },
       hc2: { seltemp: 21.5, currtemp: r1(hps.r2), mode: 'auto', targetflowtemp: 29 },
     },
     mixer: { hc2: { flowtemphc: r1(hps.mix), pumpstatus: onoff(circOn && !dhw), valvestatus: heat ? Math.round(55 + 20 * Math.sin(t / 15)) : 20, flowsettemp: 29 } },
@@ -308,6 +328,17 @@ function demoRawHP() {
   const raw = {};
   for (const [dev, obj] of Object.entries(data)) flatten(obj, dev, raw);
   return { raw, devices: Object.keys(data), errors: [] };
+}
+
+/* Muster mit * (beliebige Zeichen) auf normalisierte Schlüssel anwenden */
+const globCache = new Map();
+function globRe(list) {
+  const key = JSON.stringify(list || []);
+  if (!globCache.has(key)) {
+    const parts = (list || []).map((g) => norm(g).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
+    globCache.set(key, parts.length ? new RegExp(`^(?:${parts.join('|')})$`) : /^$^/);
+  }
+  return globCache.get(key);
 }
 
 /* ----------------------------------------------------------- Status/Poll */
@@ -322,6 +353,35 @@ let dhwLog = [];
 try { dhwLog = JSON.parse(fs.readFileSync(dhwLogFile, 'utf8')); if (!Array.isArray(dhwLog)) dhwLog = []; } catch (_) { dhwLog = []; }
 let dhwCur = null, dhwLastTs = null, dhwPrevGen = false;
 const round = (x, d = 1) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
+
+const HISTORY_ENABLED = env.HISTORY_ENABLED == null || env.HISTORY_ENABLED === '' ? true : truthy(env.HISTORY_ENABLED);
+const HISTORY_DAYS = Math.max(1, Number(env.HISTORY_DAYS) || 400);
+const historyDir = env.HISTORY_DIR || path.join(path.dirname(cfg.mappingFile), 'history');
+const history = createHistory({ dir: historyDir, days: HISTORY_DAYS, enabled: HISTORY_ENABLED, log, fs, path });
+
+/** eine Abfrage als flaches Objekt für den Verlauf */
+function historySample(values, circuits, raw, rooms) {
+  const s = {};
+  for (const [k, x] of Object.entries(values)) s[k] = x;
+  s.dhwOn = dhwActiveOf(values);
+  if (values.hpCompressor != null || values.burner != null) s.genOn = !!(values.hpCompressor || values.burner);
+  if ([values.auxStep1, values.auxStep2, values.auxStep3, values.auxHeater].some((x) => x != null)) {
+    s.auxStage = [values.auxStep1, values.auxStep2, values.auxStep3].filter(Boolean).length || (values.auxHeater ? 1 : 0);
+  }
+  for (const c of circuits) for (const [k, x] of Object.entries(c)) {
+    if (['id', 'name', 'type', 'mixed'].includes(k)) continue;
+    s[`hc.${c.id}.${k}`] = x;
+  }
+  const re = globRe(mapping.historyRaw);
+  for (const [k, x] of Object.entries(raw)) {
+    if (!re.test(k)) continue;
+    const n = toNum(x);
+    s['raw.' + k] = n != null ? n : typeof x === 'string' && ON.has(x.trim().toLowerCase()) ? true
+      : typeof x === 'string' && /^(off|aus|false|nein|no|inaktiv)$/i.test(x.trim()) ? false : String(x);
+  }
+  for (const [id, r] of Object.entries(rooms || {})) for (const [k, x] of Object.entries(r)) s[`room.${id}.${k}`] = x;
+  return s;
+}
 
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
 
@@ -419,6 +479,7 @@ async function tick() {
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
     try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
     try { events.track(values, circuits, state.ts); } catch (e) { log('Schaltprotokoll: ' + e.message); }
+    try { history.record(historySample(values, circuits, r.raw, null), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }
@@ -533,6 +594,24 @@ const server = http.createServer((req, res) => {
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 500));
     return sendJson(res, 200, { entries: dhwLog.slice(-limit).reverse(), total: dhwLog.length, current: dhwCurrentPublic() });
   }
+  if (p === '/api/history') {
+    if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
+    const range = parseRange(url, 7);
+    if (range.error) return sendJson(res, 400, { error: range.error });
+    let step = [60, 300, 900].includes(Number(url.searchParams.get('step'))) ? Number(url.searchParams.get('step')) : 300;
+    if ((range.to - range.from) / 86400000 > 60) step = Math.max(step, 900);
+    const keys = (url.searchParams.get('keys') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const rows = history.query(range.from, range.to, step, keys);
+    const ks = new Set();
+    for (const r of rows) for (const k of Object.keys(r.v)) ks.add(k);
+    const cols = [...ks].sort();
+    return sendJson(res, 200, {
+      from: range.from, to: range.to, step, keys: cols, t: rows.map((r) => r.t),
+      v: Object.fromEntries(cols.map((k) => [k, rows.map((r) => r.v[k] ?? null)])),
+      min: Object.fromEntries(cols.filter((k) => rows.some((r) => r.lo && r.lo[k] != null)).map((k) => [k, rows.map((r) => (r.lo && r.lo[k]) ?? null)])),
+      max: Object.fromEntries(cols.filter((k) => rows.some((r) => r.hi && r.hi[k] != null)).map((k) => [k, rows.map((r) => (r.hi && r.hi[k]) ?? null)])),
+    });
+  }
   if (p === '/api/state') return sendJson(res, 200, publicState());
   if (p === '/api/events') {
     res.writeHead(200, {
@@ -564,4 +643,20 @@ server.listen(cfg.port, () => {
   tick();
 });
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { server.close(); process.exit(0); });
+/** Zeitraum aus ?from=JJJJ-MM-TT&to=JJJJ-MM-TT (to inklusive), höchstens 366 Tage */
+function parseRange(url, defDays) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  const today = dayOf(Date.now());
+  let to = url.searchParams.get('to') || today, from = url.searchParams.get('from');
+  if (!re.test(to) || (from && !re.test(from))) return { error: 'Datum bitte als JJJJ-MM-TT angeben' };
+  if (!from) { from = to; for (let i = 1; i < defDays; i++) from = dayOf(dayStart(from) - 43200000); }
+  if (from > to) return { error: '„from“ liegt nach „to“' };
+  const a = dayStart(from), b = dayStart(nextDay(to));
+  if ((b - a) / 86400000 > 366.5) return { error: 'Zeitraum höchstens 366 Tage' };
+  return { from: a, to: b, fromDay: from, toDay: to };
+}
+
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
+  try { history.flush(); } catch (_) {}
+  server.close(); process.exit(0);
+});

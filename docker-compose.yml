@@ -19,6 +19,8 @@ services:
       DEMO_TYPE: ${DEMO_TYPE:-boiler}
       EDIT_PASSWORD: ${EDIT_PASSWORD:-}
       TZ: ${TZ:-Europe/Berlin}
+      HISTORY_ENABLED: ${HISTORY_ENABLED:-true}
+      HISTORY_DAYS: ${HISTORY_DAYS:-400}
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     volumes:
