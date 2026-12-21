@@ -1,6 +1,6 @@
 {
   "name": "ems-heizung",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Animiertes Live-Schema der Heizungsanlage aus EMS-ESP-Daten",
   "main": "server.js",
   "private": true,

@@ -1039,7 +1039,7 @@ const TYPES = {
   },
   heatpump: {
     name: 'Wärmepumpe', layer: 1,
-    def: { w: 232, h: 286, compressor: 'hpCompressor', condT: 'hotGas', flowT: 'flowTemp', retT: 'returnTemp',
+    def: { w: 232, h: 286, style: 'schlange', compressor: 'hpCompressor', condT: 'hotGas', flowT: 'flowTemp', retT: 'returnTemp',
       brineIn: 'brineIn', brineOut: 'brineOut', brineActive: 'brinePumpOn', circActive: 'pumpOn',
       row1: '', row2: '', row3: '', row4: '', row5: '' },
     fields: [
@@ -1059,7 +1059,7 @@ const TYPES = {
       { id: 'ret', x: e.w, y: Math.round(.7 * e.h), d: 'r', n: 'Rücklauf (Kondensator)' },
     ],
     draw(g, e) {
-      if (e.style && e.style !== 'klassisch') return hpDraw2(g, e, e.style);
+      if (e.style !== 'klassisch') return hpDraw2(g, e, e.style || 'schlange');
       const w = e.w, h = e.h, r = {};
       el('rect', { width: w, height: h, rx: 16, class: 'boiler' }, g);
       r.st = txt(g, w / 2, 24, 'mid', '');
@@ -1371,11 +1371,11 @@ function defaultLayout(circs, kind) {
   pipe(T, 'solarOut', SP, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
   pipe(SP, 'out', C, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
 
-  return { version: 3, layoutRev: LAYOUT_REV, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
+  return { version: 4, layoutRev: LAYOUT_REV, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.7.0';
+const UI_VERSION = '1.7.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1431,6 +1431,11 @@ function normalize(layout) {
       }
     }
     layout.version = 3;
+  }
+  // v3 -> v4: Wärmepumpe standardmäßig als Gefäß mit Rohrschlange
+  if (layout.version < 4) {
+    for (const e of layout.elements) if (e.type === 'heatpump' && !e.style) e.style = 'schlange';
+    layout.version = 4;
   }
   for (const e of layout.elements) {
     const T = T_(e);
