@@ -101,6 +101,43 @@ body[data-view=log] main > :not(.logcard):not(#err){display:none!important}
 body[data-view=plant] .logcard{display:none}
 body[data-view=log] #editBtn{display:none}
 body[data-view=log] .logwrap{max-height:none}
+body[data-view=an] main > :not(.ancard):not(#err){display:none!important}
+body:not([data-view=an]) .ancard{display:none}
+body[data-view=an] #editBtn{display:none}
+.ancard{padding:14px 18px}
+.ancard + .ancard{margin-top:14px}
+.anbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0 4px}
+.anbar label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.anbar .inp{padding:6px 9px;font-size:13px;width:auto}
+.anquick{display:flex;gap:6px}
+.anquick button{font:inherit;font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}
+.anquick button.on{background:var(--panel-2);color:var(--text);border-color:var(--chip-b)}
+.iconbtn.primary{background:var(--text);color:var(--bg);border-color:var(--text);text-decoration:none;height:34px}
+.logsum .warn{color:var(--warn)}
+.ancharts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
+.ancharts svg{width:100%;height:auto;display:block}
+.ancharts .ax{stroke:var(--border);stroke-width:1}
+.ancharts .tk{fill:var(--muted);font-size:10px}
+.ancharts .pt{fill:var(--sel);opacity:.85}
+.ancharts .pt2{fill:var(--warn);opacity:.85}
+.annote{display:grid;grid-template-columns:200px 1fr auto;gap:8px;margin:10px 0}
+.annote .inp{padding:6px 9px;font-size:13px}
+.nrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.nrow .nt{color:var(--muted);white-space:nowrap;min-width:120px}
+.nrow .nx{flex:1;white-space:pre-wrap;word-break:break-word}
+.nrow button{font:inherit;font-size:12px;border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 6px}
+.anform{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2px 18px;margin-top:8px}
+.anform .fld{grid-template-columns:140px 1fr}
+.anform .wide{grid-column:1/-1}
+.anform textarea.inp{min-height:70px;resize:vertical;font:inherit;font-size:13px}
+.hkrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0;font-size:13px}
+.hkrow>span{color:var(--muted);min-width:132px}
+.hkrow .inp{width:auto;padding:5px 8px;font-size:13px}
+.anform h4{grid-column:1/-1;margin:10px 0 2px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.anroomtbl td{padding:3px 3px}
+.anroomtbl .inp{padding:4px 6px;font-size:12.5px;min-width:70px}
+.anroomtbl td.cur{font-size:12px;color:var(--muted);white-space:nowrap;text-align:left}
+@media (max-width:760px){.ancharts{grid-template-columns:1fr}.annote{grid-template-columns:1fr}.anform .fld{grid-template-columns:110px 1fr}}
 .logcard{padding:14px 18px}
 .loghead{display:flex;align-items:center;gap:8px}
 .loghead h3{margin:0;font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
@@ -277,6 +314,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <nav class="tabs" aria-label="Ansicht">
       <a href="#" data-view="plant">Anlage</a>
       <a href="#protokoll" data-view="log">Protokoll</a>
+      <a href="#analyse" data-view="an">Analyse</a>
     </nav>
     <span class="spacer"></span>
     <span id="phase" class="status"><i></i><span>–</span></span>
@@ -371,6 +409,59 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <input id="rawFilter" class="inp" placeholder="Filtern, z. B. flowtemp oder hc1" autocomplete="off">
     <div class="rawwrap"><table class="num"><tbody id="rawBody"></tbody></table></div>
   </details>
+  <!-- ======================= Analyse ======================= -->
+  <section class="card ancard" id="anHead">
+    <div class="loghead"><h3>Analyse</h3><span class="sub" id="anInfo"></span></div>
+    <p class="evnote">Die App zeichnet laufend einen Minutenverlauf auf. Hier wählst du einen Zeitraum, prüfst die Datenlage und lädst alles als Analyse-Paket (ZIP) herunter – zum Auswerten der Heizkurve, des Heizstabs, des Taktens und des Warmwassers, selbst oder mit einem KI-Assistenten.</p>
+    <div class="anbar">
+      <label>Von <input class="inp" type="date" id="anFrom"></label>
+      <label>Bis <input class="inp" type="date" id="anTo"></label>
+      <div class="anquick" id="anQuick"><button type="button" data-d="7">7 Tage</button><button type="button" data-d="30">30 Tage</button><button type="button" data-d="90">90 Tage</button></div>
+      <label>Raster <select class="inp" id="anStep"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select></label>
+      <a class="iconbtn primary" id="anDl" href="#" download>Analyse-Paket herunterladen</a>
+    </div>
+    <div class="sub" id="anStepHint"></div>
+  </section>
+
+  <section class="card ancard" id="anCov">
+    <div class="loghead"><h3>Datenlage</h3></div>
+    <div class="logsum" id="anCovBox"></div>
+    <div class="sub" id="anCovWarn"></div>
+  </section>
+
+  <section class="card ancard" id="anDaily">
+    <div class="loghead"><h3>Tageswerte</h3><span class="sub" id="anDailyInfo"></span></div>
+    <div class="ancharts"><div><div class="sub">Arbeitszahl über Außentemperatur</div><svg id="anChartCop" viewBox="0 0 420 240"></svg></div>
+      <div><div class="sub">Starts je Tag über Außentemperatur</div><svg id="anChartStarts" viewBox="0 0 420 240"></svg></div></div>
+    <div class="logwrap"><table class="num logtable"><thead id="anDailyHead"></thead><tbody id="anDailyBody"></tbody></table></div>
+  </section>
+
+  <section class="card ancard" id="anNotes">
+    <div class="loghead"><h3>Notizen</h3><span class="sub">z. B. „Auslegung 42 → 40“, „Urlaub bis 6.1.“, „Kaminofen an“</span></div>
+    <form class="annote" id="anNoteForm">
+      <input class="inp" type="datetime-local" id="anNoteTs">
+      <input class="inp" id="anNoteText" placeholder="Notiz …" maxlength="2000">
+      <button class="iconbtn" type="submit" id="anNoteBtn">Hinzufügen</button>
+    </form>
+    <div id="anNoteList"></div>
+  </section>
+
+  <section class="card ancard" id="anProfile">
+    <div class="loghead"><h3>Steckbrief der Anlage</h3><span class="spacer"></span><button class="iconbtn" type="button" id="anProfSave">Speichern</button></div>
+    <form class="anform" id="anProfForm" onsubmit="return false"></form>
+  </section>
+
+  <section class="card ancard" id="anRooms">
+    <div class="loghead"><h3>Räume</h3><span class="sub" id="anRoomsInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="anRoomAdd">Raum hinzufügen</button><button class="iconbtn" type="button" id="anRoomsSave">Speichern</button></div>
+    <p class="evnote">Raumtemperaturen, Sollwerte, Stellantriebe und Fenster aus openHAB oder anderen Quellen verbessern die Auswertung. Quellen: <code>openhab:Item</code>, <code>ems:thermostat.hc1.currtemp</code>, <code>push:Name</code> (per <code>POST /api/ingest</code>).</p>
+    <div class="anform anoh">
+      <label class="fld"><span>openHAB-URL</span><input class="inp" id="anOhUrl" placeholder="http://openhab:8080"></label>
+      <label class="fld"><span>API-Token</span><input class="inp" id="anOhToken" type="password" autocomplete="off" placeholder="Token aus openHAB → Profil → API-Token"></label>
+    </div>
+    <div class="logwrap"><table class="logtable anroomtbl"><thead><tr>
+      <th>Kennung</th><th>Name</th><th>Etage</th><th>m²</th><th>Heizkreis</th><th>Führung</th><th>Temperatur</th><th>Soll</th><th>Ventil</th><th>Fenster</th><th>Feuchte</th><th>Aktuell</th><th></th>
+    </tr></thead><tbody id="anRoomBody"></tbody></table></div>
+  </section>
 </main>
 <aside class="card props" id="props"></aside>
 <datalist id="bindList"></datalist>
@@ -2627,13 +2718,269 @@ $('dhwClear').addEventListener('click', async () => {
 });
 setInterval(() => { if (dhwCurrent) renderDhwLog(); }, 5000);
 
+/* ================================================================ Analyse */
+const AN = { from: null, to: null, step: 300, quick: 30, summary: null, rooms: null, loaded: false };
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nf = (x, d = 1) => (x == null || x === '' ? '<span class="dim">–</span>' : fmt(x, d));
+
+/** fetch mit Passwort des Bearbeitungsmodus (fragt einmal nach, wenn nötig) */
+async function authFetch(url, opts = {}) {
+  const go = () => fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}), ...(editToken ? { 'X-Edit-Token': editToken } : {}) } });
+  let r = await go();
+  if (r.status === 401) {
+    const pw = prompt('Passwort für den Bearbeitungsmodus:');
+    if (!pw) return r;
+    editToken = pw; r = await go();
+    if (r.status === 401) { editToken = null; toast('Passwort falsch'); }
+  }
+  return r;
+}
+async function anError(r, what) {
+  let m = '';
+  try { m = (await r.json()).error || ''; } catch (_) {}
+  toast(`${what} fehlgeschlagen${m ? ': ' + m : ''}`);
+}
+
+function anSetQuick(days) {
+  const to = new Date(), from = new Date(); from.setDate(to.getDate() - days + 1);
+  $('anFrom').value = isoDay(from); $('anTo').value = isoDay(to); AN.quick = days;
+  anChanged();
+}
+function anChanged() {
+  AN.from = $('anFrom').value; AN.to = $('anTo').value; AN.step = Number($('anStep').value);
+  const days = AN.from && AN.to ? Math.round((new Date(AN.to) - new Date(AN.from)) / 86400000) + 1 : 0;
+  document.querySelectorAll('#anQuick button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === days && AN.to === isoDay(new Date())));
+  let step = AN.step;
+  $('anStepHint').textContent = days > 366 ? 'Höchstens 366 Tage.' : days > 60 && step < 900 ? 'Bei mehr als 60 Tagen wird mindestens im 15-Minuten-Raster exportiert.' : '';
+  if (days > 60) step = Math.max(step, 900);
+  $('anDl').href = `api/analysis/package?from=${AN.from}&to=${AN.to}&step=${step}`;
+  loadAnalysis();
+}
+$('anQuick').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) anSetQuick(Number(b.dataset.d)); });
+for (const id of ['anFrom', 'anTo', 'anStep']) $(id).addEventListener('change', anChanged);
+
+async function anOpen() {
+  if (dhwLocal) {
+    for (const id of ['anCovBox', 'anDailyBody']) $(id).innerHTML = '';
+    $('anInfo').textContent = '· nur mit laufendem Server verfügbar (nicht in der Browser-Vorschau)';
+    return;
+  }
+  if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadNotes(); loadProfile(); loadRoomsCfg(); }
+  else loadAnalysis();
+}
+
+let anReq = 0;
+async function loadAnalysis() {
+  if (!AN.from || !AN.to) return;
+  const my = ++anReq;
+  let d = null;
+  try {
+    const r = await fetch(`api/analysis/summary?from=${AN.from}&to=${AN.to}`, { cache: 'no-store' });
+    d = await r.json();
+    if (!r.ok) { $('anInfo').textContent = '· ' + (d.error || 'Fehler'); return; }
+  } catch (_) { return; }
+  if (my !== anReq) return;
+  AN.summary = d;
+  $('anInfo').textContent = d.firstDay ? `· Verlauf seit ${new Date(d.firstDay).toLocaleDateString('de-DE')}` : '· noch kein Verlauf aufgezeichnet';
+  renderCoverage(d); renderDaily(d.days);
+}
+function renderCoverage(d) {
+  const c = d.coverage, boxes = [], warn = [];
+  const box = (l, pct, sub) => {
+    const low = pct != null && pct < 90;
+    if (low) warn.push(`${l}: nur ${fmt(pct, pct < 10 ? 1 : 0)} %`);
+    boxes.push(`<div><div class="l">${esc(l)}</div><div class="v ${low ? 'warn' : ''}">${pct == null ? '–' : fmt(pct, pct < 10 ? 1 : 0) + ' %'}</div>${sub ? `<div class="l">${esc(sub)}</div>` : ''}</div>`);
+  };
+  box('EMS-ESP', c.ems, `${c.daysWithData} von ${c.daysTotal} Tagen mit Daten`);
+  for (const [id, r] of Object.entries(c.rooms || {})) box(r.name || id, r.pct, 'Raumdaten');
+  $('anCovBox').innerHTML = boxes.join('');
+  $('anCovWarn').innerHTML = warn.length
+    ? `<span class="warn">Unter 90 % vollständig:</span> ${esc(warn.join(' · '))}. Lücken stehen im Paket in der README.`
+    : (c.daysWithData ? 'Alle Quellen mindestens 90 % vollständig.' : 'Im Zeitraum liegen noch keine Daten vor. Der Verlauf beginnt mit dem Start dieser Version.');
+}
+const DCOLS = [
+  ['datum', 'Tag'], ['aussen_mittel', 'Außen Ø °C', 1], ['waerme_kwh', 'Wärme kWh', 1], ['strom_kwh', 'Strom kWh', 1], ['az_gesamt', 'AZ', 2],
+  ['az_heizen_ohne_heizstab', 'AZ Heizen', 2], ['az_heizen_mit_heizstab', 'AZ Heizen inkl. Heizstab', 2], ['starts', 'Starts', 0],
+  ['laufzeit_je_start_min', 'min je Start', 0], ['warmwasser_h', 'WW h', 1], ['heizstab_h', 'Heizstab h', 1],
+  ['vorlauf_abw_erzeuger_k', 'VL Ist−Soll K', 1], ['vollstaendig_ems_pct', 'Daten %', 0],
+];
+function renderDaily(days) {
+  const cols = DCOLS.filter(([k]) => k === 'datum' || days.some((d) => d[k] != null));
+  $('anDailyHead').innerHTML = `<tr>${cols.map(([, n]) => `<th>${esc(n)}</th>`).join('')}</tr>`;
+  $('anDailyBody').innerHTML = days.slice().reverse().map((d) => `<tr>${cols.map(([k, , dec]) => (k === 'datum'
+    ? `<td>${new Date(d.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>`
+    : `<td>${nf(d[k], dec)}${d.waerme_quelle === 'integriert' && k === 'waerme_kwh' ? '<span class="dim">*</span>' : ''}</td>`)).join('')}</tr>`).join('');
+  $('anDailyInfo').textContent = days.length ? `· ${days.length} Tage${days.some((d) => d.waerme_quelle === 'integriert') ? ' · * aus Leistung integriert' : ''}` : '';
+  scatter('anChartCop', days.map((d) => [d.aussen_mittel, d.az_heizen_ohne_heizstab ?? d.az_gesamt]), 'pt', 1);
+  scatter('anChartStarts', days.map((d) => [d.aussen_mittel, d.starts]), 'pt2', 0);
+}
+/** einfaches Punktdiagramm (SVG, ohne Bibliothek) */
+function scatter(id, pts, cls, dec) {
+  const svg = $(id), W = 420, H = 240, L = 38, B = 26, T = 10, R = 10;
+  const p = pts.filter(([x, y]) => x != null && y != null && isFinite(x) && isFinite(y));
+  if (!p.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tk">noch keine Tageswerte</text>`; return; }
+  const nice = (a, b) => { if (a === b) { a -= 1; b += 1; } const pad = (b - a) * 0.08; return [a - pad, b + pad]; };
+  let [x0, x1] = nice(Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])));
+  let [y0, y1] = nice(Math.min(0, ...p.map((q) => q[1])), Math.max(...p.map((q) => q[1])));
+  const sx = (x) => L + (x - x0) / (x1 - x0) * (W - L - R), sy = (y) => H - B - (y - y0) / (y1 - y0) * (H - B - T);
+  const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const s = [1, 2, 5, 10].map((m) => m * st).find((m) => (b - a) / m <= n) || st * 10; const out = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) out.push(Math.round(v * 1e6) / 1e6); return out; };
+  let h = `<line class="ax" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
+  const xt = ticks(x0, x1, 6), xd = xt.length > 1 && Math.abs(xt[1] - xt[0]) < 1 ? 1 : 0;
+  for (const v of xt) h += `<line class="ax" x1="${sx(v)}" y1="${H - B}" x2="${sx(v)}" y2="${H - B + 4}"/><text class="tk" x="${sx(v)}" y="${H - B + 15}" text-anchor="middle">${fmt(v, xd)}</text>`;
+  const yt = ticks(y0, y1, 5), yd = yt.length > 1 && Math.abs(yt[1] - yt[0]) < 1 ? 1 : 0;
+  for (const v of yt) h += `<line class="ax" x1="${L}" y1="${sy(v)}" x2="${W - R}" y2="${sy(v)}" opacity=".35"/><text class="tk" x="${L - 5}" y="${sy(v) + 3}" text-anchor="end">${fmt(v, yd)}</text>`;
+  h += `<text class="tk" x="${W - R}" y="${H - 2}" text-anchor="end">Außentemperatur Ø °C</text>`;
+  for (const [x, y] of p) h += `<circle class="${cls}" cx="${sx(x).toFixed(1)}" cy="${sy(y).toFixed(1)}" r="4.5"><title>${fmt(x)} °C → ${fmt(y, dec ? 2 : 0)}</title></circle>`;
+  svg.innerHTML = h;
+}
+
+/* Notizen */
+let anNotes = [], anEditNote = null;
+const tsLocal = (ts) => { const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+async function loadNotes() {
+  try { anNotes = (await (await fetch('api/notes', { cache: 'no-store' })).json()).notes || []; } catch (_) {}
+  renderNotes();
+}
+function renderNotes() {
+  $('anNoteList').innerHTML = anNotes.length ? anNotes.map((n) => `<div class="nrow" data-id="${esc(n.id)}"><span class="nt">${dFmt.format(n.ts)}</span>`
+    + `<span class="nx">${esc(n.text)}</span><button type="button" data-a="edit">Bearbeiten</button><button type="button" data-a="del">Löschen</button></div>`).join('')
+    : '<div class="sub">Noch keine Notizen.</div>';
+  if (!anEditNote) { $('anNoteTs').value = tsLocal(Date.now()); $('anNoteBtn').textContent = 'Hinzufügen'; }
+}
+$('anNoteForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const text = $('anNoteText').value.trim();
+  if (!text) return;
+  const body = JSON.stringify({ text, ts: new Date($('anNoteTs').value).getTime() || Date.now() });
+  const r = anEditNote ? await authFetch(`api/notes/${anEditNote}`, { method: 'PUT', body }) : await authFetch('api/notes', { method: 'POST', body });
+  if (!r.ok) return anError(r, 'Speichern');
+  anEditNote = null; $('anNoteText').value = '';
+  toast('Notiz gespeichert'); loadNotes();
+});
+$('anNoteList').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const id = b.closest('.nrow').dataset.id, n = anNotes.find((x) => x.id === id);
+  if (b.dataset.a === 'edit') {
+    anEditNote = id; $('anNoteText').value = n.text; $('anNoteTs').value = tsLocal(n.ts); $('anNoteBtn').textContent = 'Ändern'; $('anNoteText').focus();
+  } else if (confirm('Notiz löschen?')) {
+    const r = await authFetch(`api/notes/${id}`, { method: 'DELETE' });
+    if (!r.ok) return anError(r, 'Löschen');
+    toast('Notiz gelöscht'); loadNotes();
+  }
+});
+
+/* Steckbrief */
+const PF = [
+  ['h', 'Wärmeerzeuger'], ['geraet.typ', 'Gerätetyp', 'sel', [['', '–'], ['Wärmepumpe', 'Wärmepumpe'], ['Gaskessel', 'Gaskessel'], ['Ölkessel', 'Ölkessel'], ['Hybrid', 'Hybrid'], ['Pellets', 'Pellets'], ['Sonstige', 'Sonstige']]],
+  ['geraet.modell', 'Modell'], ['geraet.nennleistung_kw', 'Nennleistung kW', 'num'],
+  ['waermequelle', 'Wärmequelle', 'sel', [['', '–'], ['luft', 'Luft'], ['sole', 'Sole (Erdwärme)'], ['wasser', 'Grundwasser'], ['gas', 'Gas'], ['oel', 'Öl'], ['pellets', 'Pellets'], ['fernwaerme', 'Fernwärme'], ['sonstige', 'Sonstige']]],
+  ['puffer.vorhanden', 'Pufferspeicher', 'chk'], ['puffer.liter', 'Puffer Liter', 'num'], ['speicher_liter', 'Warmwasserspeicher Liter', 'num'],
+  ['h', 'Gebäude'], ['wohnflaeche_m2', 'Wohnfläche m²', 'num'], ['baujahr', 'Baujahr', 'num'], ['daemmstand', 'Dämmstand'], ['heizlast_kw', 'Heizlast kW (berechnet)', 'num'],
+  ['h', 'Standort und Strom'], ['standort.plz', 'Postleitzahl'], ['standort.lat', 'Breitengrad (optional)', 'num'], ['standort.lon', 'Längengrad (optional)', 'num'],
+  ['strom.tarif', 'Stromtarif'], ['strom.sperrzeiten', 'Sperrzeiten'],
+  ['h', 'Wärmeverteilung je Heizkreis'], ['hk'],
+  ['freitext', 'Freier Text', 'area'],
+];
+let anProf = null;
+const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+const setP = (o, p, v) => { const ks = p.split('.'); let a = o; for (const k of ks.slice(0, -1)) a = a[k] = a[k] || {}; a[ks[ks.length - 1]] = v; };
+async function loadProfile() {
+  for (let i = 0; i < 20 && !cur; i++) await new Promise((r) => setTimeout(r, 250));   // Heizkreise kommen mit den ersten Daten
+  try { anProf = (await (await fetch('api/anlage', { cache: 'no-store' })).json()).anlage; } catch (_) { return; }
+  // Heizkreise aus der Live-Erkennung ergänzen
+  for (const c of (cur && cur.circuits) || []) if (!anProf.heizkreise.some((h) => h.id === c.id)) {
+    anProf.heizkreise.push({ id: c.id, name: c.name, verteilung: c.type === 'floor' ? 'fussboden' : 'heizkoerper', gemischt: !!c.mixed, einzelraumregelung: false });
+  }
+  const f = [];
+  for (const [k, l, t, o] of PF) {
+    if (k === 'h') { f.push(`<h4>${esc(l)}</h4>`); continue; }
+    if (k === 'hk') {
+      f.push(anProf.heizkreise.map((h, i) => `<div class="wide hkrow"><span>${esc(h.name || h.id)}</span>`
+        + `<select class="inp" data-hk="${i}" data-f="verteilung">${[['fussboden', 'Fußboden'], ['heizkoerper', 'Heizkörper'], ['gemischt', 'Fußboden + Heizkörper']].map(([v, n]) => `<option value="${v}" ${h.verteilung === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+        + `<input class="inp" data-hk="${i}" data-f="name" value="${esc(h.name)}" placeholder="Name">`
+        + `<label class="sub"><input type="checkbox" data-hk="${i}" data-f="gemischt" ${h.gemischt ? 'checked' : ''}> gemischt</label>`
+        + `<label class="sub"><input type="checkbox" data-hk="${i}" data-f="einzelraumregelung" ${h.einzelraumregelung ? 'checked' : ''}> Einzelraumregelung</label></div>`).join('')
+        || '<div class="sub wide">Keine Heizkreise erkannt.</div>');
+      continue;
+    }
+    const v = getP(anProf, k);
+    let inp;
+    if (t === 'sel') inp = `<select class="inp" data-k="${k}">${o.map(([x, n]) => `<option value="${x}" ${String(v ?? '') === x ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    else if (t === 'chk') inp = `<input type="checkbox" data-k="${k}" data-t="chk" ${v ? 'checked' : ''}>`;
+    else if (t === 'area') inp = `<textarea class="inp" data-k="${k}">${esc(v ?? '')}</textarea>`;
+    else inp = `<input class="inp" data-k="${k}" ${t === 'num' ? 'type="number" step="any" data-t="num"' : ''} value="${esc(v ?? '')}">`;
+    f.push(`<label class="fld ${t === 'area' ? 'wide' : ''}"><span>${esc(l)}</span>${inp}</label>`);
+  }
+  $('anProfForm').innerHTML = f.join('');
+}
+$('anProfSave').addEventListener('click', async () => {
+  if (!anProf) return;
+  const p = clone(anProf);
+  for (const el of $('anProfForm').querySelectorAll('[data-k]')) {
+    const t = el.dataset.t;
+    setP(p, el.dataset.k, t === 'chk' ? el.checked : t === 'num' ? (el.value === '' ? null : Number(el.value)) : el.value);
+  }
+  for (const el of $('anProfForm').querySelectorAll('[data-hk]')) {
+    p.heizkreise[Number(el.dataset.hk)][el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  const r = await authFetch('api/anlage', { method: 'PUT', body: JSON.stringify(p) });
+  if (!r.ok) return anError(r, 'Speichern');
+  toast('Steckbrief gespeichert'); loadProfile();
+});
+
+/* Räume */
+const RF = ['id', 'name', 'floor', 'area', 'circuit', 'lead', 'temp', 'setpoint', 'valve', 'window', 'humidity'];
+async function loadRoomsCfg() {
+  try { AN.rooms = await (await fetch('api/rooms', { cache: 'no-store' })).json(); } catch (_) { return; }
+  const c = AN.rooms.config, oh = (c.sources && c.sources.openhab) || {};
+  $('anOhUrl').value = oh.url || ''; $('anOhToken').value = oh.token || '';
+  $('anOhUrl').disabled = !!(c.envOverride && c.envOverride.url); $('anOhToken').disabled = !!(c.envOverride && c.envOverride.token);
+  const st = Object.entries(AN.rooms.status || {}).map(([k, v]) => `${k}: ${v === 'ok' ? 'verbunden' : v}`).join(' · ');
+  $('anRoomsInfo').textContent = [c.demoRooms ? '· Demo-Räume aktiv (bis eigene gespeichert werden)' : '', st ? '· ' + st : '',
+    c.envOverride && (c.envOverride.url || c.envOverride.token) ? '· openHAB-Zugang aus Umgebungsvariablen' : ''].filter(Boolean).join(' ');
+  renderRoomRows(c.rooms || []);
+}
+function renderRoomRows(list) {
+  const live = Object.fromEntries(((AN.rooms && AN.rooms.rooms) || []).map((r) => [r.id, r]));
+  const hcs = [...new Set([...((cur && cur.circuits) || []).map((c) => c.id), ...list.map((r) => r.circuit).filter(Boolean)])];
+  $('anRoomBody').innerHTML = list.map((r) => {
+    const lv = live[r.id];
+    const curTxt = lv ? [lv.temp != null ? fmt(lv.temp) + ' °C' : null, lv.setpoint != null ? 'Soll ' + fmt(lv.setpoint) : null,
+      lv.valve != null ? Math.round(lv.valve * 100) + ' %' : null, lv.window ? 'Fenster offen' : null].filter(Boolean).join(' · ') : '';
+    return `<tr>${RF.map((k) => {
+      if (k === 'lead') return `<td><input type="checkbox" data-r="${k}" ${r.lead ? 'checked' : ''}></td>`;
+      if (k === 'circuit') return `<td><select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option ${r.circuit === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></td>`;
+      return `<td><input class="inp" data-r="${k}" value="${esc(r[k] ?? '')}" ${k === 'area' ? 'type="number" style="min-width:52px"' : ''} ${['temp', 'setpoint', 'valve', 'window', 'humidity'].includes(k) ? 'placeholder="openhab:Item"' : ''}></td>`;
+    }).join('')}<td class="cur">${esc(curTxt) || '<span class="dim">–</span>'}</td><td><button class="iconbtn danger" type="button" data-a="del" title="Entfernen">×</button></td></tr>`;
+  }).join('') || `<tr><td colspan="13" class="sub" style="text-align:left">Noch keine Räume eingetragen.</td></tr>`;
+}
+function readRoomRows() {
+  return [...$('anRoomBody').querySelectorAll('tr')].filter((tr) => tr.querySelector('[data-r]')).map((tr) => {
+    const o = {};
+    for (const el of tr.querySelectorAll('[data-r]')) o[el.dataset.r] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    return o;
+  });
+}
+$('anRoomAdd').addEventListener('click', () => { const l = readRoomRows(); l.push({ id: 'raum' + (l.length + 1), name: '', lead: false }); renderRoomRows(l); });
+$('anRoomBody').addEventListener('click', (ev) => { const b = ev.target.closest('[data-a=del]'); if (!b) return; b.closest('tr').remove(); });
+$('anRoomsSave').addEventListener('click', async () => {
+  const rooms = readRoomRows();
+  const bad = rooms.find((r) => !/^[\w-]{1,40}$/.test(r.id));
+  if (bad) return toast('Kennung nur aus Buchstaben, Ziffern, _ und - (ohne Leerzeichen)');
+  const body = JSON.stringify({ sources: { openhab: { url: $('anOhUrl').value.trim(), token: $('anOhToken').value } }, rooms });
+  const r = await authFetch('api/rooms', { method: 'PUT', body });
+  if (!r.ok) return anError(r, 'Speichern');
+  toast('Räume gespeichert'); setTimeout(loadRoomsCfg, 1500);
+});
+
 /* Ansichten: Anlage / Protokoll (per Adresse #protokoll direkt aufrufbar) */
 function setView() {
-  const v = /^#protokoll/i.test(location.hash) ? 'log' : 'plant';
-  if (v === 'log' && editing) cancelEdit();
+  const v = /^#protokoll/i.test(location.hash) ? 'log' : /^#analyse/i.test(location.hash) ? 'an' : 'plant';
+  if (v !== 'plant' && editing) cancelEdit();
   document.body.dataset.view = v;
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
   if (v === 'log') { loadDhwLog(); loadEvents(); loadSettingsLog(); window.scrollTo(0, 0); }
+  if (v === 'an') { anOpen(); window.scrollTo(0, 0); }
 }
 window.addEventListener('hashchange', setView);
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });

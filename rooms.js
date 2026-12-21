@@ -163,7 +163,6 @@ function createRooms({ file, env, log, fs, path, demo }) {
   function publicConfig() {
     const s = JSON.parse(JSON.stringify(cfg));
     if (s.sources && s.sources.openhab && s.sources.openhab.token) s.sources.openhab.token = MASK;
-    if (s.demo) s.rooms = [];
     return { ...s, demoRooms: !!cfg.demo, envOverride: { url: !!env.OPENHAB_URL, token: !!env.OPENHAB_TOKEN } };
   }
   function saveConfig(c) {
