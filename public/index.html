@@ -237,6 +237,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 .p-hit{fill:none;stroke:transparent;stroke-width:18;stroke-linecap:round}
 @keyframes flow{to{stroke-dashoffset:-30.2}}
 .pump-body{fill:var(--panel);stroke:var(--pipe-idle);stroke-width:2.2;transition:stroke .4s}
+.pspd{font-size:10px;font-weight:650;fill:var(--muted);font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--panel);stroke-width:3px;stroke-linejoin:round}
 .pump .rotor{fill:var(--pipe-idle);transform-box:fill-box;transform-origin:center;transition:fill .4s}
 .pump .hub{fill:var(--panel)}
 .pump.on .pump-body{stroke:var(--text)}
@@ -921,6 +922,14 @@ function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
   r.co.style.fill = fillColor('flow', ft != null && rt != null ? (ft + rt) / 2 : ft, r.alpha);
 }
 
+// Drehzahl einer Pumpe: eigene Bindung oder passend zur Bindung „Läuft wenn“
+const PUMP_SPEED = { pumpOn: ['hpCircSpeed', 'pumpMod'], heatingPump: ['hpCircSpeed', 'pumpMod'], brinePumpOn: ['brinePumpSpeed'],
+  solarPump: ['solarPumpMod'], dhwCirc: ['dhwCircSpeed'] };
+function pumpSpeed(e) {
+  if (e.speed && e.speed !== 'auto') return toNum(resolve(e.speed));
+  for (const k of PUMP_SPEED[e.active] || []) { const v = toNum(resolve(k)); if (v != null) return v; }
+  return null;
+}
 function innerPipe(g, geo, cls) {
   if (!g._pl) g._pl = { b: el('g', null, g), c: el('g', null, g), f: el('g', null, g) };
   const k = cls ? ' ' + cls : '';
@@ -1040,8 +1049,8 @@ const TYPES = {
     },
   },
   pump: {
-    name: 'Pumpe', layer: 3, rot: true, def: { w: 32, h: 32, active: 'heatingPump' },
-    fields: [{ k: 'active', label: 'Läuft wenn', t: 'bind' }],
+    name: 'Pumpe', layer: 3, rot: true, def: { w: 32, h: 32, active: 'heatingPump', speed: 'auto' },
+    fields: [{ k: 'active', label: 'Läuft wenn', t: 'bind' }, { k: 'speed', label: 'Drehzahl (auto = passend zu „Läuft wenn“)', t: 'bind' }],
     ports: (e) => [{ id: 'in', x: 0, y: e.h / 2, d: 'l', n: 'Eingang' }, { id: 'out', x: e.w, y: e.h / 2, d: 'r', n: 'Ausgang' }],
     draw(g, e) {
       const s = Math.min(e.w, e.h) / 32;
@@ -1051,9 +1060,21 @@ const TYPES = {
       const ro = el('g', { class: 'rotor' }, t);
       for (let i = 0; i < 4; i++) el('ellipse', { cx: 0, cy: -6.5, rx: 3, ry: 5.6, transform: `rotate(${i * 90})` }, ro);
       el('circle', { r: 2.4, class: 'hub' }, t);
-      return { p };
+      // Drehzahl: Beschriftung bleibt waagerecht und liegt neben der Leitung (unter waagerechten, links neben senkrechten Pumpen)
+      const rot = ((Number(e.rot) || 0) % 360 + 360) % 360, vert = rot === 90 || rot === 270;
+      const tg = el('g', { transform: `rotate(${-rot} ${e.w / 2} ${e.h / 2})` }, g);
+      const sp = vert ? txt(tg, -5, e.h / 2 + 4, 'pspd', '', 'end') : txt(tg, e.w / 2, e.h + 12, 'pspd', '');
+      el('title', null, sp).textContent = 'Drehzahl';
+      return { p, sp: el('tspan', null, sp), ro };
     },
-    update(r, e) { r.p.classList.toggle('on', toBool(resolve(e.active))); },
+    update(r, e) {
+      const on = toBool(resolve(e.active));
+      r.p.classList.toggle('on', on);
+      const v = pumpSpeed(e);
+      r.sp.textContent = v != null && (on || v > 0) ? `${fmt(v, 0)} %` : '';
+      // Rotor dreht schneller, je höher die Drehzahl
+      r.ro.style.animationDuration = v != null && v > 0 ? `${Math.max(0.35, 2.2 - v / 100 * 1.7).toFixed(2)}s` : '';
+    },
   },
   valve3: {
     name: '3-Wege-Ventil / Mischer', layer: 3, rot: true, def: { w: 32, h: 32, a: 'anyFlow', b: 'heatOn', c: 'dhwOn' },
@@ -1591,7 +1612,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.11.4';
+const UI_VERSION = '1.11.5';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
