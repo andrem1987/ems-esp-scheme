@@ -237,6 +237,8 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 .vchev{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.35;transition:opacity .6s}
 .vchev.on{opacity:.8}
 .p-col.gas{stroke-dasharray:.1 4.2;stroke-linecap:round}
+.p-base.butt,.p-col.butt:not(.gas){stroke-linecap:butt}
+.nozzle{fill:var(--metal-b);stroke:none}
 .hx-zig{fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .heater-body{fill:var(--panel);stroke:var(--muted);stroke-width:1.8;transition:fill .5s,stroke .5s}
 .heater-zig{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:stroke .5s}
@@ -706,10 +708,15 @@ function hpDraw2(g, e, style) {
     r.chev.push(el('path', { d: `M${cx2 - 6},${yy - 3} L${cx2},${yy + 3} L${cx2 + 6},${yy - 3}`, class: 'vchev' }, g));
   }
   // Kältekreis
-  r.suc = innerPipe(g, rp([[cx1, vt], [cx1, yT], [w / 2 - 22, yT]], 14), 'thin gas');
-  r.hot = innerPipe(g, rp([[w / 2 + 22, yT], [cx2, yT], [cx2, vt]], 14), 'thin gas');
-  r.liqHot = innerPipe(g, rp([[cx2, vb], [cx2, yB], [w / 2 + 12, yB]], 14), 'thin');
-  r.cold = innerPipe(g, rp([[w / 2 - 12, yB], [cx1, yB], [cx1, vb]], 14), 'thin');
+  // Anschlussstutzen oben/unten am Gefäß
+  for (const cx of [cx1, cx2]) for (const [yy, up] of [[vt, true], [vb, false]]) {
+    el('path', { d: up ? `M${cx - 6},${yy + 1} V${yy - 4} Q${cx - 6},${yy - 6} ${cx - 4},${yy - 6} H${cx + 4} Q${cx + 6},${yy - 6} ${cx + 6},${yy - 4} V${yy + 1} Z`
+      : `M${cx - 6},${yy - 1} V${yy + 4} Q${cx - 6},${yy + 6} ${cx - 4},${yy + 6} H${cx + 4} Q${cx + 6},${yy + 6} ${cx + 6},${yy + 4} V${yy - 1} Z`, class: 'nozzle' }, g);
+  }
+  r.suc = innerPipe(g, rp([[cx1, vt - 6], [cx1, yT], [w / 2 - 17, yT]], 14), 'thin gas butt');
+  r.hot = innerPipe(g, rp([[w / 2 + 17, yT], [cx2, yT], [cx2, vt - 6]], 14), 'thin gas butt');
+  r.liqHot = innerPipe(g, rp([[cx2, vb + 6], [cx2, yB], [w / 2 + 11, yB]], 14), 'thin butt');
+  r.cold = innerPipe(g, rp([[w / 2 - 11, yB], [cx1, yB], [cx1, vb + 6]], 14), 'thin butt');
   // Sole / Heizwasser
   if (style === 'wendel') {
     for (const [i, f] of fronts.entries()) {
@@ -719,9 +726,20 @@ function hpDraw2(g, e, style) {
     }
     r.coilE[0].half = 0; r.coilE[1].half = 1; r.coilC[0].half = 0; r.coilC[1].half = 1;
   } else {
-    const [e1, e2] = splitHalf(E), [c1, c2] = splitHalf(C);
-    r.coilE.push(Object.assign(innerPipe(g, rp(e1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(e2, R)), { half: 1 }));
-    r.coilC.push(Object.assign(innerPipe(g, rp(c1, R)), { half: 0 }), Object.assign(innerPipe(g, rp(c2, R)), { half: 1 }));
+    // Farbwechsel (warm -> kalt) in der Mitte eines geraden Abschnitts, nicht im Bogen
+    const cut = (P) => {
+      const i = Math.floor((P.length - 1) / 2) - (P.length % 2 ? 0 : 1);
+      let k = i, best = -1;
+      for (let j = 1; j < P.length - 2; j++) {   // längster innerer waagerechter Abschnitt nahe der Mitte
+        const l = Math.abs(P[j + 1][0] - P[j][0]) * (Math.abs(P[j + 1][1] - P[j][1]) < .5 ? 1 : 0) - Math.abs(j - i) * 4;
+        if (l > best) { best = l; k = j; }
+      }
+      const m = [(P[k][0] + P[k + 1][0]) / 2, P[k][1]];
+      return [[...P.slice(0, k + 1), m], [m, ...P.slice(k + 1)]];
+    };
+    const [e1, e2] = style === 'kompakt' ? splitHalf(E) : cut(E), [c1, c2] = style === 'kompakt' ? splitHalf(C) : cut(C);
+    r.coilE.push(Object.assign(innerPipe(g, rp(e1, R), 'butt'), { half: 0 }), Object.assign(innerPipe(g, rp(e2, R), 'butt'), { half: 1 }));
+    r.coilC.push(Object.assign(innerPipe(g, rp(c1, R), 'butt'), { half: 0 }), Object.assign(innerPipe(g, rp(c2, R), 'butt'), { half: 1 }));
   }
   // Beschriftung, Verdichter, Expansionsventil
   txt(g, 8, h - 9, 'hx-lbl', 'Verdampfer', 'start');
@@ -1375,7 +1393,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.7.1';
+const UI_VERSION = '1.7.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
