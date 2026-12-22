@@ -816,7 +816,9 @@ function buildCtx(s) {
       // Heißes Wasser kommt nur nach, wenn der Wärmeerzeuger-Kreis läuft (Heizungspumpe an, kein Warmwasser)
       mixHot: active && supply && (c.valve == null || c.valve > 0),
       // ohne Zulauf zirkuliert ein laufender Mischerkreis komplett über die Beimischung
-      mixBypass: active && (c.valve != null || c.mixed) && (!supply || c.valve == null || c.valve < 100) };
+      mixBypass: active && (c.valve != null || c.mixed) && (!supply || c.valve == null || c.valve < 100),
+      // Stellung des Beimisch-Eingangs: Gegenstück zur Öffnung für den heißen Vorlauf
+      mixReturn: c.valve != null ? Math.max(0, Math.min(100, 100 - c.valve)) : null };
     if (active && !c.mixed) direct = true;
   }
   // Ein ungemischter Kreis mit eigener Pumpe zieht sein Wasser zwangsläufig durch die Sammelleitungen
@@ -1713,6 +1715,7 @@ function defaultLayout(circs, kind) {
       pipe(Pm, 'out', Em, 'in', { temp: flow, active: act });
       add('value', x + 22, flowY + 20, { w: 130, prefix: 'Mischer', bind: `hc.${id}.valve`, unit: '%', dec: 0 });
       add('value', x + 22, flowY + 58, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
+      add('value', x - 154, flowY + (N > 2 ? 83 : 58), mixReturnChip(id, N > 2));
     } else {
       pipe(from[0], from[1], Em, 'in', last ? { temp: flow, active: 'heatOn' } : { temp: flow, active: act });
       add('value', x + 14, flowY + 40, { w: 130, prefix: 'VL', bind: flow, mark: 'flow' });
@@ -1769,11 +1772,11 @@ function defaultLayout(circs, kind) {
   pipe(T, 'solarOut', SP, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
   pipe(SP, 'out', C, 'in', { temp: 'tankBottom', active: 'solarPump', speed: 'solarPumpMod' });
 
-  return { version: 4, layoutRev: LAYOUT_REV, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
+  return { version: 5, layoutRev: LAYOUT_REV, auto: true, sig: kind + '#' + circSigOf(list), elements: E, pipes: P };
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.18.5';
+const UI_VERSION = '1.18.6';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -1800,6 +1803,10 @@ layers[2] = LpCol;
 const Ledit = el('g', null, svg);
 
 const T_ = (e) => TYPES[e.type] || TYPES.text;
+/* Beschriftung der Beimischleitung, endet links neben der Pumpe */
+function mixReturnChip(id, narrow) {
+  return { w: 130, prefix: narrow ? 'Beim.' : 'Beimischung', bind: `hc.${id}.mixReturn`, unit: '%', dec: 0, align: 'right' };
+}
 function normalize(layout) {
   // v1 -> v2: Werteliste der Wärmepumpe ist in die Kennzahlen oben gewandert
   if (!layout.version || layout.version < 2) {
@@ -1834,6 +1841,17 @@ function normalize(layout) {
   if (layout.version < 4) {
     for (const e of layout.elements) if (e.type === 'heatpump' && !e.style) e.style = 'schlange';
     layout.version = 4;
+  }
+  // v4 -> v5: Wert „Beimischung“ an der Beimischleitung ergänzen
+  if (layout.version < 5) {
+    const mix = layout.elements.filter((e) => e.type === 'valve3' && /^hc\.[^.]+\.mixBypass$/.test(e.c || ''));
+    for (const v of mix) {
+      const id = v.c.split('.')[1], bind = `hc.${id}.mixReturn`;
+      if (layout.elements.some((e) => e.bind === bind)) continue;
+      const cx = v.x + (v.w || 32) / 2;
+      layout.elements.push({ id: 'mixret_' + id, type: 'value', h: 24, rot: 0, x: cx - 154, y: v.y + (mix.length > 2 ? 67 : 42), ...mixReturnChip(id, mix.length > 2) });
+    }
+    layout.version = 5;
   }
   for (const e of layout.elements) {
     const T = T_(e);
