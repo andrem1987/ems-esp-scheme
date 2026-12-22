@@ -113,7 +113,7 @@ Unter dem Schema zeigt die Karte **Schaltprognose** für Kompressor/Brenner, Hei
 - die Schaltschwellen als Skala (blau = schaltet hier ein, grau = Hysterese, orange = schaltet hier aus) mit dem aktuellen Wert,
 - die Regeln im Klartext mit ihrer Herkunft: **Einstellung** (Rohwert aus EMS-ESP, z. B. `boiler.auxheaterdelay`, `boiler.dhw.settemp`, `thermostat.hc1.summertemp`), **gelernt** (aus den Schaltvorgängen der letzten 7 Tage im Verlauf) oder **Annahme**.
 
-Gelernt werden: Vorlauf-Abweichung zum Soll beim Start und Stopp des Kompressors/Brenners (nur Heizbetrieb), die Wärmebilanz seit dem Stopp beim Start (K·min), typische Lauf- und Pausenzeiten, die Speichertemperatur beim Start einer Warmwasserladung und der Nachlauf der Pumpen. Ergibt das Gelernte keine sinnvolle Hysterese, werden die Einstellungen bzw. Annahmen verwendet. Die Prognose ist eine Abschätzung; Mindestlaufzeiten, Sperrzeiten des Netzbetreibers und interne Regelparameter, die EMS-ESP nicht liefert, kann sie nicht kennen.
+Warmwasser: Ist der untere Speicherfühler (`boiler.dhw.curtemp2`) vorhanden, gilt er als Schaltgröße – Wärmepumpen starten die Ladung danach (bei Eco+ unter `boiler.dhw.tempecoplus`). Gelernt werden: Vorlauf-Abweichung zum Soll beim Start und Stopp des Kompressors/Brenners (nur Heizbetrieb), die Wärmebilanz seit dem Stopp beim Start (K·min), typische Lauf- und Pausenzeiten, die Speichertemperatur beim Start einer Warmwasserladung und der Nachlauf der Pumpen. Ergibt das Gelernte keine sinnvolle Hysterese, werden die Einstellungen bzw. Annahmen verwendet. Die Prognose ist eine Abschätzung; Mindestlaufzeiten, Sperrzeiten des Netzbetreibers und interne Regelparameter, die EMS-ESP nicht liefert, kann sie nicht kennen.
 
 ## Analyse-Paket
 
