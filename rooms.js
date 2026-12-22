@@ -26,7 +26,7 @@ function parseState(s) {
   if (typeof s === 'boolean') return s;
   const t = String(s).trim();
   if (!t || /^(NULL|UNDEF|null|undefined)$/.test(t)) return null;
-  if (/^(ON|OPEN|TILTED|an|ein|offen|true)$/i.test(t)) return true;
+  if (/^(ON|OPEN|TILTED|an|ein|offen|geöffnet|geoeffnet|gekippt|true)$/i.test(t)) return true;
   if (/^(OFF|CLOSED|aus|zu|geschlossen|false)$/i.test(t)) return false;
   const n = parseFloat(t.replace(',', '.'));
   return Number.isFinite(n) ? n : null;
