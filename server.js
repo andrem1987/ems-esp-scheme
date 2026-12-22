@@ -60,8 +60,11 @@ function loadMapping() {
     const def = JSON.parse(fs.readFileSync(DEFAULT_MAPPING, 'utf8'));
     mapping.values = { ...def.values, ...(mapping.values || {}) };
     for (const k of ['historyRaw', 'settingsInclude', 'settingsExclude']) if (!Array.isArray(mapping[k])) mapping[k] = def[k] || [];
-    // ältere mapping.json: galt irrtümlich als Laufstatus, ist aber die Einstellung „automatische Desinfektion“
-    mapping.settingsExclude = mapping.settingsExclude.filter((x) => String(x).toLowerCase().replace(/_/g, '.') !== 'thermostat.dhw.disinfecting');
+    // ältere mapping.json: neue Einstellungen aus der Vorlage ergänzen (abwählen über settingsExclude) und
+    // Ausschlüsse streichen, die sich als echte Einstellungen herausgestellt haben
+    mapping.settingsInclude = [...new Set([...mapping.settingsInclude, ...(def.settingsInclude || [])])];
+    const noLonger = ['thermostat.dhw.disinfecting', 'thermostat.hc*.tempautotemp', 'thermostat.hc*.hpcooling'];
+    mapping.settingsExclude = mapping.settingsExclude.filter((x) => !noLonger.includes(String(x).toLowerCase().replace(/_/g, '.')));
     log(`Mapping geladen: ${cfg.mappingFile}`);
   } catch (e) {
     log(`Mapping fehlerhaft (${e.message}) – nutze Standard-Mapping.`);

@@ -406,6 +406,10 @@
     "boiler.emergencytemp",
     "boiler.heatcable",
     "boiler.vpcooling",
+    "boiler.hpin*opt",
+    "boiler.poolsettemp",
+    "boiler.heatingoff",
+    "mixer.hc*.dhwprio",
     "boiler.dhw.*"
   ],
   "settingsExclude": [
@@ -443,9 +447,7 @@
     "boiler.dhw.storagetemp*",
     "boiler.dhw.tapwateractive",
     "thermostat.dhw.charge",
-    "thermostat.hc*.tempautotemp",
     "thermostat.*.coolingon",
-    "thermostat.hc*.hpcooling",
     "*.dampedoutdoortemp",
     "thermostat.floordrytemp"
   ],

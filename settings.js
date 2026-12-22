@@ -99,6 +99,8 @@ const SETTING_LABELS = {
   silentmode: 'Silent-Modus', silentfrom: 'Silent ab (min)', silentto: 'Silent bis (min)', mintempsilent: 'Silent bis Außentemp.',
   tempdiffheat: 'Spreizung Heizen', tempdiffcool: 'Spreizung Kühlen', hphystheat: 'Hysterese Heizen', heatingtemp: 'Kessel-/Heiztemperatur',
   comfoff: 'WW Komfort Abschalttemp.', ecooff: 'WW Eco Abschalttemp.', ecoplusoff: 'WW Eco+ Abschalttemp.', tempecoplus: 'WW Eco+ Temp.',
+  dhwprio: 'Warmwasser-Vorrang', tempautotemp: 'Raum-Soll vorübergehend (−1 = aus)', hpcooling: 'Kühlen über Wärmepumpe', heatingoff: 'Heizen gesperrt (heatingoff)', poolsettemp: 'Pool-Soll',
+  hpin1opt: 'Externer Eingang 1', hpin2opt: 'Externer Eingang 2', hpin3opt: 'Externer Eingang 3', hpin4opt: 'Externer Eingang 4',
   disinfecting: 'Automatische thermische Desinfektion', disinfectiontemp: 'Desinfektionstemperatur', disinfectday: 'Desinfektion Tag', disinfecttime: 'Desinfektion Uhrzeit', settemp: 'WW-Soll (aktiv)',
   seltemplow: 'WW-Soll niedrig', seltempsingle: 'WW-Soll Einmalladung', hyston: 'WW Einschalthysterese', hystoff: 'WW Ausschalthysterese',
   circmode: 'Zirkulationsmodus', burnmaxpower: 'Brenner max. Leistung', burnminpower: 'Brenner min. Leistung', boilhyston: 'Kessel Einschalthysterese',
