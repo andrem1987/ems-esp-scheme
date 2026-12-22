@@ -226,6 +226,11 @@ body[data-view=an] #editBtn{display:none}
 .thspark .va{fill:var(--sel);opacity:.16}
 .thspark .tk{fill:var(--muted);font-size:9px}
 .thnone{display:block!important;font-size:12px;padding:6px 0}
+.thkids{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:12px}
+.thkids .l{color:var(--muted);width:100%}
+.thkid{padding:1px 8px;border-radius:999px;border:1px solid var(--border);background:var(--panel)}
+.hbtable tr.kid td.l b{font-weight:500}
+.hbtable tr.kid td.l b::before{content:'↳ ';color:var(--muted)}
 .thstats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
 .thcard details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
 .thsrc{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
@@ -615,7 +620,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <label class="fld"><span>API-Token</span><input class="inp" id="anOhToken" type="password" autocomplete="off" placeholder="Token aus openHAB → Profil → API-Token"></label>
     </div>
     <div class="logwrap"><table class="logtable anroomtbl"><thead><tr>
-      <th>Kennung</th><th>Name</th><th>Etage</th><th>m²</th><th>Heizkreis</th><th>Führung</th><th>Temperatur</th><th>Soll</th><th>Ventil</th><th>Fenster</th><th>Feuchte</th><th>Aktuell</th><th></th>
+      <th>Kennung</th><th>Name</th><th>Etage</th><th>m²</th><th>Heizkreis</th><th>Führung</th><th title="Raum ohne eigenen Thermostat: Ventil wird vom Thermostat dieses Raums gesteuert">Ventil über</th><th>Temperatur</th><th>Soll</th><th>Ventil</th><th>Fenster</th><th>Feuchte</th><th>Aktuell</th><th></th>
     </tr></thead><tbody id="anRoomBody"></tbody></table></div>
   </section>
 </main>
@@ -1768,7 +1773,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.16.1';
+const UI_VERSION = '1.17.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3615,7 +3620,9 @@ function thSpark(id) {
     + `<text x="2" y="9" class="tk">${fmt(hi, 1)}°</text><text x="2" y="${H - 2}" class="tk">${fmt(lo, 1)}°</text><text x="${W - 2}" y="9" class="tk" text-anchor="end">24 h</text></svg>`;
 }
 function renderThermostats() {
-  const det = (AN.rooms && AN.rooms.details) || [], now = (AN.rooms && AN.rooms.now) || Date.now();
+  const all = (AN.rooms && AN.rooms.details) || [], now = (AN.rooms && AN.rooms.now) || Date.now();
+  const det = all.filter((r) => !r.thermostat);
+  const kids = (id) => all.filter((r) => r.thermostat === id);
   $('anTh').hidden = !det.length;
   if (!det.length) return;
   const days = (AN.summary && AN.summary.days) || [];
@@ -3643,6 +3650,7 @@ function renderThermostats() {
       + `${d != null ? `<span class="thdev ${d > 0.5 ? 'warm' : d < -0.5 ? 'cold' : 'ok'}">${d > 0 ? '+' : ''}${fmt(d, 1)} K</span>` : ''}</div></div>`
       + `<div class="thbars"><div><span class="l">Ventil</span><span class="thbar"><i style="width:${v('valve') != null ? Math.round(v('valve') * 100) : 0}%"></i></span><span>${v('valve') != null ? Math.round(v('valve') * 100) + ' %' : '–'}</span></div>`
       + `<div><span class="l">Fenster</span><span class="thv">${v('window') == null ? '–' : v('window') ? '<b class="warmtxt">offen</b>' : 'zu'}</span><span class="l">Feuchte</span><span class="thv">${v('humidity') != null ? fmt(v('humidity'), 0) + ' %' : '–'}</span></div></div>`
+      + (kids(r.id).length ? `<div class="thkids"><span class="l">Weitere Kreise an diesem Thermostat</span>${kids(r.id).map((k) => `<span class="thkid">${esc(k.name)}${k.area != null ? ` · ${fmt(k.area, 1)} m²` : ''}</span>`).join('')}</div>` : '')
       + thSpark(r.id)
       + `<div class="thstats">${st.n ? `<span>Ø ${st.abw > 0 ? '+' : ''}${fmt(st.abw, 1)} K zum Soll</span><span>${fmt(st.un, 1)} h zu kalt</span><span>${fmt(st.ue, 1)} h zu warm</span>`
         + `<span>Ventil offen ${st.vo != null ? fmt(st.vo, 0) + ' %' : '–'}</span>${st.fe ? `<span>Fenster offen ${fmt(st.fe, 1)} h</span>` : ''}<span class="${st.cov < 90 ? 'warmtxt' : ''}" title="Anteil der Minuten mit Messwert im Zeitraum (der laufende Tag zählt voll)">Daten ${fmt(st.cov, 0)} %</span>` : '<span class="dim">Im gewählten Zeitraum noch keine Tageswerte</span>'}</div>`
@@ -3682,6 +3690,11 @@ function renderBalance() {
     for (const [k, v] of Object.entries(e)) o[k] = v === '' ? null : Number(v);
     return o;
   });
+  // Räume ohne eigenen Thermostat direkt unter ihren Thermostat-Raum sortieren
+  { const kidsOf = {}, top = [];
+    for (const r of det) (r.thermostat && det.some((x) => x.id === r.thermostat) ? (kidsOf[r.thermostat] = kidsOf[r.thermostat] || []) : top).push(r);
+    det.splice(0, det.length, ...top.flatMap((r) => [r, ...(kidsOf[r.id] || [])])); }
+  const hintOf = {}, groupV = {};
   $('anHbSave').classList.toggle('primary', Object.keys(hbEdits).length > 0);
   $('anHb').hidden = !det.length;
   if (!det.length) return;
@@ -3728,8 +3741,13 @@ function renderBalance() {
       else if (abw < -0.5) hint = '<span class="coldtxt">zu kalt, Ventil oft zu: Regelung prüfen</span>';
       else hint = '<span class="oktxt">passt</span>';
     }
+    const parent = r.thermostat && det.find((x) => x.id === r.thermostat);
+    if (parent && !r.fields.temp) hint = hintOf[parent.id] && !/–/.test(hintOf[parent.id]) ? `<span class="dim">wie ${esc(parent.name)}:</span> ${hintOf[parent.id]}` : '<span class="dim">kein eigener Fühler</span>';
+    hintOf[r.id] = hint;
+    const gid = parent ? parent.id : r.id;
+    if (V != null) groupV[gid] = (groupV[gid] || 0) + V;
     const n = r.kreise || 1;
-    return `<tr data-id="${esc(r.id)}"><td class="l"><b>${esc(r.name)}</b><div class="dim">${esc([r.floor, r.circuit && r.circuit.toUpperCase()].filter(Boolean).join(' · '))}</div></td>`
+    return `<tr data-id="${esc(r.id)}" class="${parent ? 'kid' : ''}"><td class="l"><b>${esc(r.name)}</b><div class="dim">${esc([r.floor, r.circuit && r.circuit.toUpperCase(), parent ? `Ventil über ${parent.name}` : null].filter(Boolean).join(' · '))}</div>${parent ? '' : `<div class="dim" data-grp="${esc(r.id)}"></div>`}</td>`
       + `<td>${r.area != null ? fmt(r.area, 1) : '<span class="dim">–</span>'}</td>`
       + `<td><input class="inp hbin" data-k="norm_innen_c" type="number" step="0.5" placeholder="${ti}" value="${r.norm_innen_c ?? ''}"></td>`
       + `<td><input class="inp hbin" data-k="heizlast_w" type="number" step="10" placeholder="${Q != null ? Math.round(Q) : ''}" value="${r.heizlast_w ?? ''}"><div class="dim">${Q != null ? `${Math.round(Q)} W ${qs}` : 'Fläche fehlt'}</div></td>`
@@ -3740,6 +3758,10 @@ function renderBalance() {
       + `<td class="l wrap">${hint}${abw != null ? `<div class="dim">Ø ${abw > 0 ? '+' : ''}${fmt(abw, 1)} K${vo != null ? ` · Ventil ${fmt(vo, 0)} %` : ''}</div>` : ''}</td></tr>`;
   });
   $('anHbBody').innerHTML = rows.join('');
+  for (const el of $('anHbBody').querySelectorAll('[data-grp]')) {
+    const id = el.dataset.grp, nk = det.filter((x) => x.thermostat === id).length;
+    if (nk && groupV[id] != null) el.textContent = `Thermostat gesamt (${nk + 1} Räume): ${fmt(groupV[id] / 60, 2)} l/min`;
+  }
   const meas = ctx && ctx.flowRate != null ? ctx.flowRate : null;
   $('anHbFoot').innerHTML = `<tr><td class="l"><b>Summe</b></td><td>${fmt(sumA, 1)}</td><td></td><td><b>${Math.round(sumQ)} W</b></td><td></td><td></td>`
     + `<td><b>${fmt(sumV, 0)}</b></td><td><b>${fmt(sumV / 60, 2)}</b></td><td></td><td class="l dim">${QN ? `ganzes Haus bei Auslegung ≈ ${fmt(QN / (HB_CP * dtOf(circs[0] === '-' ? '' : circs[0])) / 60, 1)} l/min` : ''}${meas != null ? `<br>Pumpe misst gerade ${fmt(meas, 1)} l/min` : ''}</td></tr>`;
@@ -3878,7 +3900,7 @@ $('anProfSave').addEventListener('click', async () => {
 });
 
 /* Räume */
-const RF = ['id', 'name', 'floor', 'area', 'circuit', 'lead', 'temp', 'setpoint', 'valve', 'window', 'humidity'];
+const RF = ['id', 'name', 'floor', 'area', 'circuit', 'lead', 'thermostat', 'temp', 'setpoint', 'valve', 'window', 'humidity'];
 async function loadRoomsCfg() {
   try { AN.rooms = await (await fetch('api/rooms', { cache: 'no-store' })).json(); } catch (_) { return; }
   const c = AN.rooms.config, oh = (c.sources && c.sources.openhab) || {};
@@ -3901,10 +3923,14 @@ function renderRoomRows(list) {
     const extra = {}; for (const k of ['heizlast_w', 'norm_innen_c', 'kreise']) if (r[k] != null && r[k] !== '') extra[k] = r[k];
     return `<tr data-extra="${esc(JSON.stringify(extra))}">${RF.map((k) => {
       if (k === 'lead') return `<td><input type="checkbox" data-r="${k}" ${r.lead ? 'checked' : ''}></td>`;
+      if (k === 'thermostat') {
+        const opts = list.filter((x) => x.id && x.id !== r.id && !x.thermostat);
+        return `<td><select class="inp" data-r="thermostat" style="min-width:150px" title="Raum, dessen Thermostat das Ventil dieses Raums steuert"><option value="">eigener Thermostat</option>${opts.map((x) => `<option value="${esc(x.id)}" ${r.thermostat === x.id ? 'selected' : ''}>${esc(x.name || x.id)}</option>`).join('')}${r.thermostat && !opts.some((x) => x.id === r.thermostat) ? `<option value="${esc(r.thermostat)}" selected>${esc(r.thermostat)}</option>` : ''}</select></td>`;
+      }
       if (k === 'circuit') return `<td><select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option ${r.circuit === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></td>`;
       return `<td><input class="inp" data-r="${k}" value="${esc(r[k] ?? '')}" ${k === 'area' ? 'type="number" style="min-width:52px"' : ''} ${['temp', 'setpoint', 'valve', 'window', 'humidity'].includes(k) ? 'placeholder="openHAB-Item"' : ''}></td>`;
     }).join('')}<td class="cur">${esc(curTxt) || '<span class="dim">–</span>'}</td><td><button class="iconbtn danger" type="button" data-a="del" title="Entfernen">×</button></td></tr>`;
-  }).join('') || `<tr><td colspan="13" class="sub" style="text-align:left">Noch keine Räume eingetragen.</td></tr>`;
+  }).join('') || `<tr><td colspan="14" class="sub" style="text-align:left">Noch keine Räume eingetragen.</td></tr>`;
 }
 function readRoomRows() {
   return [...$('anRoomBody').querySelectorAll('tr')].filter((tr) => tr.querySelector('[data-r]')).map((tr) => {

@@ -184,12 +184,25 @@ function createRooms({ file, env, log, fs, path, demo }) {
   /** Räume mit Stammdaten und aktuellen Werten (für Schaltprotokoll und Oberfläche) */
   function list(raw, ts) {
     const snap = snapshot(raw, ts);
-    return cfg.rooms.map((r) => ({ id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
-      circuit: r.circuit || '', lead: !!r.lead, ...snap[r.id] }));
+    return cfg.rooms.map((r) => {
+      const o = { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
+        circuit: r.circuit || '', lead: !!r.lead, thermostat: r.thermostat || null, ...snap[r.id] };
+      // Ventil ohne eigene Angabe: das des steuernden Thermostats
+      if (r.thermostat && !r.valve && snap[r.thermostat] && snap[r.thermostat].valve != null) o.valve = snap[r.thermostat].valve;
+      return o;
+    });
   }
 
   /** Je Raum und Feld: Quelle, Rohzustand, umgerechneter Wert, letzter gültiger Wert, Status */
   function details(raw, ts) {
+    const out = detailsOwn(raw, ts), byId = Object.fromEntries(out.map((r) => [r.id, r]));
+    for (const r of out) {
+      const t = r.thermostat && byId[r.thermostat];
+      if (t && !r.fields.valve && t.fields.valve) r.fields.valve = { ...t.fields.valve, inherited: t.id };
+    }
+    return out;
+  }
+  function detailsOwn(raw, ts) {
     const missing = new Set((status.openhabMissing || []).map((x) => 'openhab:' + x));
     return cfg.rooms.map((r) => {
       const fields = {};
@@ -206,7 +219,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
         fields[f] = { ref, source: src, item: ref.slice(src.length + 1), state: state == null ? null : String(state), value: v, lastSeen: lastSeen[ref] || null, status: st };
       }
       return { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null, circuit: r.circuit || '', lead: !!r.lead,
-        heizlast_w: r.heizlast_w ?? null, norm_innen_c: r.norm_innen_c ?? null, kreise: r.kreise ?? null, fields };
+        heizlast_w: r.heizlast_w ?? null, norm_innen_c: r.norm_innen_c ?? null, kreise: r.kreise ?? null, thermostat: r.thermostat || null, fields };
     });
   }
 
@@ -238,9 +251,19 @@ function createRooms({ file, env, log, fs, path, demo }) {
           if (r[k] !== '' && r[k] != null && Number.isFinite(n) && n >= lo && n <= hi) o[k] = k === 'kreise' ? Math.round(n) : n;
         }
         for (const f of FIELDS) if (r[f]) o[f] = fixRef(r[f]);
+        if (r.thermostat) o.thermostat = String(r.thermostat);
         return o;
       }),
     };
+    // Räume ohne eigenen Thermostat: Verweis auf den Raum, dessen Thermostat ihr Ventil steuert
+    const byId = Object.fromEntries(next.rooms.map((r) => [r.id, r]));
+    for (const r of next.rooms) {
+      if (!r.thermostat) continue;
+      const t = byId[r.thermostat];
+      if (!t) throw Object.assign(new Error(`${r.name}: Thermostat-Raum „${r.thermostat}“ gibt es nicht`), { status: 400 });
+      if (t.id === r.id) throw Object.assign(new Error(`${r.name}: Ein Raum kann nicht über sich selbst geregelt werden`), { status: 400 });
+      if (t.thermostat) throw Object.assign(new Error(`${r.name}: „${t.name}“ hängt selbst an einem anderen Thermostat – bitte direkt „${t.thermostat}“ wählen`), { status: 400 });
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
     fs.renameSync(file + '.tmp', file);
@@ -249,7 +272,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
   /** Räume ohne Zugangsdaten und Adressen (für das Analyse-Paket) */
   function exportRooms() {
     return cfg.rooms.map((r) => {
-      const o = { id: r.id, name: r.name || r.id, floor: r.floor || null, area: r.area ?? null, circuit: r.circuit || null, lead: !!r.lead, sources: {} };
+      const o = { id: r.id, name: r.name || r.id, floor: r.floor || null, area: r.area ?? null, circuit: r.circuit || null, lead: !!r.lead, thermostat: r.thermostat || null, sources: {} };
       for (const f of FIELDS) if (r[f]) o.sources[f] = String(r[f]).split(':')[0];
       return o;
     });

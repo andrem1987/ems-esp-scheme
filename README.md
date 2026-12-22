@@ -202,6 +202,10 @@ Die Karte berechnet je Raum den Soll-Durchfluss: `Durchfluss [l/h] = Raumheizlas
 
 Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Felder `heizlast_w`, `norm_innen_c` und `kreise` in `config/rooms.json` gespeichert. Die übrigen Parameter merkt sich der Browser. Das Ergebnis ist ein Richtwert und ersetzt keine Heizlastberechnung nach DIN EN 12831.
 
+### Räume ohne eigenen Thermostat
+
+Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Raumtabelle unter **Ventil über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Zeile darunter, mit eigenem Durchfluss und der Summe je Thermostat. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
+
 ### Thermostate im Reiter „Analyse“
 
 Die Karte **Thermostate** zeigt je eingetragenem Raum:

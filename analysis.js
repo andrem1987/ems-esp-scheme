@@ -353,7 +353,7 @@ async function writePackage(out, ctx, range, step) {
       const vt = p && p.verteilung ? { fussboden: 'Fußboden', heizkoerper: 'Heizkörper', gemischt: 'Fußboden + Heizkörper' }[p.verteilung] || p.verteilung : c.type === 'floor' ? 'Fußboden' : 'Heizkörper';
       return `${c.id} „${(p && p.name) || c.name}“ (${vt}${c.mixed ? ', gemischt' : ''}${p && p.einzelraumregelung ? ', Einzelraumregelung' : ''})`;
     }).join('; ') || 'keine erkannt'}`,
-    `- Räume mit externen Daten: ${roomsExport.length ? roomsExport.map((r) => `${r.id} „${r.name}“${r.circuit ? ` (${r.circuit}${r.lead ? ', Führungsraum' : ''})` : ''}`).join('; ') : 'keine'}`, '',
+    `- Räume mit externen Daten: ${roomsExport.length ? roomsExport.map((r) => `${r.id} „${r.name}“${r.circuit ? ` (${r.circuit}${r.lead ? ', Führungsraum' : ''})` : ''}${r.thermostat ? ` – kein eigener Thermostat, Ventil über ${r.thermostat}` : ''}`).join('; ') : 'keine'}`, '',
     '## Dateien', '', tbl(['Datei', 'Inhalt'], files), '',
     '## Formate', '',
     '- CSV: Trennzeichen Komma, Dezimalpunkt, UTF-8, erste Zeile Spaltennamen, leere Zelle = kein Wert.',
