@@ -260,6 +260,58 @@ const csvCell = (x) => {
 };
 const csvLine = (a) => a.map(csvCell).join(',') + '\n';
 
+/* ------------------------------------------------------ Heizkurve */
+/** Wert einer Einstellung zum Zeitpunkt ts (Ausgangsstand + Änderungen, sonst aktueller Wert) */
+function settingAt(settings) {
+  const base = settings.baseline(), cur = settings.current(), by = {};
+  for (const c of settings.all()) (by[c.key] = by[c.key] || []).push(c);
+  return (key, ts) => {
+    const ch = by[key] || [];
+    let x = ch.length ? ch[0].old : cur[key] ?? (base && base.values[key]);
+    for (const c of ch) if (c.ts <= ts) x = c.new;
+    return x === '' || x == null || !Number.isFinite(Number(x)) ? null : Number(x);
+  };
+}
+/** Prüft je Heizkreis, ob die Gerade durch Fußpunkt (20 °C) und Auslegungstemperatur den berechneten Vorlauf trifft */
+function checkCurve(rowsByDay, at, changes) {
+  const C = {};
+  for (const rows of rowsByDay) for (const r of rows) for (const [k, y] of Object.entries(r.v || {})) {
+    const m = /^raw\.thermostat\.(hc\d+)\.targetflowtemp$/.exec(k);
+    const td = r.v.outdoorTempDamped;
+    if (!m || !isNum(y) || y <= 0 || !isNum(td)) continue;
+    const id = m[1], p = `thermostat.${id}.`;
+    const foot = at(p + 'baseflowtemp', r.t), des = at(p + 'designtemp', r.t), tmin = at('thermostat.minexttemp', r.t), max = at(p + 'maxflowtemp', r.t);
+    if (foot == null || des == null || tmin == null || tmin >= 20) continue;
+    // kurz nach einer Änderung hat der Regler den neuen Wert evtl. noch nicht verrechnet
+    if (changes.some((c) => r.t >= c.ts - 120000 && r.t < c.ts + 600000 && (c.key.startsWith(p) || c.key === 'thermostat.minexttemp'))) continue;
+    let soll = foot + (des - foot) * (20 - td) / (20 - tmin);
+    if (max) soll = Math.min(soll, max);
+    const o = C[id] = C[id] || { id, n: 0, hit: 0, lo: Infinity, hi: -Infinity, sum: 0 };
+    o.n++; if (Math.abs(soll - y) <= 0.6) o.hit++;    // Regler rundet auf ganze Grad
+    o.sum += y - soll; o.lo = Math.min(o.lo, td); o.hi = Math.max(o.hi, td);
+    Object.assign(o, { foot, des, tmin, max, offset: at(p + 'offsettemp', r.t), infl: at(p + 'roominfluence', r.t) });
+  }
+  return Object.values(C);
+}
+function curveText(list) {
+  const f1 = (x) => String(Math.round(x * 10) / 10);
+  const out = ['## Heizkurve', '',
+    'Vermutete Formel für die berechnete Vorlauftemperatur (`raw.thermostat.<hc>.targetflowtemp`), aus Messwerten abgeleitet und nicht vom Hersteller bestätigt:', '',
+    '`Vorlauf-Soll = Fußpunkt + (Auslegungstemperatur − Fußpunkt) × (20 − gedämpfte Außentemperatur) ÷ (20 − min. Außentemperatur)`', '',
+    '- Schlüssel: Fußpunkt `thermostat.<hc>.baseflowtemp` (Vorlauf bei +20 °C), Auslegungstemperatur `thermostat.<hc>.designtemp` (Vorlauf bei `thermostat.minexttemp`), gedämpfte Außentemperatur `outdoorTempDamped`; begrenzt durch `thermostat.<hc>.maxflowtemp`.',
+    '- Parallelverschiebung (`offsettemp`) und Raumeinfluss (`roominfluence`) sind in der Formel nicht enthalten.'];
+  if (!list.length) return [...out, '- Prüfung: nicht möglich, im Zeitraum fehlen die nötigen Werte.', ''];
+  for (const o of list) {
+    const pct = Math.floor(o.hit / o.n * 1000) / 10, ok = pct >= 95, wide = o.hi - o.lo >= 8;
+    out.push(`- Prüfung ${o.id} an diesem Zeitraum: ${pct} % von ${o.n} Minutenwerten auf ±0,6 K getroffen (mittlere Abweichung ${f1(o.sum / o.n)} K), gedämpfte Außentemperatur ${f1(o.lo)} bis ${f1(o.hi)} °C. Werte zuletzt: Fußpunkt ${o.foot} °C, Auslegung ${o.des} °C bei ${o.tmin} °C${o.max ? `, Maximum ${o.max} °C` : ''}. `
+      + (!ok ? '**Die Formel passt hier nicht zuverlässig** – nicht zum Vorausberechnen verwenden (andere Regelungsart, Verschiebung oder Raumeinfluss möglich).'
+        : wide ? 'Die Formel passt.' : 'Die Formel passt, ist aber nur in diesem schmalen Temperaturbereich geprüft.')
+      + (o.offset || o.infl ? ` Achtung: Parallelverschiebung ${o.offset ?? 0}, Raumeinfluss ${o.infl ?? 0} sind eingestellt.` : ''));
+  }
+  out.push('- Wirkung von Änderungen, solange die Formel passt: Die Auslegungstemperatur wirkt vor allem bei Kälte, der Fußpunkt vor allem bei mildem Wetter.', '');
+  return out;
+}
+
 /* ---------------------------------------------------------- Paket */
 /**
  * ctx: { history, analysis, settings, profile, rooms, events, dhwLog, mapping, version, emsInfo, state }
@@ -305,6 +357,10 @@ async function writePackage(out, ctx, range, step) {
       colDesc.push([k + '_max', d.bedeutung + ' – Maximum', d.einheit, d.quelle, 'Maximum der Abfragen im Intervall']);
     }
   }
+
+  // Heizkurve gegen die aufgezeichneten Werte prüfen
+  const curve = checkCurve((function* () { for (const d of days) yield history.rowsOfDay(d, range.from, range.to); })(), settingAt(ctx.settings),
+    ctx.settings.all().filter((c) => /\.(baseflowtemp|designtemp|minexttemp|maxflowtemp|offsettemp)$/.test(c.key)));
 
   // Tageswerte
   const daily = analysis.daily(range.fromDay, range.toDay);
@@ -388,6 +444,7 @@ async function writePackage(out, ctx, range, step) {
     '- Räume mit `thermostat` in `anlage.json` → `raeume` haben keinen eigenen Fühler: In `raeume.csv` sind `ist_c`, `soll_c` und `feuchte_pct` leer, `ventil_anteil` ist die Stellung des steuernden Thermostats. In `tageswerte.csv` haben sie nur `ventil_offen_pct` (ebenfalls vom steuernden Thermostat). Ihre Wärme kommt aus demselben Ventilkreis, ihre Temperatur ist unbekannt.',
     '- `anlage.json` → `raeume`: `area` Fläche in m², `circuit` Heizkreis, `lead` Führungsraum, `thermostat` Kennung des Raums, dessen Thermostat das Ventil steuert (leer = eigener Thermostat), `heizlast_w`/`norm_innen_c`/`kreise` optionale Angaben für den hydraulischen Abgleich, `sources` Herkunft der Werte (ohne Adressen).',
     '- Notizen (`notizen.csv`) erklären Sondersituationen (Urlaub, Kaminofen, Änderungen), Einstellungsänderungen stehen mit Zeitpunkt in `einstellungen_aenderungen.csv`.', '',
+    ...curveText(curve),
     '## Bekannte Lücken', '',
     ...(gaps.length ? gaps.map((g) => `- ${g}`) : ['- keine (alle Tage mit mindestens 90 % Vollständigkeit)']), '',
     '## Datenwörterbuch', '',

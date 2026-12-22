@@ -185,6 +185,10 @@ und in `rooms.json` z. B. `"temp": "push:wz_temp"`. Push-Werte gelten 15 Minuten
 Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eigenen Räume enthält.
 
 
+### Heizkurve im Analyse-Paket
+
+Die README des Pakets enthält einen Abschnitt „Heizkurve“ mit der Formel für die berechnete Vorlauftemperatur (Gerade zwischen Fußpunkt bei +20 °C und Auslegungstemperatur bei der min. Außentemperatur, über der gedämpften Außentemperatur). Bei jedem Export wird die Formel an den aufgezeichneten Minutenwerten geprüft, mit den Einstellungen, die zum jeweiligen Zeitpunkt galten. Passt sie nicht, steht das dort.
+
 ### Thermische Desinfektion im Protokoll
 
 Meldet EMS-ESP über `boiler.dhw.disinfecting`, dass gerade desinfiziert wird, stehen Start und Stopp der thermischen Desinfektion im Schaltprotokoll (Gruppe „Betriebsart“), beim Stopp mit der erreichten Speichertemperatur und dem Vergleich mit `boiler.dhw.disinfectiontemp`. Im Warmwasser-Protokoll bekommt die zugehörige Ladung die Markierung „Desinfektion“. Im Analyse-Paket stehen die Einträge in `schaltprotokoll.csv`. `thermostat.dhw.disinfecting` ist dagegen die Einstellung „automatische thermische Desinfektion ein/aus“; Änderungen daran stehen bei den Einstellungsänderungen.
