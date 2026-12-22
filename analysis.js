@@ -206,7 +206,7 @@ function dailyDesc(col, roomsById, mapping) {
     const n = roomsById[m[1]] ? roomsById[m[1]].name : m[1];
     return {
       abw_k: [`${n}: Ist − Soll im Mittel`, 'K'], unter_h: [`${n}: Stunden mehr als 0,5 K unter Soll`, 'h'],
-      ueber_h: [`${n}: Stunden mehr als 0,5 K über Soll`, 'h'], ventil_offen_pct: [`${n}: Anteil der Zeit mit offenem Stellantrieb`, '%'],
+      ueber_h: [`${n}: Stunden mehr als 0,5 K über Soll`, 'h'], ventil_offen_pct: [`${n}: Anteil der Zeit mit offenem Stellantrieb${roomsById[m[1]] && roomsById[m[1]].thermostat ? ` (Ventil über ${roomsById[m[1]].thermostat})` : ''}`, '%'],
       fenster_h: [`${n}: Stunden mit offenem Fenster`, 'h'],
     }[m[2]];
   }
@@ -353,7 +353,17 @@ async function writePackage(out, ctx, range, step) {
       const vt = p && p.verteilung ? { fussboden: 'Fußboden', heizkoerper: 'Heizkörper', gemischt: 'Fußboden + Heizkörper' }[p.verteilung] || p.verteilung : c.type === 'floor' ? 'Fußboden' : 'Heizkörper';
       return `${c.id} „${(p && p.name) || c.name}“ (${vt}${c.mixed ? ', gemischt' : ''}${p && p.einzelraumregelung ? ', Einzelraumregelung' : ''})`;
     }).join('; ') || 'keine erkannt'}`,
-    `- Räume mit externen Daten: ${roomsExport.length ? roomsExport.map((r) => `${r.id} „${r.name}“${r.circuit ? ` (${r.circuit}${r.lead ? ', Führungsraum' : ''})` : ''}${r.thermostat ? ` – kein eigener Thermostat, Ventil über ${r.thermostat}` : ''}`).join('; ') : 'keine'}`, '',
+    `- Räume mit externen Daten: ${roomsExport.length ? roomsExport.map((r) => `${r.id} „${r.name}“${r.circuit ? ` (${r.circuit}${r.lead ? ', Führungsraum' : ''})` : ''}${r.thermostat ? ` – kein eigener Thermostat, Ventil über ${r.thermostat}` : ''}`).join('; ') : 'keine'}`,
+    ...(() => {
+      // Thermostat-Gruppen: welche Räume hängen an welchem Thermostat
+      const byT = {};
+      for (const r of roomsExport) if (r.thermostat) (byT[r.thermostat] = byT[r.thermostat] || []).push(r);
+      const name = (id) => { const x = roomsExport.find((r) => r.id === id); return x ? `${x.name} (${x.id})` : id; };
+      const sumA = (id) => [roomsExport.find((r) => r.id === id), ...(byT[id] || [])].reduce((a, r) => a + ((r && r.area) || 0), 0);
+      return Object.keys(byT).length
+        ? ['- Thermostat-Gruppen (ein Thermostat steuert die Ventile mehrerer Räume):', ...Object.keys(byT).map((t) => `  - ${name(t)} → ${byT[t].map((r) => `${r.name} (${r.id}${r.area != null ? `, ${r.area} m²` : ''})`).join(', ')}${sumA(t) ? `; zusammen ${Math.round(sumA(t) * 10) / 10} m²` : ''}`)]
+        : [];
+    })(), '',
     '## Dateien', '', tbl(['Datei', 'Inhalt'], files), '',
     '## Formate', '',
     '- CSV: Trennzeichen Komma, Dezimalpunkt, UTF-8, erste Zeile Spaltennamen, leere Zelle = kein Wert.',
@@ -368,6 +378,8 @@ async function writePackage(out, ctx, range, step) {
     '- Ob der Wärmezähler der Wärmepumpe die Wärme des Heizstabs enthält, hängt vom Gerät ab. Die Arbeitszahl wird deshalb mit und ohne Heizstab-Strom angegeben.',
     '- Energiezähler von EMS-ESP sind oft ganzzahlige kWh. Kurze Zeiträume ergeben deshalb grobe Werte; Tageswerte sind belastbarer.',
     '- Die Ursachen im Schaltprotokoll sind aus den Messwerten abgeleitet, nicht von der Regelung gemeldet.',
+    '- Räume mit `thermostat` in `anlage.json` → `raeume` haben keinen eigenen Fühler: In `raeume.csv` sind `ist_c`, `soll_c` und `feuchte_pct` leer, `ventil_anteil` ist die Stellung des steuernden Thermostats. In `tageswerte.csv` haben sie nur `ventil_offen_pct` (ebenfalls vom steuernden Thermostat). Ihre Wärme kommt aus demselben Ventilkreis, ihre Temperatur ist unbekannt.',
+    '- `anlage.json` → `raeume`: `area` Fläche in m², `circuit` Heizkreis, `lead` Führungsraum, `thermostat` Kennung des Raums, dessen Thermostat das Ventil steuert (leer = eigener Thermostat), `heizlast_w`/`norm_innen_c`/`kreise` optionale Angaben für den hydraulischen Abgleich, `sources` Herkunft der Werte (ohne Adressen).',
     '- Notizen (`notizen.csv`) erklären Sondersituationen (Urlaub, Kaminofen, Änderungen), Einstellungsänderungen stehen mit Zeitpunkt in `einstellungen_aenderungen.csv`.', '',
     '## Bekannte Lücken', '',
     ...(gaps.length ? gaps.map((g) => `- ${g}`) : ['- keine (alle Tage mit mindestens 90 % Vollständigkeit)']), '',
@@ -379,7 +391,7 @@ async function writePackage(out, ctx, range, step) {
     tbl(['Spalte', 'Bedeutung', 'Einheit', 'Quelle', 'Aggregation'], [
       ['zeit', 'Beginn des Intervalls', 'ISO 8601', '', ''], ['raum_id', 'Kennung des Raums (siehe anlage.json → raeume)', '', 'rooms.json', ''],
       ['raum', 'Name des Raums', '', 'rooms.json', ''], ['ist_c', 'Raumtemperatur', '°C', 'temp', 'Mittelwert'],
-      ['soll_c', 'Raum-Soll', '°C', 'setpoint', 'Mittelwert'], ['ventil_anteil', 'Stellantrieb offen (0–1)', 'Anteil', 'valve', 'Mittelwert'],
+      ['soll_c', 'Raum-Soll', '°C', 'setpoint', 'Mittelwert'], ['ventil_anteil', 'Stellantrieb offen (0–1); bei Räumen ohne eigenen Thermostat der des steuernden Raums', 'Anteil', 'valve', 'Mittelwert'],
       ['fenster_anteil', 'Fenster offen', 'Anteil 0–1', 'window', 'Anteil „offen“ im Intervall'], ['feuchte_pct', 'Luftfeuchte', '%', 'humidity', 'Mittelwert']]),
     '', '### tageswerte.csv', '',
     tbl(['Spalte', 'Bedeutung', 'Einheit'], dailyCols.map((c) => { const d = dailyDesc(c, roomsById, mapping); return [c, d[0], d[1]]; })),

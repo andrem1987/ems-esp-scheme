@@ -272,7 +272,8 @@ function createRooms({ file, env, log, fs, path, demo }) {
   /** Räume ohne Zugangsdaten und Adressen (für das Analyse-Paket) */
   function exportRooms() {
     return cfg.rooms.map((r) => {
-      const o = { id: r.id, name: r.name || r.id, floor: r.floor || null, area: r.area ?? null, circuit: r.circuit || null, lead: !!r.lead, thermostat: r.thermostat || null, sources: {} };
+      const o = { id: r.id, name: r.name || r.id, floor: r.floor || null, area: r.area ?? null, circuit: r.circuit || null, lead: !!r.lead, thermostat: r.thermostat || null,
+        heizlast_w: r.heizlast_w ?? null, norm_innen_c: r.norm_innen_c ?? null, kreise: r.kreise ?? null, sources: {} };
       for (const f of FIELDS) if (r[f]) o.sources[f] = String(r[f]).split(':')[0];
       return o;
     });
