@@ -179,18 +179,17 @@ function createRooms({ file, env, log, fs, path, demo }) {
       for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
       out[r.id] = o;
     }
+    // Räume ohne eigenen Thermostat: Ventilstellung des steuernden Raums (auch für Verlauf und Tageswerte)
+    for (const r of cfg.rooms) {
+      if (r.thermostat && !r.valve && out[r.thermostat] && out[r.thermostat].valve != null) out[r.id].valve = out[r.thermostat].valve;
+    }
     return out;
   }
   /** Räume mit Stammdaten und aktuellen Werten (für Schaltprotokoll und Oberfläche) */
   function list(raw, ts) {
     const snap = snapshot(raw, ts);
-    return cfg.rooms.map((r) => {
-      const o = { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
-        circuit: r.circuit || '', lead: !!r.lead, thermostat: r.thermostat || null, ...snap[r.id] };
-      // Ventil ohne eigene Angabe: das des steuernden Thermostats
-      if (r.thermostat && !r.valve && snap[r.thermostat] && snap[r.thermostat].valve != null) o.valve = snap[r.thermostat].valve;
-      return o;
-    });
+    return cfg.rooms.map((r) => ({ id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null,
+      circuit: r.circuit || '', lead: !!r.lead, thermostat: r.thermostat || null, ...snap[r.id] }));
   }
 
   /** Je Raum und Feld: Quelle, Rohzustand, umgerechneter Wert, letzter gültiger Wert, Status */

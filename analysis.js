@@ -157,6 +157,13 @@ function computeDay(day, rows, { now }) {
     o[`vorlauf_abw_${id}_k`] = r2(mean(d));
     o[`mischer_${id}_pct`] = r1(mean(mx));
   }
+  // Räume ohne eigenen Fühler (Ventil über den Thermostat eines anderen Raums): nur Anteil „Ventil offen“
+  for (const k of [...keys].sort()) {
+    const m = /^room\.([^.]+)\.valve$/.exec(k);
+    if (!m || keys.has(`room.${m[1]}.temp`)) continue;
+    const va = rows.map((r) => v(r, k)).filter(isNum);
+    if (va.length) o[`raum_${m[1]}_ventil_offen_pct`] = r1(va.filter((x) => x > 0.02).length / va.length * 100);
+  }
   // je Raum
   const rids = [...new Set([...keys].map((k) => /^room\.([^.]+)\.temp$/.exec(k)).filter(Boolean).map((m) => m[1]))].sort();
   for (const id of rids) {
