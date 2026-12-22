@@ -336,7 +336,7 @@ async function writePackage(out, ctx, range, step) {
     ['tageswerte.csv', 'Kennzahlen je Tag'],
     ['verlauf.csv', `Anlage im Raster von ${step / 60} Minuten`],
     ['raeume.csv', 'Raumwerte im Langformat'],
-    ['schaltprotokoll.csv', 'Schaltvorgänge mit abgeleiteter Ursache und Datengrundlage'],
+    ['schaltprotokoll.csv', 'Schaltvorgänge mit abgeleiteter Ursache und Datengrundlage; auch Störungen und Start/Stopp der thermischen Desinfektion'],
     ['warmwasser.csv', 'Warmwasserladungen'],
   ];
 

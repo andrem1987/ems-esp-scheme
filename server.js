@@ -32,7 +32,7 @@ try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.jso
 const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
-const { createTracker } = require('./events');
+const { createTracker, disinfectingOf } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
 const { createRooms } = require('./rooms');
@@ -268,6 +268,7 @@ function demoRawHP() {
   const ph = t % 240;                       // 4-Minuten-Zyklus
   const dhw = ph < 50;                      // Warmwasserladung
   const heat = ph >= 60 && ph < 200;        // Heizbetrieb
+  const dis = dhw && Math.floor(t / 240) % 5 === 0;   // Demo: jede fünfte Ladung ist eine thermische Desinfektion
   const comp = dhw || heat;
   const spd = dhw ? 88 : heat ? Math.round(55 + 12 * Math.sin(t / 11)) : 0;
   const k = 1 - Math.exp(-dt / 10);
@@ -277,7 +278,7 @@ function demoRawHP() {
   hps.tc3 += (hps.tc1 + (comp ? 3 : 0) - hps.tc3) * k;
   hps.bin += ((comp ? 8.2 : 10.5) - hps.bin) * k * 0.4;
   hps.bout += ((comp ? hps.bin - 3.2 : hps.bin - 0.3) - hps.bout) * k;
-  hps.dhw = dhw ? Math.min(52, hps.dhw + 0.12 * dt) : Math.max(44, hps.dhw - 0.01 * dt);
+  hps.dhw = dis ? Math.min(65.5, hps.dhw + 0.5 * dt) : dhw ? Math.max(hps.dhw, Math.min(52, hps.dhw + 0.12 * dt)) : Math.max(44, hps.dhw - (hps.dhw > 52 ? 0.1 : 0.01) * dt);
   hps.mix += (Math.min(hps.tc1, 30) - hps.mix) * k;
   hps.r1 += ((heat ? 21.3 : 20.8) - hps.r1) * k * 0.05;
   hps.r2 += ((heat ? 22 : 21.5) - hps.r2) * k * 0.05;
@@ -319,7 +320,7 @@ function demoRawHP() {
       silentmode: 'off', silentfrom: 1320, silentto: 420, hpmaxpower: 100, tempdiffheat: 5,
       dhw: { seltemp: 50, curtemp: r1(hps.dhw), charging: onoff(dhw), circpump: onoff((t % 600) < 150),
         nrgsupp: r1(hps.nrgW), nrgconscomp: r1(hps.consW), auxelecheatnrgcons: r1(hps.auxW), startshp: hps.startsW, uptimecomp: Math.round(hps.rtW),
-        comfoff: 62, ecooff: 63, ecoplusoff: 55, disinfectiontemp: 65, settemp: 55, tempecoplus: 42, curtemp2: r1(hps.dhw - (dhw ? 4 : 9)) },
+        comfoff: 62, ecooff: 63, ecoplusoff: 55, disinfectiontemp: 65, disinfecting: onoff(dis), settemp: 55, tempecoplus: 42, curtemp2: r1(hps.dhw - (dhw ? 4 : 9)) },
     },
     thermostat: {
       dampedoutdoortemp: r1(outdoor + 0.4), building: 'medium', damping: 'on', minexttemp: -12, datetime: new Date().toLocaleString('de-DE'),
@@ -459,7 +460,7 @@ function dhwActiveOf(v) {
   return !!(v.threeWayValve || v.dhwCharging || v.dhwActive || /hot ?water|warmwasser|dhw/i.test(String(v.hpActivity || '')));
 }
 // Erfasst jede Warmwasserladung als Eintrag (Start, Ende, Temperaturen, Energie, Heizstab …)
-function trackDhw(v, ts) {
+function trackDhw(v, ts, raw) {
   const dt = dhwLastTs ? Math.min(300, (ts - dhwLastTs) / 1000) : 0;
   dhwLastTs = ts;
   const on = dhwActiveOf(v);
@@ -468,8 +469,9 @@ function trackDhw(v, ts) {
   if (on && !dhwCur) {
     dhwCur = { start: ts, tStart: v.dhwTemp, tMax: v.dhwTemp, set: v.dhwSet, outdoor: v.outdoorTemp,
       gen: v.hpCompressor != null ? 'hp' : 'gb', heat: 0, elec: 0, hasHeat: false, hasElec: false,
-      e0: v.energyTotal, c0: v.energyConsTotal, auxSec: 0, starts: gen ? 1 : 0, maxFlow: v.flowTemp, dhwSamples: 0 };
+      e0: v.energyTotal, c0: v.energyConsTotal, auxSec: 0, starts: gen ? 1 : 0, maxFlow: v.flowTemp, dhwSamples: 0, disinfect: !!disinfectingOf(raw) };
   } else if (on && dhwCur) {
+    if (disinfectingOf(raw)) dhwCur.disinfect = true;
     if (v.hpPower != null) { dhwCur.heat += v.hpPower * dt / 3600; dhwCur.hasHeat = true; }
     if (v.hpElecPower != null) { dhwCur.elec += v.hpElecPower * dt / 3600000; dhwCur.hasElec = true; }
     if (aux) dhwCur.auxSec += dt;
@@ -490,6 +492,7 @@ function trackDhw(v, ts) {
         tStart: round(c.tStart), tEnd: round(v.dhwTemp ?? c.tMax), tMax: round(c.tMax), set: round(c.set),
         outdoor: round(c.outdoor), maxFlow: round(c.maxFlow), heat: round(heat, 2), elec: round(elec, 2),
         cop: heat > 0 && elec > 0 ? round(heat / elec, 2) : null, auxMin: round(c.auxSec / 60), starts: c.starts,
+        ...(c.disinfect ? { disinfect: true } : {}),
       });
       if (dhwLog.length > DHW_LOG_MAX) dhwLog.splice(0, dhwLog.length - DHW_LOG_MAX);
       saveDhwLog();
@@ -502,7 +505,7 @@ function dhwCurrentPublic() {
   if (!dhwCur) return null;
   return { start: dhwCur.start, tStart: round(dhwCur.tStart), tMax: round(dhwCur.tMax), set: round(dhwCur.set),
     heat: dhwCur.hasHeat ? round(dhwCur.heat, 2) : null, elec: dhwCur.hasElec ? round(dhwCur.elec, 2) : null,
-    auxMin: round(dhwCur.auxSec / 60), starts: dhwCur.starts };
+    auxMin: round(dhwCur.auxSec / 60), starts: dhwCur.starts, disinfect: !!dhwCur.disinfect };
 }
 const CSV_COLS = [['start', 'Start'], ['end', 'Ende'], ['dur', 'Dauer_s'], ['tStart', 'Temp_vorher_C'], ['tEnd', 'Temp_nachher_C'],
   ['set', 'Soll_C'], ['maxFlow', 'Vorlauf_max_C'], ['heat', 'Waerme_kWh'], ['elec', 'Strom_kWh'], ['cop', 'Arbeitszahl'],
@@ -540,7 +543,7 @@ async function tick() {
   if (Object.keys(r.raw).length) {
     const { values, circuits } = resolve(r.raw);
     state = { ok: true, ts: Date.now(), error: err, values, circuits, raw: r.raw, devices: r.devices };
-    try { trackDhw(values, state.ts); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
+    try { trackDhw(values, state.ts, r.raw); } catch (e) { log('Warmwasser-Protokoll: ' + e.message); }
     let roomSnap = null, roomList = [];
     try {
       if (cfg.demo && rooms.isDemo()) demoRooms(state.ts);

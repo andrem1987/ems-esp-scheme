@@ -86,6 +86,20 @@ function heatNeed(v, circuits) {
   return r;
 }
 
+/* ------------------------------------------------ Thermische Desinfektion */
+// true/false, null = EMS-ESP liefert den Wert nicht. Wärmeerzeuger und Bedieneinheit melden getrennt.
+function disinfectingOf(raw) {
+  const vals = ['boiler.dhw.disinfecting', 'thermostat.dhw.disinfecting'].map((k) => (raw || {})[k]).filter((x) => x != null && x !== '');
+  return vals.length ? vals.some((x) => x === true || /^(an|on|ein|true|1|ja)$/i.test(String(x).trim())) : null;
+}
+function disinfReason(on, v, raw) {
+  const num = (k) => { const x = raw[k]; return x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x); };
+  const target = num('boiler.dhw.disinfectiontemp'), low = num('boiler.dhw.curtemp2');
+  const temps = `Speicher oben ${t(v.dhwTemp)}${low != null ? `, unten ${t(low)}` : ''}`;
+  if (on) return `Thermische Desinfektion gestartet: Speicher wird${target != null ? ` auf ${t(target)}` : ''} aufgeheizt (${temps})`;
+  return `Thermische Desinfektion beendet: ${temps}${target != null && has(v.dhwTemp) ? (v.dhwTemp >= target - 1 ? `, Ziel ${t(target)} erreicht` : `, Ziel ${t(target)} am oberen Fühler nicht erreicht`) : ''}`;
+}
+
 /* ---------------------------------------------------------- Schaltglieder */
 // get(v, circuits) -> Zustand (null = unbekannt); reason(on, v, circuits, prev) -> Text; keys -> Datengrundlage
 function actors(v, circuits, raw) {
@@ -112,6 +126,8 @@ function actors(v, circuits, raw) {
       keys: ['hpActivity', 'brineIn', 'brineOut', 'brinePumpSpeed'], reason: brineReason },
     { id: 'dhwvalve', group: 'valve', name: 'Umschaltventil Warmwasser', valve: true, get: () => (v.threeWayValve == null ? null : !!v.threeWayValve),
       keys: ['hpActivity', 'dhwTemp', 'dhwSet', 'flowTemp', 'outdoorTemp'], reason: dhwValveReason },
+    { id: 'disinf', group: 'mode', name: 'Thermische Desinfektion', get: () => disinfectingOf(raw),
+      keys: ['hpActivity', 'dhwTemp', 'dhwSet', 'flowTemp'], reason: (on, val) => disinfReason(on, val, raw || {}) },
     { id: 'circ', group: 'pump', name: 'Zirkulationspumpe', get: () => (v.dhwCirc == null ? null : !!v.dhwCirc),
       keys: ['dhwTemp', 'dhwSet'], reason: (on) => on
         ? 'Zirkulation angefordert – über Zeitprogramm oder Zapfimpuls (EMS-ESP meldet nicht, welches von beiden)'
@@ -353,4 +369,4 @@ function createTracker({ file, max, log, fs, path }) {
   };
 }
 
-module.exports = { createTracker };
+module.exports = { createTracker, disinfectingOf };

@@ -185,6 +185,10 @@ und in `rooms.json` z. B. `"temp": "push:wz_temp"`. Push-Werte gelten 15 Minuten
 Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eigenen Räume enthält.
 
 
+### Thermische Desinfektion im Protokoll
+
+Meldet EMS-ESP `boiler.dhw.disinfecting` oder `thermostat.dhw.disinfecting`, stehen Start und Stopp der thermischen Desinfektion im Schaltprotokoll (Gruppe „Betriebsart“), beim Stopp mit der erreichten Speichertemperatur und dem Vergleich mit `boiler.dhw.disinfectiontemp`. Im Warmwasser-Protokoll bekommt die zugehörige Ladung die Markierung „Desinfektion“. Im Analyse-Paket stehen die Einträge in `schaltprotokoll.csv`.
+
 ### Seitenumschaltung im Protokoll
 
 Schaltprotokoll, Einstellungsänderungen und Warmwasser-Protokoll sind in Seiten aufgeteilt (25, 50, 100 oder 250 Einträge pro Seite, Standard 50). Jede Kategorie des Schaltprotokolls merkt sich ihre eigene Seite. Die gewählte Seitengröße bleibt im Browser gespeichert. Es werden bis zu 5000 Einträge je Protokoll geladen; den vollständigen Stand liefert der CSV-Export.
