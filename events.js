@@ -87,10 +87,12 @@ function heatNeed(v, circuits) {
 }
 
 /* ------------------------------------------------ Thermische Desinfektion */
-// true/false, null = EMS-ESP liefert den Wert nicht. Wärmeerzeuger und Bedieneinheit melden getrennt.
+// Läuft gerade eine? true/false, null = EMS-ESP liefert den Wert nicht.
+// Nur der Wert des Wärmeerzeugers zählt: thermostat.dhw.disinfecting ist trotz des Namens die Einstellung
+// „automatische thermische Desinfektion ein/aus“ (EMS-ESP: Telegramm 0x2F5, schreibbar) und kein Laufstatus.
 function disinfectingOf(raw) {
-  const vals = ['boiler.dhw.disinfecting', 'thermostat.dhw.disinfecting'].map((k) => (raw || {})[k]).filter((x) => x != null && x !== '');
-  return vals.length ? vals.some((x) => x === true || /^(an|on|ein|true|1|ja)$/i.test(String(x).trim())) : null;
+  const x = (raw || {})['boiler.dhw.disinfecting'];
+  return x == null || x === '' ? null : x === true || /^(an|on|ein|true|1|ja)$/i.test(String(x).trim());
 }
 function disinfReason(on, v, raw) {
   const num = (k) => { const x = raw[k]; return x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x); };

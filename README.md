@@ -187,7 +187,7 @@ Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eige
 
 ### Thermische Desinfektion im Protokoll
 
-Meldet EMS-ESP `boiler.dhw.disinfecting` oder `thermostat.dhw.disinfecting`, stehen Start und Stopp der thermischen Desinfektion im Schaltprotokoll (Gruppe „Betriebsart“), beim Stopp mit der erreichten Speichertemperatur und dem Vergleich mit `boiler.dhw.disinfectiontemp`. Im Warmwasser-Protokoll bekommt die zugehörige Ladung die Markierung „Desinfektion“. Im Analyse-Paket stehen die Einträge in `schaltprotokoll.csv`.
+Meldet EMS-ESP über `boiler.dhw.disinfecting`, dass gerade desinfiziert wird, stehen Start und Stopp der thermischen Desinfektion im Schaltprotokoll (Gruppe „Betriebsart“), beim Stopp mit der erreichten Speichertemperatur und dem Vergleich mit `boiler.dhw.disinfectiontemp`. Im Warmwasser-Protokoll bekommt die zugehörige Ladung die Markierung „Desinfektion“. Im Analyse-Paket stehen die Einträge in `schaltprotokoll.csv`. `thermostat.dhw.disinfecting` ist dagegen die Einstellung „automatische thermische Desinfektion ein/aus“; Änderungen daran stehen bei den Einstellungsänderungen.
 
 ### Seitenumschaltung im Protokoll
 

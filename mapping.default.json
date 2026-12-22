@@ -443,7 +443,6 @@
     "boiler.dhw.storagetemp*",
     "boiler.dhw.tapwateractive",
     "thermostat.dhw.charge",
-    "thermostat.dhw.disinfecting",
     "thermostat.hc*.tempautotemp",
     "thermostat.*.coolingon",
     "thermostat.hc*.hpcooling",

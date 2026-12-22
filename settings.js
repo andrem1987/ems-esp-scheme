@@ -99,7 +99,7 @@ const SETTING_LABELS = {
   silentmode: 'Silent-Modus', silentfrom: 'Silent ab (min)', silentto: 'Silent bis (min)', mintempsilent: 'Silent bis Außentemp.',
   tempdiffheat: 'Spreizung Heizen', tempdiffcool: 'Spreizung Kühlen', hphystheat: 'Hysterese Heizen', heatingtemp: 'Kessel-/Heiztemperatur',
   comfoff: 'WW Komfort Abschalttemp.', ecooff: 'WW Eco Abschalttemp.', ecoplusoff: 'WW Eco+ Abschalttemp.', tempecoplus: 'WW Eco+ Temp.',
-  disinfectiontemp: 'Desinfektionstemperatur', disinfectday: 'Desinfektion Tag', disinfecttime: 'Desinfektion Uhrzeit', settemp: 'WW-Soll (aktiv)',
+  disinfecting: 'Automatische thermische Desinfektion', disinfectiontemp: 'Desinfektionstemperatur', disinfectday: 'Desinfektion Tag', disinfecttime: 'Desinfektion Uhrzeit', settemp: 'WW-Soll (aktiv)',
   seltemplow: 'WW-Soll niedrig', seltempsingle: 'WW-Soll Einmalladung', hyston: 'WW Einschalthysterese', hystoff: 'WW Ausschalthysterese',
   circmode: 'Zirkulationsmodus', burnmaxpower: 'Brenner max. Leistung', burnminpower: 'Brenner min. Leistung', boilhyston: 'Kessel Einschalthysterese',
   boilhystoff: 'Kessel Ausschalthysterese', burnminperiod: 'Brenner Mindestlaufzeit', pumpdelay: 'Pumpennachlauf', valvesettime: 'Mischer-Laufzeit',

@@ -327,7 +327,7 @@ function demoRawHP() {
       hc1: { seltemp: 21, currtemp: r1(hps.r1), mode: 'auto', targetflowtemp: 34, designtemp: set10 ? 40 : 42, offsettemp: 0,
         minflowtemp: 0, maxflowtemp: 45, baseflowtemp: 25, controlmode: 'weather compensated', roominfluence: 0, comforttemp: 21, ecotemp: 19, summertemp: 16,
         summermode: 'winter', heatoffdelay: 3, heatondelay: 3, nofrosttemp: 5 },
-      dhw: { mode: 'Eco+' },
+      dhw: { mode: 'Eco+', disinfecting: 'on', disinfectday: 'tu', disinfecttime: 120 },
       hc2: { seltemp: 21.5, currtemp: r1(hps.r2), mode: 'auto', targetflowtemp: 29 },
     },
     mixer: { hc2: { flowtemphc: r1(hps.mix), pumpstatus: onoff(circOn && !dhw), valvestatus: heat ? Math.round(55 + 20 * Math.sin(t / 15)) : 20, flowsettemp: 29 } },
