@@ -208,6 +208,12 @@ body[data-view=an] #editBtn{display:none}
 .thcard{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:8px;min-width:0}
 .thhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .thhead b{font-size:15px}
+/* Name kürzt sich, damit Badge und Temperatur immer in die Kachel passen */
+.thtitle{flex:1;min-width:0}
+.thname{display:flex;align-items:center;min-width:0}
+.thname b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thname .thlead,.thnow{flex:none}
+@media (max-width:640px){.thgrid{grid-template-columns:minmax(0,1fr)}}
 .thlead{margin-left:8px;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--chip-b);color:var(--sel)}
 .thnow{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap}
 .thnow .big{font-size:24px;font-weight:700;line-height:1}
@@ -1776,7 +1782,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.18.6';
+const UI_VERSION = '1.18.7';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3662,7 +3668,7 @@ function renderThermostats() {
       return `<tr><td>${n}</td><td class="src" title="${esc(x.ref)}"><span class="dim">${esc(x.source)}:</span> ${esc(x.item)}</td>`
         + `<td class="dim">${esc(x.state ?? '–')}</td><td><b>${val}</b></td><td><span class="thdot ${cls}" title="${esc(tip)}"></span>${ago(x.lastSeen, now)}</td></tr>`;
     }).join('');
-    return `<div class="thcard"><div class="thhead"><div><b>${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}`
+    return `<div class="thcard"><div class="thhead"><div class="thtitle"><div class="thname"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}</div>`
       + `<div class="sub">${[r.floor && r.floor.toUpperCase(), r.area != null ? fmt(r.area, 1) + ' m²' : null, r.circuit ? r.circuit.toUpperCase() : null, r.id].filter(Boolean).map(esc).join(' · ')}</div></div>`
       + `<div class="thnow"><span class="big">${t != null ? fmt(t, 1) + '°' : '–'}</span><span class="sub">Soll ${s != null ? fmt(s, 1) + '°' : '–'}</span>`
       + `${d != null ? `<span class="thdev ${d > 0.5 ? 'warm' : d < -0.5 ? 'cold' : 'ok'}">${d > 0 ? '+' : ''}${fmt(d, 1)} K</span>` : ''}</div></div>`
