@@ -384,6 +384,7 @@ async function writePackage(out, ctx, range, step) {
   }
   closeGap();
 
+  const kosten = ctx.tariff ? daily.map((d) => [d, ctx.tariff.dayCost(d.datum, d)]).filter(([, k]) => k) : [];
   const files = [
     ['README.md', 'Diese Beschreibung mit Datenwörterbuch'],
     ['anlage.json', 'Steckbrief, aktuelle Einstellungen, Heizkreise, Räume (ohne Zugangsdaten)'],
@@ -394,6 +395,7 @@ async function writePackage(out, ctx, range, step) {
     ['raeume.csv', 'Raumwerte im Langformat'],
     ['schaltprotokoll.csv', 'Schaltvorgänge mit abgeleiteter Ursache und Datengrundlage; auch Störungen und Start/Stopp der thermischen Desinfektion'],
     ['warmwasser.csv', 'Warmwasserladungen'],
+    ...(kosten.length ? [['stromkosten.csv', 'Stromverbrauch der Wärmepumpe, Preis und Kosten je Tag']] : []),
   ];
 
   /* README */
@@ -472,6 +474,10 @@ async function writePackage(out, ctx, range, step) {
       ['vorlauf_max_c', 'höchster Vorlauf während der Ladung', '°C'], ['waerme_kwh', 'Wärme (aus Leistung integriert, sonst Zähler)', 'kWh'],
       ['strom_kwh', 'Strom (aus Leistung integriert, sonst Zähler)', 'kWh'], ['arbeitszahl', 'Wärme / Strom', ''], ['heizstab_min', 'Minuten mit Heizstab', 'min'],
       ['starts', 'Starts des Erzeugers während der Ladung', 'Anzahl'], ['aussen_c', 'Außentemperatur zu Beginn', '°C']]),
+    ...(kosten.length ? ['', '### stromkosten.csv', '',
+      tbl(['Spalte', 'Bedeutung', 'Einheit'], [['datum', 'Kalendertag', ''], ['strom_kwh', 'Strom der Wärmepumpe (wie tageswerte.csv), ohne Haushaltsstrom', 'kWh'], ['preis_ct_kwh', 'Arbeitspreis', 'ct/kWh'], ['kosten_eur', 'Kosten ohne Grundgebühr', '€'],
+        ['preisquelle', 'rechnung = eingetragener Rechnungspreis, tibber = Monatsabrechnung laut Tibber, mittel = Mittel der Stundenpreise des Monats, mittel_korrigiert = dieses Mittel mit der Abweichung früherer Rechnungen, stunde/viertelstunde = Verbrauch × Preis je Stunde, tagesmittel, fest', ''],
+        ['vorlaeufig', '1 = Preis steht noch nicht endgültig fest', '']])] : []),
     '', '## Datenschutz', '',
     'Das Paket enthält keine IP-Adressen, Hostnamen, Zugangsdaten oder Tokens. Koordinaten sind auf zwei Nachkommastellen gerundet.', '',
   ].join('\n');
@@ -492,6 +498,7 @@ async function writePackage(out, ctx, range, step) {
       return { id: c.id, name: c.name || c.id, typ: c.type || null, gemischt: live ? live.mixed : c.mixed ?? null, erkannt: !!live, werte: c.values || {} };
     }),
     raeume: roomsExport,
+    zieltemperatur_c: ctx.config ? ctx.config.get().ziel : null,
     zuordnung_werte: mapping.values,
   };
   await zip.addFile('anlage.json', JSON.stringify(anlage, null, 2));
@@ -551,7 +558,10 @@ async function writePackage(out, ctx, range, step) {
   await zip.addFile('warmwasser.csv', csvLine(['start', 'ende', 'dauer_s', 'temp_vorher_c', 'temp_nachher_c', 'soll_c', 'vorlauf_max_c', 'waerme_kwh', 'strom_kwh', 'arbeitszahl', 'heizstab_min', 'starts', 'aussen_c'])
     + ctx.dhwLog().filter((e) => inRange(e.start)).map((e) => csvLine([isoLocal(e.start), isoLocal(e.end), e.dur, e.tStart, e.tEnd, e.set, e.maxFlow, e.heat, e.elec, e.cop, e.auxMin, e.starts, e.outdoor])).join(''));
 
+  if (kosten.length) await zip.addFile('stromkosten.csv', csvLine(['datum', 'strom_kwh', 'preis_ct_kwh', 'kosten_eur', 'preisquelle', 'vorlaeufig'])
+    + kosten.map(([d, k]) => csvLine([d.datum, d.strom_kwh, k.ct, k.eur, k.quelle, !!k.vorlaeufig])).join(''));
+
   await zip.finish();
 }
 
-module.exports = { DAILY_VERSION, createAnalysis, writePackage, computeDay, dailyDesc };
+module.exports = { settingAt, describe, DAILY_VERSION, createAnalysis, writePackage, computeDay, dailyDesc };

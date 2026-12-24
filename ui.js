@@ -3,7 +3,7 @@
  * Zustand der Oberfläche (config/ui.json): Einträge pro Seite, eingeklappte Karten, Parameter des Abgleichs.
  * Gilt für alle Geräte. Ohne Passwort änderbar, deshalb nur bekannte Schlüssel und kleine Werte.
  */
-const KEY = /^(pageSize|fold|hb)\.[\w-]{1,60}$/;
+const KEY = /^(pageSize|fold|hb|view)\.[\w-]{1,60}$/;
 const ok = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 2000);
 
 function createUi({ file, fs, path, log }) {

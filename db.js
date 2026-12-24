@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS konfiguration (
   id bigserial PRIMARY KEY, t timestamptz NOT NULL DEFAULT now(), art text NOT NULL, hash text NOT NULL, inhalt jsonb NOT NULL);
 COMMENT ON TABLE konfiguration IS 'Jeder Stand von Steckbrief, Räumen (ohne Zugangsdaten), Layout, Mapping, Einstellungen';
 CREATE INDEX IF NOT EXISTS konfiguration_art ON konfiguration (art, id DESC);
+CREATE TABLE IF NOT EXISTS strompreise (t timestamptz PRIMARY KEY, eur_kwh real NOT NULL);
+COMMENT ON TABLE strompreise IS 'Tibber-Preis je Stunde (Beginn t), brutto';
+CREATE TABLE IF NOT EXISTS meldungen (t timestamptz NOT NULL, art text NOT NULL, titel text, text text, wichtig boolean, PRIMARY KEY (t, art));
 CREATE TABLE IF NOT EXISTS oberflaeche (key text PRIMARY KEY, wert jsonb NOT NULL, geaendert timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS import_stand (tag text PRIMARY KEY, stand text NOT NULL);
 CREATE OR REPLACE VIEW verlauf_werte AS
@@ -56,11 +59,13 @@ const SQL = {
     FROM jsonb_array_elements($1::jsonb) x ON CONFLICT DO NOTHING`,
   settings: `INSERT INTO einstellungen (t, key, bezeichnung, alt, neu)
     SELECT ${TS("x->>'ts'")}, x->>'key', x->>'label', x->>'old', x->>'new' FROM jsonb_array_elements($1::jsonb) x ON CONFLICT DO NOTHING`,
+  notices: `INSERT INTO meldungen (t, art, titel, text, wichtig)
+    SELECT ${TS("x->>'ts'")}, x->>'art', x->>'titel', x->>'text', (x->>'wichtig')::boolean FROM jsonb_array_elements($1::jsonb) x ON CONFLICT DO NOTHING`,
   dhw: `INSERT INTO warmwasser SELECT ${TS("x->>'start'")}, ${TS("x->>'end'")}, (x->>'dur')::integer, (x->>'tStart')::real, (x->>'tEnd')::real, (x->>'tMax')::real,
     (x->>'set')::real, (x->>'maxFlow')::real, (x->>'heat')::real, (x->>'elec')::real, (x->>'cop')::real, (x->>'auxMin')::real, (x->>'starts')::integer,
     (x->>'outdoor')::real, COALESCE((x->>'disinfect')::boolean, false), x->>'gen' FROM jsonb_array_elements($1::jsonb) x ON CONFLICT DO NOTHING`,
 };
-const LOGS = [['events', 'schaltungen', 't', 'ts'], ['settings', 'einstellungen', 't', 'ts'], ['dhw', 'warmwasser', 'start', 'start']];
+const LOGS = [['events', 'schaltungen', 't', 'ts'], ['settings', 'einstellungen', 't', 'ts'], ['dhw', 'warmwasser', 'start', 'start'], ['notices', 'meldungen', 't', 'ts']];
 
 /**
  * sources: { events, settings, dhw } → () => alle Einträge (älteste zuerst)
@@ -77,9 +82,9 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
     max: 3, connectionTimeoutMillis: 8000, statement_timeout: 120000, query_timeout: 130000, application_name: 'ems-heizung' });
   pool.on('error', () => {});                          // Abbruch einer ruhenden Verbindung: fällt beim nächsten Schreiben auf
 
-  const queue = { minutes: [], raw: [], events: [], settings: [], dhw: [] };
+  const queue = { minutes: [], raw: [], events: [], settings: [], dhw: [], notices: [] };
   let online = false, syncing = false, busy = false, stopped = false, lastErr = '', since = null, timer = null, wait = 2000;
-  let notesHash = '', uiHash = '', lastSmall = 0, lastDay = null;
+  let notesHash = '', uiHash = '', priceHash = null, lastSmall = 0, lastDay = null;
   const confHash = {};
 
   async function insert(kind, rows, size = 300) {
@@ -141,6 +146,12 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
       await pool.query('UPDATE notizen SET geloescht = now() WHERE geloescht IS NULL AND NOT (id = ANY($1::text[]))', [notes.map((x) => x.id)]);
       notesHash = nh;
     }
+    const pr = sources.prices(priceHash === null ? 0 : Date.now() - 62 * 86400000), ph = J(pr.slice(-1500));
+    if (pr.length && ph !== priceHash) {
+      for (let i = 0; i < pr.length; i += 5000) await pool.query(`INSERT INTO strompreise SELECT ${TS('x->>0')}, (x->>1)::real FROM jsonb_array_elements($1::jsonb) x
+        ON CONFLICT (t) DO UPDATE SET eur_kwh = EXCLUDED.eur_kwh`, [J(pr.slice(i, i + 5000))]);
+    }
+    priceHash = ph;
     const ui = sources.ui(), uh = J(ui);
     if (uh !== uiHash) {
       await pool.query(`INSERT INTO oberflaeche SELECT key, value FROM jsonb_each($1::jsonb)
@@ -160,7 +171,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
 
   async function fullSync() {
     syncing = true;                                    // ab jetzt sammelt die Warteschlange mit, der Rest kommt aus den Dateien
-    for (const k of ['minutes', 'events', 'settings', 'dhw']) queue[k] = [];
+    for (const k of ['minutes', 'events', 'settings', 'dhw', 'notices']) queue[k] = [];
     const h = await syncHistory();
     let logs = 0;
     for (const [kind, table, col, tsKey] of LOGS) {
@@ -173,14 +184,14 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
       logs += (await c()) - before;
     }
     await unspill();
-    notesHash = ''; uiHash = ''; for (const k of Object.keys(confHash)) delete confHash[k];
+    notesHash = ''; uiHash = ''; priceHash = null; for (const k of Object.keys(confHash)) delete confHash[k];
     await syncSmall();
     await syncDaily();
     if (h.added || logs) log(`Datenbank: ${h.added} Minuten aus ${h.days} Tag(en) und ${logs} Protokolleinträge aus den Dateien nachgetragen.`);
   }
 
   async function drain() {
-    for (const kind of ['minutes', 'events', 'settings', 'dhw', 'raw']) {
+    for (const kind of ['minutes', 'events', 'settings', 'dhw', 'notices', 'raw']) {
       if (!queue[kind].length) continue;
       const rows = queue[kind].slice();
       await insert(kind, rows, kind === 'raw' ? 2000 : 300);
@@ -221,6 +232,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
     minute: (line) => { if (online || syncing) queue.minutes.push(line); },
     row: (kind, e) => { if (online || syncing) queue[kind].push(e); },
     raw: (rows) => { queue.raw.push(...rows); if (!online && !syncing && queue.raw.length > 500) spill(); },
+    connected: () => online || syncing,
     /** Notizen/Konfiguration geändert → beim nächsten Schritt schreiben */
     touch: () => { lastSmall = 0; },
     async status() {

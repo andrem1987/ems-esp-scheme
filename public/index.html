@@ -105,15 +105,10 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:550}
 .tabs{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--panel);border:1px solid var(--border);margin-left:6px}
 .tabs a{padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
 .tabs a.active{background:var(--panel-2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
-body[data-view=log] main > :not(.logcard):not(#err){display:none!important}
-body[data-view=plant] .logcard{display:none}
-body[data-view=log] #editBtn{display:none}
+main > .off{display:none!important}
+body:not([data-view=plant]) #editBtn{display:none}
 body[data-view=log] .logwrap{max-height:none}
-body[data-view=an] main > :not(.ancard):not(#err){display:none!important}
-body:not([data-view=an]) .ancard{display:none}
-body[data-view=an] #editBtn{display:none}
 .ancard{padding:14px 18px}
-.ancard + .ancard{margin-top:14px}
 .anbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0 4px}
 .anbar label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .anbar .inp{padding:6px 9px;font-size:13px;width:auto}
@@ -157,7 +152,7 @@ body[data-view=an] #editBtn{display:none}
 .hbpar select.inp{min-width:300px}.hbpar input.inp{width:110px}
 .hbpar .fld span{text-align:left}
 .coldtxt{color:#3b82f6}.oktxt{color:var(--ok)}
-.fccard{padding:14px 18px;margin-top:14px}
+.fccard{padding:14px 18px}
 .fcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:10px}
 .fctile{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:9px;min-width:0}
 .fchead{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -310,7 +305,56 @@ body[data-view=an] #editBtn{display:none}
   .rmform,.rmform.src{grid-template-columns:repeat(2,minmax(0,1fr))}.rmform.src .vf:last-child,.rmform:not(.src) .vf:last-child{grid-column:1/-1}
   .flhead{flex-wrap:wrap}.flhead .sub{margin-left:0;text-align:left}
 }
+/* Diagramme */
+:root{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}
+:root[data-theme=light]{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647}
+@media (prefers-color-scheme: light){:root:not([data-theme=dark]){--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647}}
+.chbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 4px}
+.chmove{display:flex;gap:4px}.chmove .iconbtn{height:30px;min-width:32px;font-size:17px}
+.chsel{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}.chsel .inp{width:auto;padding:5px 8px;font-size:13px}
+.chlegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 2px;font-size:12.5px;color:var(--muted)}
+.chlegend span{display:inline-flex;align-items:center;gap:6px}
+.chlegend i{width:14px;height:3px;border-radius:2px;flex:none}.chlegend i.box{height:10px;width:10px;border-radius:3px}.chlegend i.dot{height:8px;width:8px;border-radius:50%}
+.chlegend button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:0 2px;line-height:1}
+.chart{position:relative;min-height:40px}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart .g{stroke:var(--border);stroke-width:1}.chart .ax{stroke:var(--chip-b);stroke-width:1}
+.chart .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .un{font-weight:650}
+.chart .mk{stroke:var(--faint);stroke-width:1;stroke-dasharray:2 3}
+.chart .hair{stroke:var(--muted);stroke-width:1;opacity:0}
+.chart .hd{stroke:var(--panel);stroke-width:2;opacity:0}
+.chart .empty{padding:34px 0;text-align:center;color:var(--muted);font-size:13px}
+.chtip{position:absolute;top:0;left:0;pointer-events:none;background:var(--panel);border:1px solid var(--chip-b);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12.5px;opacity:0;z-index:5;max-width:280px}
+.chtip b{display:block;margin-bottom:3px}.chtip div{display:flex;align-items:center;gap:7px;white-space:nowrap}.chtip div span{overflow:hidden;text-overflow:ellipsis;color:var(--muted)}.chtip div em{font-style:normal;font-weight:650;margin-left:auto;padding-left:10px}
+.chtip i{width:9px;height:9px;border-radius:3px;flex:none}.chtip .n{white-space:normal;color:var(--muted);margin-top:4px}
+.chmark{display:inline-flex;align-items:center;gap:7px;margin-top:8px;cursor:pointer}
+#chKeys{max-height:300px;overflow:auto;margin-top:8px}
+#chKeys h4{margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#chKeys .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 12px}
+#chKeys label{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0;cursor:pointer;min-width:0}#chKeys label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Heizkurve */
+.hkgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:20px;margin-top:6px}
+.hkziel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:10px 0 12px}.hkziel .inp{width:74px;padding:6px 8px;font-size:13px}
+.hkbig{border:1px solid var(--border);border-radius:12px;background:var(--panel-2);padding:14px 16px}
+.hkbig .l{font-size:12.5px;color:var(--muted)}.hkbig .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.25}.hkbig .v small{font-size:14px;color:var(--muted);font-weight:550}
+.hkbig p{margin:6px 0 0;font-size:13.5px;line-height:1.45}
+.hkfacts{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:12px 0;font-size:12.5px;color:var(--muted)}.hkfacts b{float:right;color:var(--text);font-weight:600}
+.hints{margin:10px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted);line-height:1.45}.hints li{margin:4px 0}
+.vgv{flex:none;font-weight:650;white-space:nowrap}.vgc{margin-top:8px}.vgc .rmbody{padding-top:8px}
+.vgdelta{display:inline-block;min-width:52px;font-weight:650}.vgdelta.good{color:var(--ok)}.vgdelta.bad{color:#f97316}
+.vgt td{padding:6px}.vgt td:first-child,.vgt th:first-child{font-family:inherit;text-align:left;color:var(--muted);word-break:normal}.vgt td,.vgt th{text-align:right}.vgt th{font-size:12px;color:var(--muted);font-weight:600;padding:4px 6px}
+/* Meldungen und Strompreis */
+.norules{display:flex;flex-direction:column}
+.norule{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.norule .sw{min-width:210px}.norule .txt{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.norule .inp{width:70px;padding:5px 7px;font-size:13px}
+.info{border:1px solid var(--border);background:var(--panel-2);border-radius:10px;padding:10px 13px;font-size:13px;margin:10px 0}
+.info a{color:var(--sel)}
+.prtbl .inp{width:92px;padding:5px 8px;font-size:13px;text-align:right}
 .logcard{padding:14px 18px}
+@media (max-width:900px){.hkgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.bar .tabs{order:10;width:100%;margin-left:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.bar .tabs::-webkit-scrollbar{display:none}.bar .tabs a{flex:1 0 auto;text-align:center;white-space:nowrap}}
 .loghead{display:flex;align-items:center;gap:8px}
 .loghead h3{margin:0;font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
 .loghead a.iconbtn{text-decoration:none}
@@ -325,7 +369,6 @@ body[data-view=an] #editBtn{display:none}
 .logtable td:first-child{font-family:inherit;color:var(--text)}
 .logtable tr.running td{color:var(--text);font-weight:650}
 .logtable .dim{color:var(--muted);font-weight:400}
-.logcard + .logcard{margin-top:14px}
 .evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
 .evfilter button{font:inherit;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}
 .evfilter button.on{background:var(--panel-2);color:var(--text);border-color:var(--chip-b)}
@@ -379,7 +422,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.bar{padding:10px 14px;gap:10px}main{padding:12px;gap:12px}.kpi{padding:12px;gap:10px}.kpi .ic{width:32px;height:32px}.kpi .v{font-size:22px}
-  .schema{padding:4px}.sub{display:none}.zoombtn{display:inline-block}.legend{gap:6px 14px}
+  .schema{padding:4px}header .sub,.conn b{display:none}.zoombtn{display:inline-block}.legend{gap:6px 14px}
   .lbltxt{display:none}}
 
 /* SVG */
@@ -487,8 +530,12 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div><h1 id="title">Heizungsanlage</h1><div class="sub" id="age">–</div></div>
     <nav class="tabs" aria-label="Ansicht">
       <a href="#" data-view="plant">Anlage</a>
+      <a href="#verlauf" data-view="verlauf">Verlauf</a>
+      <a href="#heizkurve" data-view="heizkurve">Heizkurve</a>
+      <a href="#raeume" data-view="raeume">Räume</a>
+      <a href="#energie" data-view="energie">Energie</a>
       <a href="#protokoll" data-view="log">Protokoll</a>
-      <a href="#analyse" data-view="an">Analyse</a>
+      <a href="#einstellungen" data-view="einst">Einstellungen</a>
     </nav>
     <span class="spacer"></span>
     <span id="phase" class="status"><i></i><span>–</span></span>
@@ -502,7 +549,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   <div id="err" class="err" hidden></div>
   <div id="notice" class="notice" hidden></div>
 
-  <section class="card schema" id="schema">
+  <section class="card schema" id="schema" data-v="plant">
     <div class="toolbar">
       <select id="addSel" title="Element hinzufügen"><option value="">+ Element</option></select>
       <button class="iconbtn" id="connBtn" title="Zwei Anschlüsse nacheinander antippen">Verbinden</button>
@@ -539,9 +586,9 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     </div>
   </section>
 
-  <section class="details" id="details"></section>
+  <section class="details" id="details" data-v="plant"></section>
 
-  <section class="card fccard" id="fcCard" hidden>
+  <section class="card fccard" id="fcCard" data-v="plant" hidden>
     <div class="loghead"><h3>Schaltprognose</h3><span class="sub" id="fcInfo"></span></div>
     <div class="fcleg">
       <span><i style="background:rgba(59,130,246,.35)"></i>schaltet hier ein</span>
@@ -553,81 +600,64 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="fcgrid" id="fcGrid"></div>
   </section>
 
-
-  <section class="card logcard" id="evLogCard">
-    <div class="loghead">
-      <h3>Schaltprotokoll</h3>
-      <span class="sub" id="evInfo"></span>
-      <span class="spacer"></span>
-      <a class="iconbtn" id="evCsv" href="api/logs/events.csv" download>CSV</a>
-      <button class="iconbtn danger" id="evClear" type="button">Leeren</button>
-    </div>
-    <p class="evnote">Jeder Schaltvorgang mit der Ursache, die sich aus den Messwerten ableiten lässt, und den Werten zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung – die Ursache ist eine Auswertung dieser Daten.</p>
-    <div class="evfilter" id="evFilter"></div>
-    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
-      <th>Zeit</th><th class="l">Komponente</th><th class="l">Aktion</th><th class="l">Ursache (abgeleitet)</th><th class="l">Datengrundlage zum Schaltzeitpunkt</th>
-    </tr></thead><tbody id="evBody"></tbody></table></div>
-    <div class="pager" id="evPager"></div>
-    <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
-  </section>
-
-  <section class="card logcard" id="setLogCard">
-    <div class="loghead">
-      <h3>Einstellungsänderungen</h3>
-      <span class="sub" id="setInfo"></span>
-    </div>
-    <p class="evnote">Jede Änderung an Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser …) mit altem und neuem Wert. Ein Wert gilt als geändert, wenn er zwei Abfragen lang gleich bleibt.</p>
-    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
-      <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
-    </tr></thead><tbody id="setBody"></tbody></table></div>
-    <div class="pager" id="setPager"></div>
-    <div class="sub" id="setEmpty" style="padding:8px 2px"></div>
-  </section>
-
-  <section class="card logcard" id="dhwLogCard">
-    <div class="loghead">
-      <h3>Warmwasser-Protokoll</h3>
-      <span class="sub" id="dhwInfo"></span>
-      <span class="spacer"></span>
-      <a class="iconbtn" id="dhwCsv" href="api/logs/dhw.csv" download>CSV</a>
-      <button class="iconbtn danger" id="dhwClear" type="button">Leeren</button>
-    </div>
-    <div class="logsum" id="dhwSum"></div>
-    <div class="logwrap"><table class="num logtable"><thead><tr>
-      <th>Start</th><th>Dauer</th><th>Speicher</th><th>Soll</th><th>VL max</th><th>Wärme</th><th>Strom</th><th>AZ</th><th>Heizstab</th><th>Starts</th><th>Außen</th>
-    </tr></thead><tbody id="dhwBody"></tbody></table></div>
-    <div class="pager" id="dhwPager"></div>
-    <div class="sub" id="dhwEmpty" style="padding:8px 2px"></div>
-  </section>
-
-  <details class="card raw" id="rawBox">
+  <details class="card raw" id="rawBox" data-v="plant">
     <summary>Rohdaten von EMS-ESP <span id="rawCount"></span></summary>
     <input id="rawFilter" class="inp" placeholder="Filtern, z. B. flowtemp oder hc1" autocomplete="off">
     <div class="rawwrap"><table class="num"><tbody id="rawBody"></tbody></table></div>
   </details>
-  <!-- ======================= Analyse ======================= -->
-  <section class="card ancard" id="anHead">
-    <div class="loghead"><h3>Analyse</h3><span class="sub" id="anInfo"></span></div>
-    <p class="evnote">Die App zeichnet laufend einen Minutenverlauf auf. Hier wählst du einen Zeitraum, prüfst die Datenlage und lädst alles als Analyse-Paket (ZIP) herunter – zum Auswerten der Heizkurve, des Heizstabs, des Taktens und des Warmwassers, selbst oder mit einem KI-Assistenten.</p>
-    <div class="anbar">
+
+  <section class="card ancard" id="chCard" data-v="verlauf">
+    <div class="loghead"><h3>Verlauf</h3><span class="sub" id="chInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="chCsv">CSV</button></div>
+    <div class="chbar">
+      <div class="anquick" id="chLen"><button type="button" data-d="1">24 h</button><button type="button" data-d="7">7 Tage</button><button type="button" data-d="30">30 Tage</button><button type="button" data-d="365">1 Jahr</button><button type="button" data-d="all">Alles</button></div>
+      <div class="chmove"><button class="iconbtn" type="button" id="chPrev" title="Früher" aria-label="Früher">‹</button><button class="iconbtn" type="button" id="chNext" title="Später" aria-label="Später">›</button></div>
+      <label class="chsel">Vorlage <select class="inp" id="chPreset"></select></label>
+    </div>
+    <details class="soft" id="chPick"><summary>Werte wählen<span class="sub" id="chPickInfo"></span></summary><div class="in">
+      <input class="inp" id="chFilter" placeholder="Suchen, z. B. Vorlauf oder Esszimmer" autocomplete="off"><div id="chKeys"></div></div></details>
+    <div class="chlegend" id="chLegend"></div>
+    <div class="chart" id="chPlot"></div>
+    <label class="sub chmark"><input type="checkbox" id="chMarks" checked> Einstellungsänderungen und Notizen einblenden</label>
+  </section>
+
+  <section class="card ancard" id="anHead" data-v="verlauf">
+    <div class="loghead"><h3>Analyse-Paket</h3><span class="sub" id="anInfo"></span></div>
+    <p class="evnote">Alle Daten eines Zeitraums als ZIP, zum Auswerten in einer Tabelle oder mit einem KI-Assistenten.</p>
+    <div data-slot="verlauf">
+    <div class="anbar" id="anBar">
       <label>Von <input class="inp" type="date" id="anFrom"></label>
       <label>Bis <input class="inp" type="date" id="anTo"></label>
       <div class="anquick" id="anQuick"><button type="button" data-d="7">7 Tage</button><button type="button" data-d="30">30 Tage</button><button type="button" data-d="90">90 Tage</button></div>
-      <label>Raster <select class="inp" id="anStep"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select></label>
-      <a class="iconbtn primary" id="anDl" href="#" download>Analyse-Paket herunterladen</a>
     </div>
+    </div>
+    <div class="anbar"><label>Raster <select class="inp" id="anStep"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select></label>
+      <a class="iconbtn primary" id="anDl" href="#" download>Analyse-Paket herunterladen</a></div>
     <div class="sub" id="anStepHint"></div>
   </section>
 
-  <section class="card ancard" id="anCov">
+  <section class="card ancard" id="anCov" data-v="verlauf">
     <div class="loghead"><h3>Datenlage</h3></div>
     <div class="logsum" id="anCovBox"></div>
     <div class="sub" id="anCovWarn"></div>
     <div class="sub" id="anDb" hidden></div>
   </section>
 
-  <section class="card ancard" id="anTh" hidden>
+  <section class="card ancard" id="hkCard" data-v="heizkurve">
+    <div class="loghead"><h3>Heizkurven-Assistent</h3><span class="sub" id="hkInfo"></span></div>
+    <div class="hkgrid"><div><div class="chlegend" id="hkLegend"></div><div class="chart" id="hkPlot"></div></div>
+      <div class="hkside"><form class="hkziel" id="hkZiel"><span>Ziel im Führungsraum</span><input class="inp" id="hkMin" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur von"><span>bis</span><input class="inp" id="hkMax" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur bis"><span>°C</span><button class="iconbtn" type="submit" id="hkSave" hidden>Speichern</button></form>
+        <div id="hkOut"></div></div></div>
+  </section>
+
+  <section class="card ancard" id="vgCard" data-v="heizkurve">
+    <div class="loghead"><h3>Vorher / Nachher</h3><span class="sub" id="vgInfo"></span></div>
+    <p class="evnote">Jede Einstellungsänderung mit bis zu 7 Tagen davor und danach. Verbrauch „je Kelvin“ ist um die Außentemperatur bereinigt (Tagesverbrauch geteilt durch 20 °C minus Außentemperatur) und deshalb am besten vergleichbar. Bei Heizungsänderungen zählen die ersten 12 Stunden nicht mit.</p>
+    <div id="vgBody"></div><div class="pager" id="vgPager"></div>
+  </section>
+
+  <section class="card ancard" id="anTh" data-v="raeume" hidden>
     <div class="loghead"><h3>Thermostate</h3><span class="sub" id="anThInfo"></span></div>
+    <div data-slot="raeume"></div>
     <div class="thlegend">
       <div class="lgrp"><span class="lt">Verlauf 24 h</span>
         <span class="li"><svg width="22" height="10"><path d="M1 5h20" stroke="#f97316" stroke-width="2"/></svg>Ist</span>
@@ -647,7 +677,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="thgrid" id="anThGrid"></div>
   </section>
 
-  <section class="card ancard" id="anHb" hidden>
+  <section class="card ancard" id="anHb" data-v="raeume" hidden>
     <div class="loghead"><h3>Hydraulischer Abgleich – Richtwerte</h3><span class="sub" id="anHbInfo"></span><span class="spacer"></span>
       <button class="iconbtn" id="anHbSave" type="button" hidden>Raumangaben speichern</button></div>
     <div class="hbkpi" id="anHbKpi"></div>
@@ -658,15 +688,34 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div id="anHbBody"></div>
   </section>
 
-  <section class="card ancard" id="anDaily">
+  <section class="card ancard" id="enCard" data-v="energie">
+    <div class="loghead"><h3>Stromkosten und Arbeitszahl</h3><span class="sub" id="enInfo"></span></div>
+    <div class="hbkpi" id="enKpi"></div>
+    <div id="enWarn"></div>
+    <div class="chbar"><div class="anquick" id="enUnit"><button type="button" data-u="kosten">Kosten</button><button type="button" data-u="strom">Strom</button><button type="button" data-u="az">Arbeitszahl</button></div>
+      <div class="anquick" id="enRes"><button type="button" data-r="monat">Monate</button><button type="button" data-r="tag">Tage</button></div></div>
+    <div class="chlegend" id="enLegend"></div><div class="chart" id="enPlot"></div>
+    <div class="logwrap"><table class="num logtable"><thead id="enHead"></thead><tbody id="enBody"></tbody></table></div><div class="pager" id="enPager"></div>
+    <p class="evnote" id="enNote"></p>
+  </section>
+
+  <section class="card ancard" id="soCard" data-v="energie" hidden>
+    <div class="loghead"><h3>Solekreis</h3><span class="sub" id="soInfo"></span></div>
+    <div class="hbkpi" id="soKpi"></div>
+    <div class="chlegend" id="soLegend"></div><div class="chart" id="soPlot"></div>
+    <p class="evnote">Tagesmittel, nur aus Zeiten mit laufendem Verdichter (ab 5 Minuten Laufzeit). Über den Winter sinkt die Soletemperatur, im Sommer sollte sie sich erholen. Wichtig ist der Vergleich gleicher Monate über mehrere Jahre: Fallen die Werte von Jahr zu Jahr, wird dem Erdreich mehr Wärme entzogen, als nachkommt.</p>
+  </section>
+
+  <section class="card ancard" id="anDaily" data-v="energie">
     <div class="loghead"><h3>Tageswerte</h3><span class="sub" id="anDailyInfo"></span></div>
+    <div data-slot="energie"></div>
     <div class="ancharts"><div><div class="sub">Arbeitszahl über Außentemperatur</div><svg id="anChartCop" viewBox="0 0 420 240"></svg></div>
       <div><div class="sub">Starts je Tag über Außentemperatur</div><svg id="anChartStarts" viewBox="0 0 420 240"></svg></div></div>
     <div class="logwrap"><table class="num logtable"><thead id="anDailyHead"></thead><tbody id="anDailyBody"></tbody></table></div>
     <div class="pager" id="anDailyPager"></div>
   </section>
 
-  <section class="card ancard" id="anNotes">
+  <section class="card ancard" id="anNotes" data-v="log">
     <div class="loghead"><h3>Notizen</h3><span class="sub">z. B. „Auslegung 42 → 40“, „Urlaub bis 6.1.“, „Kaminofen an“</span></div>
     <form class="annote" id="anNoteForm">
       <input class="inp" type="datetime-local" id="anNoteTs">
@@ -676,12 +725,59 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div id="anNoteList"></div>
   </section>
 
-  <section class="card ancard" id="anProfile">
-    <div class="loghead"><h3>Steckbrief der Anlage</h3><span class="spacer"></span><button class="iconbtn" type="button" id="anProfSave">Speichern</button></div>
-    <form class="anform" id="anProfForm" onsubmit="return false"></form>
+  <section class="card logcard" id="noLogCard" data-v="log">
+    <div class="loghead"><h3>Meldungen</h3><span class="sub" id="noInfo"></span></div>
+    <div class="logwrap"><table class="num logtable evtable"><thead><tr><th>Zeit</th><th class="l">Meldung</th><th class="l">Text</th><th class="l">Gesendet über</th></tr></thead><tbody id="noBody"></tbody></table></div>
+    <div class="pager" id="noPager"></div><div class="sub" id="noEmpty" style="padding:8px 2px"></div>
   </section>
 
-  <section class="card ancard" id="anRooms">
+  <section class="card logcard" id="evLogCard" data-v="log">
+    <div class="loghead">
+      <h3>Schaltprotokoll</h3>
+      <span class="sub" id="evInfo"></span>
+      <span class="spacer"></span>
+      <a class="iconbtn" id="evCsv" href="api/logs/events.csv" download>CSV</a>
+      <button class="iconbtn danger" id="evClear" type="button">Leeren</button>
+    </div>
+    <p class="evnote">Jeder Schaltvorgang mit der Ursache, die sich aus den Messwerten ableiten lässt, und den Werten zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung – die Ursache ist eine Auswertung dieser Daten.</p>
+    <div class="evfilter" id="evFilter"></div>
+    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
+      <th>Zeit</th><th class="l">Komponente</th><th class="l">Aktion</th><th class="l">Ursache (abgeleitet)</th><th class="l">Datengrundlage zum Schaltzeitpunkt</th>
+    </tr></thead><tbody id="evBody"></tbody></table></div>
+    <div class="pager" id="evPager"></div>
+    <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
+  </section>
+
+  <section class="card logcard" id="setLogCard" data-v="log">
+    <div class="loghead">
+      <h3>Einstellungsänderungen</h3>
+      <span class="sub" id="setInfo"></span>
+    </div>
+    <p class="evnote">Jede Änderung an Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser …) mit altem und neuem Wert. Ein Wert gilt als geändert, wenn er zwei Abfragen lang gleich bleibt.</p>
+    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
+      <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
+    </tr></thead><tbody id="setBody"></tbody></table></div>
+    <div class="pager" id="setPager"></div>
+    <div class="sub" id="setEmpty" style="padding:8px 2px"></div>
+  </section>
+
+  <section class="card logcard" id="dhwLogCard" data-v="log">
+    <div class="loghead">
+      <h3>Warmwasser-Protokoll</h3>
+      <span class="sub" id="dhwInfo"></span>
+      <span class="spacer"></span>
+      <a class="iconbtn" id="dhwCsv" href="api/logs/dhw.csv" download>CSV</a>
+      <button class="iconbtn danger" id="dhwClear" type="button">Leeren</button>
+    </div>
+    <div class="logsum" id="dhwSum"></div>
+    <div class="logwrap"><table class="num logtable"><thead><tr>
+      <th>Start</th><th>Dauer</th><th>Speicher</th><th>Soll</th><th>VL max</th><th>Wärme</th><th>Strom</th><th>AZ</th><th>Heizstab</th><th>Starts</th><th>Außen</th>
+    </tr></thead><tbody id="dhwBody"></tbody></table></div>
+    <div class="pager" id="dhwPager"></div>
+    <div class="sub" id="dhwEmpty" style="padding:8px 2px"></div>
+  </section>
+
+  <section class="card ancard" id="anRooms" data-v="einst">
     <div class="loghead"><h3>Räume</h3><span class="sub" id="anRoomsInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="anRoomAdd">Raum hinzufügen</button><button class="iconbtn" type="button" id="anRoomsSave">Speichern</button></div>
     <details class="soft" id="anOhBox"><summary>Verbindung zu openHAB<span class="sub" id="anOhInfo"></span></summary><div class="in">
       <div class="rmform src">
@@ -690,6 +786,23 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       </div>
       <p class="evnote" style="margin-top:10px">Schreibweise der Quellen in den Räumen: <code>openhab:Item</code> (oder nur der Item-Name), <code>ems:thermostat.hc1.currtemp</code>, <code>push:Name</code> (per <code>POST /api/ingest</code>).</p></div></details>
     <div id="anRoomBody"></div>
+  </section>
+
+  <section class="card ancard" id="stCard" data-v="einst">
+    <div class="loghead"><h3>Strompreis</h3><span class="sub" id="stInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="stSave">Speichern</button></div>
+    <div class="rmform" id="stForm"></div>
+    <div id="stMonths"></div>
+  </section>
+
+  <section class="card ancard" id="noCard" data-v="einst">
+    <div class="loghead"><h3>Benachrichtigungen</h3><span class="sub" id="noCfgInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="noTest">Test senden</button><button class="iconbtn" type="button" id="noSave">Speichern</button></div>
+    <div class="flhead"><b>Wann melden</b></div><div class="norules" id="noRules"></div>
+    <div class="flhead"><b>Wohin senden</b></div><div class="rmlist" id="noCh"></div>
+  </section>
+
+  <section class="card ancard" id="anProfile" data-v="einst">
+    <div class="loghead"><h3>Steckbrief der Anlage</h3><span class="spacer"></span><button class="iconbtn" type="button" id="anProfSave">Speichern</button></div>
+    <form class="anform" id="anProfForm" onsubmit="return false"></form>
   </section>
 </main>
 <aside class="card props" id="props"></aside>
@@ -1903,7 +2016,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '1.20.0';
+const UI_VERSION = '2.0.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3569,6 +3682,7 @@ function renderSettingsLog() {
 function onStateForLog(s) {
   if (!s.local && s.settingsRev !== setRev) { setRev = s.settingsRev; if (document.body.dataset.view === 'log') loadSettingsLog(); }
   if (s.local) { trackLocalDhw(s); $('evCsv').hidden = true; renderEvents(); return; }
+  if (s.noticeRev !== noRev) { noRev = s.noticeRev; if (document.body.dataset.view === 'log') loadNotices(); }
   if (s.eventsRev !== evRev) { evRev = s.eventsRev; if (document.body.dataset.view === 'log' || !evEntries.length) loadEvents(); }
   dhwCurrent = s.dhwCurrent || null;
   if (s.dhwLogRev !== dhwRev) { dhwRev = s.dhwLogRev; loadDhwLog(); } else renderDhwLog();
@@ -3655,11 +3769,11 @@ async function anOpen() {
     $('anInfo').textContent = '· nur mit laufendem Server verfügbar (nicht in der Browser-Vorschau)';
     return;
   }
-  if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadNotes(); loadProfile(); loadRoomsCfg(); }
+  if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadProfile(); loadRoomsCfg(); }
   else loadAnalysis();
   loadThermostats(true);
   clearInterval(thTimer);
-  thTimer = setInterval(() => { if (document.body.dataset.view === 'an') loadThermostats(); else clearInterval(thTimer); }, 30000);
+  thTimer = setInterval(() => { if (['raeume', 'einst'].includes(document.body.dataset.view)) loadThermostats(); else clearInterval(thTimer); }, 30000);
 }
 
 let anReq = 0;
@@ -3733,7 +3847,7 @@ function scatter(id, pts, cls, dec) {
   let [x0, x1] = nice(Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])));
   let [y0, y1] = nice(Math.min(0, ...p.map((q) => q[1])), Math.max(...p.map((q) => q[1])));
   const sx = (x) => L + (x - x0) / (x1 - x0) * (W - L - R), sy = (y) => H - B - (y - y0) / (y1 - y0) * (H - B - T);
-  const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const s = [1, 2, 5, 10].map((m) => m * st).find((m) => (b - a) / m <= n) || st * 10; const out = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) out.push(Math.round(v * 1e6) / 1e6); return out; };
+  const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const s = [1, 2, 5, 10].map((m) => m * st).find((m) => (b - a) / m <= n) || st * 10; const out = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) out.push(Math.round(v * 1e6) / 1e6 || 0); return out; };
   let h = `<line class="ax" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
   const xt = ticks(x0, x1, 6), xd = xt.length > 1 && Math.abs(xt[1] - xt[0]) < 1 ? 1 : 0;
   for (const v of xt) h += `<line class="ax" x1="${sx(v)}" y1="${H - B}" x2="${sx(v)}" y2="${H - B + 4}"/><text class="tk" x="${sx(v)}" y="${H - B + 15}" text-anchor="middle">${fmt(v, xd)}</text>`;
@@ -3750,7 +3864,7 @@ const TST = { ok: ['ok', 'empfangen'], fehlt: ['bad', 'Item nicht gefunden'], qu
 let thHist = null, thHistAt = 0, thTimer = null;
 const ago = (ts, now) => { if (!ts) return '–'; const s = Math.max(0, Math.round((now - ts) / 1000)); return s < 90 ? `vor ${s} s` : s < 5400 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; };
 async function loadThermostats(force) {
-  if (dhwLocal || document.body.dataset.view !== 'an') return;
+  if (dhwLocal || !['raeume', 'einst'].includes(document.body.dataset.view)) return;
   try { AN.rooms = await (await fetch('api/rooms', { cache: 'no-store' })).json(); } catch (_) { return; }
   const det = AN.rooms.details || [];
   if (det.length && (force || Date.now() - thHistAt > 300000)) {
@@ -4166,19 +4280,451 @@ $('anRoomsSave').addEventListener('click', async () => {
   setRmDirty(false); toast('Räume gespeichert'); setTimeout(() => { loadRoomsCfg(); loadThermostats(true); }, 1500);
 });
 
-/* Ansichten: Anlage / Protokoll (per Adresse #protokoll direkt aufrufbar) */
-function setView() {
-  const v = /^#protokoll/i.test(location.hash) ? 'log' : /^#analyse/i.test(location.hash) ? 'an' : 'plant';
-  if (v !== 'plant' && editing) cancelEdit();
+/* ---------------------------------------------------------------- Liniendiagramm
+   Je Einheit ein eigenes Feld mit gemeinsamer Zeitachse und Fadenkreuz.
+   d: { from, to, step, t: [ms], series: [{ label, unit, c: 1–8, v, min, max, dec }], marks: [{ t, label }] } */
+const niceTicks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))), q = [1, 2, 5, 10].map((m) => m * st).find((m) => (b - a) / m <= n) || st * 10, o = []; for (let v = Math.ceil(a / q - 1e-9) * q; v <= b + q * 1e-6; v += q) o.push(Math.round(v * 1e6) / 1e6 || 0); return o; };
+const tickDec = (t) => (t.length > 1 ? Math.min(2, Math.max(0, -Math.floor(Math.log10(Math.abs(t[1] - t[0])) + 1e-9))) : 0);
+function timeTicks(from, to, W) {
+  const H = 3600000, D = 24 * H, max = Math.max(3, Math.floor(W / 74)), span = to - from, out = [];
+  const steps = [H, 2 * H, 3 * H, 6 * H, 12 * H].find((x) => span / x <= Math.floor(W / 54));
+  const d = new Date(from);
+  if (steps) { d.setMinutes(0, 0, 0); d.setHours(Math.ceil(d.getHours() / (steps / H)) * (steps / H)); for (let g = 0; d < to && g < 200; g++) { if (d >= from) out.push([+d, d.getHours() === 0 ? d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : `${d.getHours()}:00`]); d.setHours(d.getHours() + steps / H); } return out; }
+  const days = [1, 2, 7, 14].find((x) => span / D / x <= max);
+  d.setHours(0, 0, 0, 0);
+  if (days) { for (let g = 0; d < to && g < 200; g++) { if (d >= from) out.push([+d, d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })]); d.setDate(d.getDate() + days); } return out; }
+  const mon = [1, 2, 3, 6, 12, 24].find((x) => span / D / 30.4 / x <= max) || 60;
+  d.setDate(1); d.setMonth(Math.floor(d.getMonth() / Math.min(12, mon)) * Math.min(12, mon));
+  for (let g = 0; d < to && g < 200; g++) { if (d >= from) out.push([+d, d.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' })]); d.setMonth(d.getMonth() + mon); }
+  return out;
+}
+const REDRAW = new Map();
+let rdT; window.addEventListener('resize', () => { clearTimeout(rdT); rdT = setTimeout(() => { for (const [h, f] of REDRAW) if (h.offsetParent) f(); }, 150); });
+function lineChart(host, d, opt = {}) {
+  REDRAW.set(host, () => lineChart(host, d, opt));
+  const W = host.clientWidth; if (!W) return;
+  const has = d.series.some((x) => x.v.some((y) => y != null));
+  if (!has) { host.innerHTML = `<div class="empty">${esc(opt.empty || 'Für diesen Zeitraum gibt es keine Daten.')}</div>`; return; }
+  const units = [...new Set(d.series.filter((x) => x.v.some((y) => y != null)).map((x) => x.unit))];
+  const L0 = 44, R0 = 12, T0 = 20, PH = opt.height || (units.length === 1 ? 260 : units.length === 2 ? 190 : 140), GAP = 26, B0 = 22, H = units.length * (PH + GAP) + B0;
+  const X = (t) => L0 + (t - d.from) / (d.to - d.from) * (W - L0 - R0), gapMs = Math.max(d.step * 2600, 60000);
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.series.map((x) => x.label).join(', '))}">`;
+  const tt = timeTicks(d.from, d.to, W - L0 - R0), panels = [];
+  units.forEach((u, i) => {
+    const ser = d.series.filter((x) => x.unit === u), y1 = T0 + i * (PH + GAP), y0 = y1 + PH - 8, vals = [];
+    const band = ser.length <= 2 && d.step >= 900;
+    for (const x of ser) x.v.forEach((y, j) => { if (y == null) return; vals.push(y); if (band && x.min && x.min[j] != null) vals.push(x.min[j], x.max[j]); });
+    let lo = Infinity, hi = -Infinity; for (const y of vals) { if (y < lo) lo = y; if (y > hi) hi = y; }
+    if (u === '%' && lo >= 0 && hi <= 100) { lo = 0; hi = 100; } else { const m = (hi - lo) * 0.06 || 0.5; lo -= m; hi += m; }
+    const Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - y1), yt = niceTicks(lo, hi, Math.max(3, Math.round(PH / 48))), dec = tickDec(yt);
+    for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${L0 - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${fmt(v, dec)}</text>`;
+    h += `<text class="un" x="${L0 - 7}" y="${y1 - 8}" text-anchor="end">${esc(u || '–')}</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>`;
+    for (const m of d.marks || []) if (m.t >= d.from && m.t <= d.to) h += `<line class="mk" x1="${X(m.t).toFixed(1)}" x2="${X(m.t).toFixed(1)}" y1="${y1}" y2="${y0}"/>`;
+    for (const x of ser) {
+      let p = '', up = '', dn = [], prev = null, bands = '';
+      const close = () => { if (dn.length > 1) bands += `<path d="${up}${dn.reverse().join('')}Z" fill="var(--c${x.c})" opacity=".13"/>`; up = ''; dn = []; };
+      x.v.forEach((y, j) => {
+        if (y == null) return;
+        const t = d.t[j], nx = X(t).toFixed(1), cut = prev == null || t - prev > gapMs;
+        p += `${cut ? 'M' : 'L'}${nx},${Y(y).toFixed(1)}`; if (cut) { p += 'h.01'; close(); }
+        if (band && x.min && x.min[j] != null) { up += `${up ? 'L' : 'M'}${nx},${Y(x.max[j]).toFixed(1)}`; dn.push(`L${nx},${Y(x.min[j]).toFixed(1)}`); }
+        prev = t;
+      });
+      close();
+      h += bands + `<path class="ln" d="${p}" stroke="var(--c${x.c})"${x.dash ? ' stroke-dasharray="5 5"' : ''}/>`;
+    }
+    panels.push({ ser, Y });
+  });
+  for (const [t, l] of tt) h += `<text x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="middle">${l}</text>`;
+  h += `<line class="hair" y1="${T0}" y2="${H - B0 - GAP}"/>${d.series.map((x, i) => `<circle class="hd" r="4.5" data-i="${i}" fill="var(--c${x.c})"/>`).join('')}</svg><div class="chtip"></div>`;
+  host.innerHTML = h;
+  const tip = host.querySelector('.chtip'), hair = host.querySelector('.hair'), dots = [...host.querySelectorAll('.hd')];
+  const hide = () => { tip.style.opacity = hair.style.opacity = 0; dots.forEach((x) => (x.style.opacity = 0)); };
+  host.onpointerleave = hide;
+  host.onpointermove = host.onpointerdown = (ev) => {
+    const bx = host.getBoundingClientRect(), px = ev.clientX - bx.left, t = d.from + (px - L0) / (W - L0 - R0) * (d.to - d.from);
+    let lo = 0, hi = d.t.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d.t[m] < t) lo = m; else hi = m; }
+    const j = Math.abs(d.t[lo] - t) <= Math.abs(d.t[hi] - t) ? lo : hi;
+    if (Math.abs(X(d.t[j]) - px) > 40) return hide();
+    const x = X(d.t[j]); hair.setAttribute('x1', x); hair.setAttribute('x2', x); hair.style.opacity = .6;
+    d.series.forEach((q, i) => { const pn = panels.find((z) => z.ser.includes(q)), y = q.v[j], c = dots[i]; if (!pn || y == null) { c.style.opacity = 0; return; } c.setAttribute('cx', x); c.setAttribute('cy', pn.Y(y)); c.style.opacity = 1; });
+    const near = (d.marks || []).filter((m) => Math.abs(X(m.t) - x) < 5).slice(0, 4);
+    const when = new Date(d.t[j]).toLocaleString('de-DE', d.step >= 86400 ? { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' } : { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    tip.innerHTML = `<b>${when}</b>${d.series.map((q) => (q.v[j] == null ? '' : `<div><i style="background:var(--c${q.c})"></i><span>${esc(q.label)}</span><em>${fmt(q.v[j], q.dec ?? 1)} ${esc(q.unit)}</em></div>`)).join('')}${near.map((m) => `<div class="n">${esc(m.label)}</div>`).join('')}`;
+    const w = tip.offsetWidth; tip.style.transform = `translate(${Math.max(0, Math.min(W - w, x + 14 + w > W ? x - w - 14 : x + 14))}px,${T0}px)`; tip.style.opacity = 1;
+  };
+}
+/** gestapelte Säulen: d: { cats: [Text], series: [{ label, c, v }], unit, dec, note(i) } */
+function barChart(host, d) {
+  REDRAW.set(host, () => barChart(host, d));
+  const W = host.clientWidth; if (!W) return;
+  const sums = d.cats.map((_, i) => d.series.reduce((s, x) => s + (x.v[i] || 0), 0)), max = Math.max(...sums, 0);
+  if (!(max > 0)) { host.innerHTML = '<div class="empty">Noch keine Werte.</div>'; return; }
+  const L0 = 48, R0 = 8, T0 = 20, H = 250, y0 = H - 24, yt = niceTicks(0, max * 1.04, 5), top = max * 1.04, n = d.cats.length, bw = (W - L0 - R0) / n, w = Math.max(2, Math.min(46, bw - 2)), Y = (v) => y0 - v / top * (y0 - T0), dec = tickDec(yt);
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.series.map((x) => x.label).join(', '))}"><text class="un" x="${L0 - 7}" y="12" text-anchor="end">${esc(d.unit)}</text>`;
+  for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, dec)}</text>`;
+  const every = Math.ceil(n * 58 / (W - L0 - R0));
+  d.cats.forEach((c, i) => {
+    let base = 0; const x = L0 + bw * i + (bw - w) / 2, parts = d.series.filter((q) => q.v[i] > 0);
+    parts.forEach((q, k) => {
+      const a = Y(base), b = Y(base + q.v[i]), last = k === parts.length - 1, r = last ? Math.min(4, w / 2, Math.max(0, a - b)) : 0, bot = k ? a - 2 : a; base += q.v[i];
+      if (bot - b < .5) return;
+      h += `<path d="M${x},${bot}V${b + r}q0,${-r} ${r},${-r}H${x + w - r}q${r},0 ${r},${r}V${bot}Z" fill="var(--c${q.c})"${d.dim && d.dim[i] ? ' opacity=".55"' : ''}/>`;
+    });
+    if (i % every === 0) h += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle">${esc(c)}</text>`;
+  });
+  host.innerHTML = h + `<line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/></svg><div class="chtip"></div>`;
+  const tip = host.querySelector('.chtip'); host.onpointerleave = () => { tip.style.opacity = 0; };
+  host.onpointermove = host.onpointerdown = (ev) => {
+    const i = Math.floor((ev.clientX - host.getBoundingClientRect().left - L0) / bw); if (i < 0 || i >= n) { tip.style.opacity = 0; return; }
+    tip.innerHTML = `<b>${esc((d.long || d.cats)[i])}</b>${d.series.map((q) => (q.v[i] == null ? '' : `<div><i style="background:var(--c${q.c})"></i><span>${esc(q.label)}</span><em>${fmt(q.v[i], d.dec)} ${esc(d.unit)}</em></div>`)).join('')}${d.series.length > 1 && d.sum !== false ? `<div><span>Summe</span><em>${fmt(sums[i], d.dec)} ${esc(d.unit)}</em></div>` : ''}${d.note ? `<div class="n">${esc(d.note(i))}</div>` : ''}`;
+    const tw = tip.offsetWidth, x = L0 + bw * i + bw / 2; tip.style.transform = `translate(${Math.max(0, Math.min(W - tw, x + 14 + tw > W ? x - tw - 14 : x + 14))}px,${T0}px)`; tip.style.opacity = 1;
+  };
+}
+const legend = (list) => list.map((x) => `<span><i class="${x.cls || ''}" style="background:var(--c${x.c})"></i>${esc(x.label)}</span>`).join('');
+const getJson = async (u) => { const r = await fetch(u, { cache: 'no-store' }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Fehler'); return d; };
+
+/* ================================================================ Verlauf */
+const CH = { keys: null, sel: [], len: '1', end: null, data: null, first: null, req: 0 };
+const PRESETS = [
+  ['heizkurve', 'Heizkurve', ['raw.thermostat.hc1.targetflowtemp', 'lauf.flowTemp', 'lauf.returnTemp', 'outdoorTempDamped']],
+  ['raeume', 'Raumtemperaturen', /^room\.[^.]+\.temp$/], ['ventile', 'Ventile der Räume', /^room\.[^.]+\.valve$/], ['feuchte', 'Luftfeuchte', /^room\.[^.]+\.humidity$/],
+  ['wp', 'Wärmepumpe', ['hpPower', 'hpCompSpeed', 'flowTemp', 'returnTemp']], ['ww', 'Warmwasser', ['dhwTemp', 'raw.boiler.dhw.curtemp2', 'dhwSet', 'dhwOn']],
+  ['sole', 'Solekreis', ['lauf.brineIn', 'lauf.brineOut', 'outdoorTemp']], ['stab', 'Heizstab', ['auxHeater', 'flowTemp', 'outdoorTemp']],
+];
+const chKey = (k) => (CH.keys || []).find((x) => x.key === k);
+function chSet(keys) {
+  const old = CH.sel, used = new Set();
+  // Farbe bleibt beim Wert, solange er gewählt ist
+  const next = keys.filter(chKey).slice(0, 8).map((k) => { const o = old.find((x) => x.k === k); if (o) used.add(o.c); return { k, c: o ? o.c : 0 }; });
+  for (const x of next) if (!x.c) { x.c = [1, 2, 3, 4, 5, 6, 7, 8].find((c) => !used.has(c)); used.add(x.c); }
+  CH.sel = next;
+}
+const chSave = () => uiSet('view.chart', { sel: CH.sel.map((x) => [x.k, x.c]), len: CH.len });
+async function chOpen() {
+  if (dhwLocal) { $('chPlot').innerHTML = '<div class="empty">Der Verlauf braucht den laufenden Server.</div>'; return; }
+  if (!CH.keys) {
+    try { const d = await getJson('api/chart/keys'); CH.keys = d.keys; CH.first = d.firstDay; } catch (e) { $('chPlot').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    const u = UI['view.chart'];
+    if (u && Array.isArray(u.sel)) { CH.sel = u.sel.filter(([k, c]) => chKey(k) && c >= 1 && c <= 8).map(([k, c]) => ({ k, c })); CH.len = ['1', '7', '30', '365', 'all'].includes(u.len) ? u.len : '1'; }
+    if (!CH.sel.length) { const p = PRESETS.map((x) => presetKeys(x)).find((x) => x.length > 1) || CH.keys.slice(0, 3).map((x) => x.key); chSet(p); }
+    if (!CH.keys.length) CH.keys = null;                // noch keine Aufzeichnung: beim nächsten Öffnen neu laden
+  }
+  $('chPreset').innerHTML = '<option value="">wählen …</option>' + PRESETS.filter((x) => presetKeys(x).length).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+  loadChart();
+}
+const presetKeys = ([, , k]) => (Array.isArray(k) ? k.filter(chKey) : (CH.keys || []).filter((x) => k.test(x.key)).map((x) => x.key)).slice(0, 8);
+function chRange() {
+  const D = 86400000, end = CH.end || Date.now(); let from;
+  if (CH.len === 'all') { from = CH.first ? new Date(CH.first + 'T00:00').getTime() : end - 30 * D; return [from, Date.now()]; }
+  return [end - Number(CH.len) * D, end];
+}
+async function loadChart() {
+  document.querySelectorAll('#chLen button').forEach((b) => b.classList.toggle('on', b.dataset.d === CH.len));
+  $('chNext').disabled = !CH.end || CH.len === 'all'; $('chPrev').disabled = CH.len === 'all';
+  $('chPickInfo').textContent = `· ${CH.sel.length} von höchstens 8`;
+  $('chLegend').innerHTML = CH.sel.map((x) => `<span><i style="background:var(--c${x.c})"></i>${esc((chKey(x.k) || {}).label)}<button type="button" data-k="${esc(x.k)}" title="Entfernen" aria-label="${esc((chKey(x.k) || {}).label)} entfernen">×</button></span>`).join('');
+  renderChKeys();
+  if (!CH.sel.length) { $('chPlot').innerHTML = '<div class="empty">Wähle oben eine Vorlage oder einzelne Werte.</div>'; $('chInfo').textContent = ''; return; }
+  const [from, to] = chRange(), my = ++CH.req;
+  $('chInfo').textContent = '· wird geladen …';
+  let d; try { d = await getJson(`api/chart?from=${Math.round(from)}&to=${Math.round(to)}&keys=${CH.sel.map((x) => encodeURIComponent(x.k)).join(',')}`); } catch (e) { if (my === CH.req) $('chInfo').textContent = '· ' + e.message; return; }
+  if (my !== CH.req) return;
+  const sc = (a, f) => (f === 1 || !a ? a : a.map((x) => (x == null ? null : x * f)));
+  d.series = CH.sel.filter((x) => chKey(x.k) && d.v[x.k]).map((x) => { const K = chKey(x.k); return { key: x.k, label: K.label, unit: K.unit, c: x.c, v: sc(d.v[x.k], K.f), min: K.sw ? null : sc(d.min[x.k], K.f), max: K.sw ? null : sc(d.max[x.k], K.f), dec: K.unit === '%' ? 0 : 1 }; });
+  if ($('chMarks').checked) d.marks = await chMarks();
+  if (my !== CH.req) return;
+  CH.data = d;
+  const df = { day: '2-digit', month: '2-digit', year: '2-digit' };
+  $('chInfo').textContent = `· ${new Date(from).toLocaleDateString('de-DE', df)} bis ${new Date(to).toLocaleDateString('de-DE', df)} · ${{ 120: '2-Minuten-Werte', 300: '5-Minuten-Werte', 900: '15-Minuten-Werte', 3600: 'Stundenmittel', 86400: 'Tagesmittel' }[d.step]}`;
+  lineChart($('chPlot'), d);
+}
+async function chMarks() {
+  const out = [];
+  try {
+    const [a, b] = await Promise.all([getJson('api/logs/settings?limit=5000'), getJson('api/notes')]);
+    const by = new Map();
+    for (const e of a.entries) { const k = Math.round(e.ts / 60000); by.set(k, [...(by.get(k) || []), e]); }
+    for (const l of by.values()) out.push({ t: l[0].ts, label: l.slice(0, 2).map((e) => `${e.label}: ${e.old} → ${e.new}`).join('; ') + (l.length > 2 ? ` und ${l.length - 2} weitere` : '') });
+    for (const n of b.notes) out.push({ t: n.ts, label: 'Notiz: ' + n.text.slice(0, 120) });
+  } catch (_) {}
+  return out;
+}
+function renderChKeys() {
+  if (!$('chPick').open || !CH.keys) return;
+  const q = $('chFilter').value.trim().toLowerCase(), sel = new Set(CH.sel.map((x) => x.k)), full = sel.size >= 8;
+  const top = $('chKeys').scrollTop, g = {};
+  for (const k of CH.keys) if (!q || (k.label + ' ' + k.key).toLowerCase().includes(q)) (g[k.group] = g[k.group] || []).push(k);
+  $('chKeys').innerHTML = ['Räume', 'Anlage', 'Heizkreise', 'Nur im Betrieb', 'Weitere Rohwerte'].filter((x) => g[x]).map((n) => `<h4>${n}</h4><div class="kgrid">${g[n].map((k) => `<label title="${esc(k.key)}"><input type="checkbox" value="${esc(k.key)}" ${sel.has(k.key) ? 'checked' : full ? 'disabled' : ''}><span>${esc(k.label)}${k.unit ? ` <span class="dim">${esc(k.unit)}</span>` : ''}</span></label>`).join('')}</div>`).join('') || '<div class="sub" style="padding:10px 0">Nichts gefunden.</div>';
+  $('chKeys').scrollTop = top;
+}
+$('chPick').addEventListener('toggle', renderChKeys); $('chFilter').addEventListener('input', renderChKeys);
+$('chKeys').addEventListener('change', (ev) => { const k = ev.target.value, l = CH.sel.map((x) => x.k); chSet(ev.target.checked ? [...l, k] : l.filter((x) => x !== k)); chSave(); loadChart(); });
+$('chLegend').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k]'); if (!b) return; chSet(CH.sel.map((x) => x.k).filter((k) => k !== b.dataset.k)); chSave(); loadChart(); });
+$('chPreset').addEventListener('change', (ev) => { const p = PRESETS.find((x) => x[0] === ev.target.value); if (!p) return; CH.sel = []; chSet(presetKeys(p)); chSave(); loadChart(); });
+$('chLen').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; CH.len = b.dataset.d; if (CH.len === 'all') CH.end = null; chSave(); loadChart(); });
+$('chPrev').addEventListener('click', () => { const [f] = chRange(); CH.end = f; loadChart(); });
+$('chNext').addEventListener('click', () => { const e = CH.end + Number(CH.len) * 86400000; CH.end = e >= Date.now() - 60000 ? null : e; loadChart(); });
+$('chMarks').addEventListener('change', loadChart);
+$('chCsv').addEventListener('click', () => {
+  const d = CH.data; if (!d) return;
+  const q = (x) => `"${String(x).replace(/"/g, '""')}"`, n = (x) => (x == null ? '' : String(Math.round(x * 1000) / 1000).replace('.', ','));
+  const txt = '\ufeff' + [['Zeit', ...d.series.map((x) => `${x.label}${x.unit ? ` [${x.unit}]` : ''}`)].map(q).join(';'), ...d.t.map((t, i) => [new Date(t).toLocaleString('de-DE').replace(',', ''), ...d.series.map((x) => n(x.v[i]))].join(';'))].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = `verlauf_${isoDay(new Date(d.from))}_${isoDay(new Date(d.to))}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+
+/* ================================================================ Heizkurve */
+let HK = null, appCfg = null, tibber = null;
+async function hkOpen() {
+  if (dhwLocal) { $('hkOut').innerHTML = '<div class="info">Der Assistent braucht den laufenden Server.</div>'; return; }
+  $('hkInfo').textContent = HK ? '' : '· wird berechnet …';
+  try { HK = await getJson('api/heizkurve'); } catch (e) { $('hkInfo').textContent = '· ' + e.message; return; }
+  if (HK.ziel && document.activeElement !== $('hkMin') && document.activeElement !== $('hkMax') && $('hkSave').hidden) { $('hkMin').value = HK.ziel.min; $('hkMax').value = HK.ziel.max; }
+  renderHk(); vgLoad();
+}
+function renderHk() {
+  const d = HK, K = d.kurve, tC = (x) => (x == null ? '–' : fmt(x, 1) + ' °C');
+  $('hkInfo').textContent = d.seit ? `· Kurve zuletzt geändert am ${dFmt.format(d.seit)}` : '';
+  if (!K || K.auslegung == null) { $('hkPlot').innerHTML = ''; $('hkLegend').innerHTML = ''; $('hkOut').innerHTML = `<div class="info">${esc(d.grund || 'Keine Heizkurve gefunden.')}</div>`; return; }
+  const P = d.vorschlag, N = P && P.aenderung ? P.auslegung : null;
+  drawCurve(d, N);
+  const M = d.messung;
+  $('hkOut').innerHTML = `<div class="hkbig"><div class="l">Auslegungstemperatur</div><div class="v">${N != null ? `${fmt(K.auslegung, 0)} → ${fmt(N, 0)} <small>°C</small>` : `${fmt(K.auslegung, 0)} <small>°C ${P ? '· so lassen' : ''}</small>`}</div>`
+    + `<p>${esc(P ? P.grund : (d.hinweise[0] || ''))}</p>${N != null ? `<p><b>Wirkung:</b> Vorlauf beim jetzigen Wetter etwa ${fmt(Math.abs(P.vorlauf_aenderung), 1)} K ${P.vorlauf_aenderung < 0 ? 'niedriger' : 'höher'}.</p>` : ''}${d.wartet && d.wartet.bis ? `<p>Neuer Vorschlag ab etwa ${dFmt.format(d.wartet.bis)}.</p>` : ''}</div>`
+    + (M ? `<div class="hkfacts"><span>Raum nachts <b>${fmt(M.raum, 1)} °C</b></span><span>Ziel <b>${fmt(d.ziel.min, 1)}–${fmt(d.ziel.max, 1)} °C</b></span><span>Außen (gedämpft) <b>${tC(M.aussen)}</b></span><span>Ventile offen <b>${M.ventil == null ? '–' : M.ventil + ' %'}</b></span><span>Vorlauf <b>${tC(M.vorlauf)}</b></span><span>Ausgewertet <b>${fmt(M.tage, 1)} Tage</b></span></div>` : '')
+    + ((P ? d.hinweise : d.hinweise.slice(1)).length ? `<ul class="hints">${(P ? d.hinweise : d.hinweise.slice(1)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
+    + `<p class="evnote" style="margin-top:12px">Führungsraum: ${esc((d.raeume || []).join(', ') || '–')}. Der Vorschlag ist eine Rechnung aus deinen Messwerten. Die App stellt nichts um: Ändere die Auslegungstemperatur am Regler oder in EMS-ESP (<code>${esc(P ? P.schluessel : `thermostat.${d.hc}.designtemp`)}</code>).</p>`;
+}
+function drawCurve(d, neu) {
+  const host = $('hkPlot'), K = d.kurve; REDRAW.set(host, () => drawCurve(d, neu));
+  const W = host.clientWidth; if (!W) return;
+  const H = Math.min(400, Math.max(280, W * .62)), L0 = 42, R0 = 14, T0 = 22, y0 = H - 36, x0 = Math.min(-15, K.tmin - 2), x1 = 20;
+  const cv = (D, t) => Math.min(K.max || 99, K.fuss + (D - K.fuss) * (20 - t) / (20 - K.tmin));
+  const ys = [K.fuss, cv(K.auslegung, x0), ...(neu ? [cv(neu, x0)] : []), ...d.punkte.flatMap((p) => [p.soll, p.ist]).filter((x) => x != null)], lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
+  const X = (t) => L0 + (t - x0) / (x1 - x0) * (W - L0 - R0), Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - T0);
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Heizkurve">`;
+  for (const v of niceTicks(lo, hi, 6)) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, 0)}</text>`;
+  for (let t = -15; t <= 20; t += 5) h += `<text x="${X(t)}" y="${y0 + 16}" text-anchor="middle">${t}</text>`;
+  h += `<text class="un" x="${L0 - 7}" y="12" text-anchor="end">°C</text><text x="${W - R0}" y="${H - 4}" text-anchor="end">Außentemperatur, gedämpft (°C)</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>`;
+  for (const p of d.punkte) if (p.ist != null) h += `<circle cx="${X(p.ta).toFixed(1)}" cy="${Y(p.ist).toFixed(1)}" r="4" fill="var(--c3)" stroke="var(--panel)" stroke-width="1" opacity=".55"><title>${dFmt.format(p.t)}: Vorlauf ${fmt(p.ist)} °C bei ${fmt(p.ta)} °C</title></circle>`;
+  const line = (D, c) => `<path class="ln" stroke="var(--c${c})" d="${Array.from({ length: 36 }, (_, i) => x0 + (x1 - x0) * i / 35).map((t, i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(cv(D, t)).toFixed(1)}`).join('')}"/>`;
+  h += line(K.auslegung, 1) + (neu ? line(neu, 2) : '');
+  const last = d.punkte[d.punkte.length - 1];
+  if (last) h += `<line class="mk" x1="${X(last.ta)}" x2="${X(last.ta)}" y1="${T0}" y2="${y0}"/><text x="${X(last.ta) + 5}" y="${T0 + 6}">jetzt</text>`;
+  host.innerHTML = h + '</svg>';
+  $('hkLegend').innerHTML = legend([{ label: `eingestellt (${fmt(K.auslegung, 0)} °C)`, c: 1 }, ...(neu ? [{ label: `Vorschlag (${fmt(neu, 0)} °C)`, c: 2 }] : []), { label: 'gemessener Vorlauf im Heizbetrieb, 14 Tage', c: 3, cls: 'dot' }]);
+}
+$('hkZiel').addEventListener('input', () => { $('hkSave').hidden = false; });
+$('hkZiel').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const r = await authFetch('api/einstellungen', { method: 'PUT', body: JSON.stringify({ ziel: { min: $('hkMin').value, max: $('hkMax').value } }) });
+  if (!r.ok) return anError(r, 'Speichern');
+  $('hkSave').hidden = true; toast('Zieltemperatur gespeichert'); hkOpen();
+});
+let VG = null;
+const VGR = [['aussen', 'Außentemperatur, °C', 'K', 1, 0], ['raum', 'Raumtemperatur (Führungsraum), °C', 'K', 1, 0], ['vorlauf', 'Vorlauf im Heizbetrieb, °C', 'K', 1, 0], ['strom_je_k', 'Strom Heizen je Kelvin und Tag', 'kWh', 2, -1], ['waerme_je_k', 'Wärme Heizen je Kelvin und Tag', 'kWh', 2, -1],
+  ['strom', 'Strom gesamt je Tag', 'kWh', 1, 0], ['az_heizen', 'Arbeitszahl Heizen', '', 2, 1], ['starts', 'Starts je Tag', '', 0, -1], ['laufzeit', 'Laufzeit je Start', 'min', 0, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1]];
+const VGW = [['speicher', 'Speicher oben im Mittel, °C', 'K', 1, 0], ['waerme_ww', 'Wärme Warmwasser je Tag', 'kWh', 1, 0], ['strom_ww', 'Strom Warmwasser je Tag', 'kWh', 1, -1], ['az_ww', 'Arbeitszahl Warmwasser', '', 2, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1], ['starts', 'Starts je Tag', '', 0, -1]];
+async function vgLoad() { $('vgInfo').textContent = VG ? '' : '· wird berechnet …'; try { VG = (await getJson('api/vergleich')).eintraege; } catch (e) { $('vgInfo').textContent = '· ' + e.message; return; } vgRender(); }
+function vgRender() {
+  $('vgInfo').textContent = VG.length ? `· letzte ${VG.length} Änderungen` : '';
+  const open = new Set([...$('vgBody').querySelectorAll('details[open]')].map((x) => x.dataset.ts));
+  $('vgBody').innerHTML = pageSlice('vgl', VG).map((e, i) => {
+    const A = e.vorher, B = e.nachher, dT = (n) => (n >= 48 ? `${fmt(n / 24, 1)} Tage` : `${n} h`);
+    const key = A && B ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je K']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
+    const rows = A && B ? (e.art === 'ww' ? VGW : VGR).filter(([k]) => A[k] != null || B[k] != null).map(([k, l, u, dec, dir]) => {
+      const x = A[k] != null && B[k] != null ? B[k] - A[k] : null, z = x != null && Math.abs(x) < 0.5 / 10 ** dec, cls = !dir || x == null || z ? '' : Math.sign(x) === dir ? 'good' : 'bad';
+      return `<tr><td>${l}</td><td>${nf(A[k], dec)}</td><td>${nf(B[k], dec)}</td><td><span class="vgdelta ${cls}">${x == null ? '–' : z ? '±0' : (x > 0 ? '+' : '−') + fmt(Math.abs(x), dec)}</span> ${u}</td></tr>`; }).join('') : '';
+    return `<details class="rmcard vgc" data-ts="${e.ts}"${open.has(String(e.ts)) || (!open.size && !i && A) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(e.aenderungen.map((c) => c.label).join(', '))}">${esc(e.aenderungen[0].label.replace(/^HC\d+ · Heizkurve: /, ''))}</b><span class="vgv">${esc(e.aenderungen[0].alt)} → ${esc(e.aenderungen[0].neu)}</span></span><span class="sub">${dFmt.format(e.ts)}${e.aenderungen.length > 1 ? ` · und ${e.aenderungen.length - 1} weitere` : ''}${e.laeuft ? ' · Messung läuft noch' : ''}</span></span>`
+      + `<span class="rmlive num">${pct != null ? `<span><b class="${Math.abs(pct) < 1 ? '' : pct < 0 ? 'oktxt' : 'warmtxt'}">${pct > 0 ? '+' : ''}${fmt(pct, 0)} %</b>${key[1]}</span>` : ''}${A && B && A.raum && B.raum && e.art !== 'ww' ? `<span><b>${B.raum - A.raum >= 0 ? '+' : ''}${fmt(B.raum - A.raum, 1)} K</b>Raum</span>` : ''}</span></summary>`
+      + `<div class="rmbody">${e.aenderungen.length > 1 ? `<p class="evnote">${e.aenderungen.map((c) => `${esc(c.label)}: ${esc(c.alt)} → ${esc(c.neu)}`).join('<br>')}</p>` : ''}`
+      + (rows ? `<table class="num vgt"><thead><tr><th></th><th>vorher (${dT(e.stunden[0])})</th><th>nachher (${dT(e.stunden[1])})</th><th>Änderung</th></tr></thead><tbody>${rows}</tbody></table>${e.parallel ? `<p class="evnote">Im selben Zeitraum wurde auch ${e.art === 'ww' ? 'an der Heizung' : 'am Warmwasser'} etwas verstellt, das kann die Werte mit beeinflussen.</p>` : ''}${Math.min(...e.stunden) < 72 ? '<p class="evnote">Kurzer Zeitraum: Die Zähler zählen in ganzen kWh, kleine Unterschiede sind noch nicht belastbar.</p>' : ''}`
+        : `<p class="evnote">Noch kein Vergleich möglich. Nötig sind mindestens 20 Stunden vor und nach der Änderung${e.art === 'ww' ? '' : ' (plus 12 Stunden zum Einpendeln)'}, ohne dass dazwischen etwas anderes verstellt wird. Bisher: ${dT(e.stunden[0])} vorher, ${dT(e.stunden[1])} nachher.</p>`)
+      + '</div></details>';
+  }).join('') || '<p class="evnote">Noch keine Einstellungsänderung aufgezeichnet.</p>';
+  renderPager('vgPager', 'vgl', VG.length, vgRender);
+}
+
+/* ================================================================ Energie */
+let EN = null;
+const EV = { u: 'kosten', r: 'monat' };
+const mName = (m, l) => new Date(m + '-15T12:00').toLocaleDateString('de-DE', { month: l ? 'long' : 'short', year: l ? 'numeric' : '2-digit' });
+const PQ = { rechnung: 'Rechnung', tibber: 'Tibber-Abrechnung', mittel: 'Monatsmittel', mittel_korrigiert: 'Monatsmittel, korrigiert', fest: 'fester Preis', stunde: 'Stundenpreise', viertelstunde: 'Viertelstundenpreise', tagesmittel: 'Tagesmittel' };
+async function enOpen() {
+  if (dhwLocal) return;
+  $('enInfo').textContent = EN ? '' : '· wird berechnet, beim ersten Mal dauert es etwas länger …';
+  try { EN = await getJson('api/energie'); } catch (e) { $('enInfo').textContent = '· ' + e.message; return; }
+  const v = UI['view.energie']; if (v) Object.assign(EV, { u: ['kosten', 'strom', 'az'].includes(v.u) ? v.u : 'kosten', r: v.r === 'tag' ? 'tag' : 'monat' });
+  renderEnergy(); renderSole();
+}
+function renderEnergy() {
+  const d = EN, T = d.tarif, J = d.jahr, M = d.months, cur = M[M.length - 1], eur = (x) => (x == null ? '–' : fmt(x, 2));
+  const mode = T.quelle === 'fest' ? 'fester Preis' : { monat: 'Tibber, Monatsdurchschnitt', stunde: 'Tibber, stündlich', viertelstunde: 'Tibber, viertelstündlich' }[T.abrechnung];
+  $('enInfo').textContent = `· nur die Wärmepumpe, ohne Haushaltsstrom${T.konfiguriert ? ' · ' + mode : ''}`;
+  const box = (l, v, u, x) => `<div><div class="l">${l}</div><div class="v">${v}${v !== '–' && u ? `<small>${u}</small>` : ''}</div><div class="s">${x || '&nbsp;'}</div></div>`;
+  const prog = cur && cur.laufend && cur.kosten != null && cur.kostentage > 2 ? cur.kosten / Math.max(1, cur.kostentage - 1 + new Date().getHours() / 24) * cur.monatstage : null;
+  const full = J.tage >= 360;
+  $('enKpi').innerHTML = box(cur ? `Kosten ${mName(cur.monat, 1)}` : 'Kosten', cur ? eur(cur.kosten) : '–', '€', prog ? `Hochrechnung ${fmt(prog, 0)} € im ganzen Monat` : cur && cur.kosten != null ? 'bisher' : 'kein Strompreis eingetragen')
+    + box('Strompreis', cur && cur.ct && T.konfiguriert ? fmt(cur.ct, 1) : '–', 'ct/kWh', cur && T.konfiguriert ? `${PQ[cur.preis_quelle] || mode}${cur.vorlaeufig ? ', vorläufig' : ''}` : '')
+    + box(full ? 'Jahresarbeitszahl' : 'Arbeitszahl bisher', J.az ? fmt(J.az, 2) : '–', '', J.az ? `Heizen ${J.az_heizen ? fmt(J.az_heizen, 2) : '–'} · Warmwasser ${J.az_ww ? fmt(J.az_ww, 2) : '–'}` : '')
+    + box(full ? 'Strom, letzte 12 Monate' : `Strom seit ${J.von ? new Date(J.von + 'T12:00').toLocaleDateString('de-DE') : '–'}`, J.strom != null ? fmt(J.strom, 0) : '–', 'kWh', J.kosten != null ? `${fmt(J.kosten, 0)} € · davon Heizstab ${fmt(J.strom_stab || 0, 0)} kWh` : '');
+  $('enWarn').innerHTML = !T.konfiguriert ? '<div class="info">Für die Kosten fehlt noch der Strompreis. Trage ihn unter <a href="#einstellungen">Einstellungen → Strompreis</a> ein, fest oder über Tibber.</div>' : T.status && T.status.ok === false ? `<div class="info"><span class="warmtxt">Strompreise konnten nicht aktualisiert werden:</span> ${esc(T.status.error)}</div>` : '';
+  document.querySelectorAll('#enUnit button').forEach((b) => b.classList.toggle('on', b.dataset.u === EV.u)); document.querySelectorAll('#enRes button').forEach((b) => b.classList.toggle('on', b.dataset.r === EV.r));
+  const tag = EV.r === 'tag', L = tag ? d.days.slice(-62) : M.slice(-36), k = (x) => (tag ? (x.strom ? x.kosten / x.strom : null) : x.strom ? x.kosten / x.strom : null);
+  const cats = L.map((x) => (tag ? x.tag.slice(8) + '.' + x.tag.slice(5, 7) + '.' : mName(x.monat))), long = L.map((x) => (tag ? new Date(x.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }) : mName(x.monat, 1)));
+  const has = L.some((x) => x.strom_heizen != null), dim = L.map((x) => (tag ? x.tag === isoDay(new Date()) : x.laufend));
+  if (EV.u === 'az') {
+    const ser = [{ label: 'Heizen', c: 2, v: L.map((x) => (tag ? (x.strom_heizen ? x.waerme_heizen / x.strom_heizen : null) : x.az_heizen)) }, { label: 'Warmwasser', c: 1, v: L.map((x) => (tag ? (x.strom_ww ? x.waerme_ww / x.strom_ww : null) : x.az_ww)) }];
+    const t = L.map((x) => new Date((tag ? x.tag : x.monat + '-15') + 'T12:00').getTime());
+    $('enLegend').innerHTML = legend(ser);
+    lineChart($('enPlot'), { from: t[0] - 86400000 * (tag ? 1 : 15), to: t[t.length - 1] + 86400000 * (tag ? 1 : 15), step: tag ? 86400 : 86400 * 31, t, series: ser.map((x) => ({ ...x, unit: 'AZ', dec: 2 })) });
+  } else {
+    // Einzelzähler zählen in ganzen kWh und können zusammen über dem Gesamtzähler liegen: anteilig kürzen
+    const cut = (x) => { const p = (x.strom_heizen || 0) + (x.strom_ww || 0); return x.strom != null && p > x.strom && p > 0 ? x.strom / p : 1; };
+    const f = EV.u === 'kosten' ? (x, y) => (y == null || k(x) == null ? null : y * cut(x) * k(x)) : (x, y) => (y == null ? null : y * cut(x));
+    const ser = has ? [{ label: 'Heizen', c: 2, v: L.map((x) => f(x, x.strom_heizen)) }, { label: 'Warmwasser', c: 1, v: L.map((x) => f(x, x.strom_ww)) }] : [{ label: 'Gesamt', c: 1, v: L.map((x) => f(x, x.strom)) }];
+    $('enLegend').innerHTML = legend(ser.map((x) => ({ ...x, cls: 'box' })));
+    barChart($('enPlot'), { cats, long, series: ser, unit: EV.u === 'kosten' ? '€' : 'kWh', dec: EV.u === 'kosten' ? 2 : tag ? 1 : 0, dim, note: (i) => [L[i].aussen != null ? `Außen Ø ${fmt(L[i].aussen)} °C` : '', L[i].ct && EV.u === 'kosten' ? `${fmt(L[i].ct, 1)} ct/kWh` : '', dim[i] ? 'noch nicht abgeschlossen' : ''].filter(Boolean).join(' · ') });
+  }
+  const rows = tag ? d.days : M;
+  $('enHead').innerHTML = `<tr><th>${tag ? 'Tag' : 'Monat'}</th><th>Außen Ø °C</th><th>Wärme kWh</th><th>Strom kWh</th><th>davon Heizen</th><th>Warmwasser</th><th>Heizstab</th><th>AZ</th><th>ct/kWh</th><th>Kosten €</th>${tag ? '' : '<th>Preis aus</th>'}</tr>`;
+  $('enBody').innerHTML = pageSlice('energie', rows.slice().reverse()).map((x) => `<tr><td>${tag ? new Date(x.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : mName(x.monat, 1) + (x.laufend ? ' (läuft)' : x.tage < x.monatstage ? ` <span class="dim">${x.tage} Tage</span>` : '')}</td><td>${nf(x.aussen, 1)}</td><td>${nf(x.waerme, 0)}</td><td>${nf(x.strom, tag ? 1 : 0)}</td><td>${nf(x.strom_heizen, tag ? 1 : 0)}</td><td>${nf(x.strom_ww, tag ? 1 : 0)}</td><td>${nf(x.strom_stab, tag ? 1 : 0)}</td><td>${nf(x.strom ? x.waerme / x.strom : null, 2)}</td><td>${nf(x.ct, 1)}</td><td><b>${nf(x.kosten, 2)}</b></td>${tag ? '' : `<td>${esc(x.kosten != null ? PQ[x.preis_quelle] || mode : '–')}</td>`}</tr>`).join('');
+  renderPager('enPager', 'energie', rows.length, renderEnergy);
+  $('enNote').textContent = T.konfiguriert && T.quelle === 'tibber' && T.abrechnung === 'monat' ? `Ohne Smart Meter rechnet Tibber mit einem Monats-Durchschnittspreis ab. Bis die Rechnung da ist, nimmt die App das Mittel der Stundenpreise${T.korrektur != null ? ` und korrigiert es um ${T.korrektur > 0 ? '+' : ''}${fmt(T.korrektur, 1)} % – so weit lagen frühere Abrechnungen daneben` : ''}. Den genauen Preis kannst du unter Einstellungen → Strompreis je Monat eintragen. Grundgebühr ist nicht enthalten.` : 'Grundgebühr ist nicht enthalten.';
+}
+$('enUnit').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.u = b.dataset.u; uiSet('view.energie', { ...EV }); renderEnergy(); });
+$('enRes').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.r = b.dataset.r; uiSet('view.energie', { ...EV }); renderEnergy(); });
+function renderSole() {
+  const D = EN.days.filter((x) => x.sole != null); $('soCard').hidden = !D.length; if (!D.length) return;
+  const ts = (x) => new Date(x.tag + 'T12:00').getTime(), Y = 365 * 86400000, end = ts(D[D.length - 1]), from = Math.max(ts(D[0]), end - Y), now = D.filter((x) => ts(x) >= from), byDay = Object.fromEntries(D.map((x) => [x.tag, x]));
+  const prev = now.map((x) => { const t = new Date(ts(x)); t.setFullYear(t.getFullYear() - 1); const p = byDay[isoDay(t)]; return p ? p.sole : null; }), hasPrev = prev.some((x) => x != null);
+  const ser = [{ label: 'Sole ein (vom Erdreich)', c: 3, v: now.map((x) => x.sole) }, { label: 'Sole aus (zum Erdreich)', c: 1, v: now.map((x) => x.sole_aus) }, ...(hasPrev ? [{ label: 'Sole ein im Vorjahr', c: 2, v: prev, dash: true }] : [])];
+  $('soLegend').innerHTML = legend(ser);
+  lineChart($('soPlot'), { from: from - 43200000, to: end + 43200000, step: 86400, t: now.map(ts), series: ser.map((x) => ({ ...x, unit: '°C' })) }, { height: 220 });
+  const wk = (a) => { const l = a.slice(-7); return l.reduce((s, x) => s + x.sole, 0) / l.length; }, cur = wk(D), old = D.length > 37 ? wk(D.slice(0, -30)) : null, min = D.reduce((a, x) => (x.sole < a.sole ? x : a));
+  const pv = hasPrev ? now.slice(-30).map((x, i) => [x.sole, prev.slice(-30)[i]]).filter(([, p]) => p != null) : [], dv = pv.length > 6 ? pv.reduce((s, [a, p]) => s + a - p, 0) / pv.length : null;
+  const box = (l, v, u, x) => `<div><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="s">${x}</div></div>`;
+  $('soKpi').innerHTML = box('Sole ein, letzte 7 Tage', fmt(cur, 1), '°C', old != null ? `${cur - old >= 0 ? '+' : ''}${fmt(cur - old, 1)} K gegenüber vor 30 Tagen` : '&nbsp;') + box('Tiefstes Tagesmittel', fmt(min.sole, 1), '°C', new Date(min.tag + 'T12:00').toLocaleDateString('de-DE'))
+    + box('Gegenüber Vorjahr', dv == null ? '–' : (dv > 0 ? '+' : '') + fmt(dv, 1), dv == null ? '' : 'K', dv == null ? 'erst ab einem Jahr Aufzeichnung' : 'Mittel der letzten 30 Tage');
+  $('soInfo').textContent = `· ${D.length} Tage mit Daten`;
+}
+
+/* ================================================================ Meldungen (Protokoll) */
+let noRev = null, NO = null;
+const NOK = { ntfy: 'ntfy', telegram: 'Telegram', webhook: 'Webhook', mail: 'E-Mail' };
+async function loadNotices() { if (dhwLocal) { $('noEmpty').textContent = 'Meldungen werden vom Server geführt.'; return; } try { NO = await getJson('api/meldungen'); } catch (_) { return; } renderNotices(); }
+function renderNotices() {
+  $('noBody').innerHTML = pageSlice('no', NO.entries).map((e) => `<tr><td>${dFmt.format(e.ts)}</td><td class="l"><b>${esc(e.titel)}</b></td><td class="l wrap">${esc(e.text)}</td><td class="l wrap">${Object.entries(e.kanaele || {}).map(([k, x]) => `${NOK[k]}: ${x === 'ok' ? 'gesendet' : `<span class="warmtxt">${esc(x)}</span>`}`).join('<br>') || '<span class="dim">nur hier</span>'}</td></tr>`).join('');
+  renderPager('noPager', 'no', NO.entries.length, renderNotices);
+  $('noInfo').textContent = NO.total ? `· ${NO.total}` : '';
+  $('noEmpty').innerHTML = NO.total ? '' : 'Noch keine Meldung. Wann und wohin gemeldet wird, stellst du unter <a href="#einstellungen">Einstellungen</a> ein.';
+}
+
+/* ================================================================ Einstellungen: Strompreis und Benachrichtigungen */
+const stDirty = (x) => $('stSave').classList.toggle('primary', x), noDirty = (x) => $('noSave').classList.toggle('primary', x);
+async function setOpen() {
+  if (dhwLocal) return;
+  const dirty = (id) => $(id).classList.contains('primary');   // ungespeicherte Eingaben behalten
+  let d; try { d = await getJson('api/einstellungen'); } catch (_) { return; }
+  tibber = d.tibber;
+  // je Karte: nur übernehmen, was nicht gerade bearbeitet wird
+  appCfg = { ...d.einstellungen, ...(appCfg && dirty('stSave') ? { strom: appCfg.strom } : {}), ...(appCfg && dirty('noSave') ? { meldungen: appCfg.meldungen } : {}) };
+  if (!EN) getJson('api/energie').then((d) => { EN = d; if (!$('stSave').classList.contains('primary')) renderTariff(); }).catch(() => {});
+  if (!dirty('stSave')) renderTariff();
+  if (!dirty('noSave') && !$('noCard').contains(document.activeElement)) renderNoCfg();
+}
+function renderTariff() {
+  const S = appCfg.strom, t = S.quelle === 'tibber', env = appCfg.umgebung.tibberToken, homes = (tibber && tibber.homes) || [];
+  const f = (l, x) => `<label class="vf">${l}${x}</label>`, sel = (id, o, v) => `<select class="inp" id="${id}">${o.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+  $('stForm').innerHTML = f('Preisquelle', sel('stSrc', [['fest', 'Fester Arbeitspreis'], ['tibber', 'Tibber']], S.quelle))
+    + (t ? f('So rechnet Tibber bei dir ab', sel('stMode', [['monat', 'Monatsdurchschnitt (kein Smart Meter)'], ['stunde', 'Stündlich (Smart Meter oder Pulse)'], ['viertelstunde', 'Viertelstündlich (Smart Meter)']], S.abrechnung))
+      + f('Tibber-Token', `<input class="inp" id="stTok" type="password" autocomplete="off" value="${esc(S.tibberToken)}" ${env ? 'disabled title="aus der Umgebungsvariable TIBBER_TOKEN"' : 'placeholder="Token einfügen"'}>`)
+      + (homes.length > 1 ? f('Zuhause', sel('stHome', homes.map((h) => [h.id, h.name]), S.tibberHome || (tibber && tibber.home))) : '') + '<div class="vf" style="justify-content:flex-end"><button class="iconbtn" type="button" id="stTest">Verbindung testen</button></div>'
+      : f('Arbeitspreis brutto, ct/kWh', `<input class="inp" id="stFix" type="number" step="0.01" min="0" value="${S.festpreis_ct ?? ''}" placeholder="z. B. 29,5">`));
+  const st = tibber || {};
+  $('stInfo').textContent = !t ? '' : st.laeuft ? '· Preise werden geladen …' : st.ok ? `· Tibber verbunden, Preise von ${dFmt.format(st.ts)}` : st.error ? `· ${st.error}` : env || S.tibberToken ? '' : '· Token fehlt';
+  const M = ((EN && EN.months) || []).slice().reverse(), extra = Object.keys(S.monatspreise).filter((m) => !M.some((x) => x.monat === m)).map((monat) => ({ monat }));
+  $('stMonths').innerHTML = (t ? `<p class="evnote" style="margin-top:10px">Den Token erstellst du mit deinem Tibber-Konto auf <a href="https://developer.tibber.com" target="_blank" rel="noopener" style="color:var(--sel)">developer.tibber.com</a>. Er bleibt auf deinem Server und steht nicht im Analyse-Paket.${S.abrechnung === 'viertelstunde' ? ' Die App kennt den Verbrauch je Stunde und rechnet mit dem Mittel der vier Viertelstundenpreise.' : ''}</p>` : '')
+    + (M.length || extra.length ? `<div class="flhead"><b>Preis laut Rechnung</b><span class="sub">ct/kWh brutto, optional. Hat Vorrang vor allen anderen Preisen.</span></div><div class="logwrap"><table class="num logtable prtbl"><thead><tr><th>Monat</th><th>verwendeter Preis</th><th>laut Rechnung</th></tr></thead><tbody>${[...M, ...extra].map((m) => `<tr><td>${mName(m.monat, 1)}</td><td>${m.ct ? `${fmt(m.ct, 2)} <span class="dim">${esc(PQ[m.preis_quelle] || '')}</span>` : '–'}</td><td><input class="inp" type="number" step="0.01" min="0" data-m="${m.monat}" value="${S.monatspreise[m.monat] ?? ''}" aria-label="Rechnungspreis ${mName(m.monat, 1)}"></td></tr>`).join('')}</tbody></table></div>` : '');
+}
+function readTariff() {
+  const S = clone(appCfg.strom), g = (id) => ($(id) ? $(id).value : undefined);
+  S.quelle = g('stSrc'); if (g('stMode')) S.abrechnung = g('stMode'); if (g('stTok') !== undefined && !$('stTok').disabled) S.tibberToken = g('stTok').trim(); if (g('stHome')) S.tibberHome = g('stHome');
+  if ($('stFix')) S.festpreis_ct = g('stFix') === '' ? null : Number(g('stFix'));
+  for (const e of $('stMonths').querySelectorAll('[data-m]')) { if (e.value === '') delete S.monatspreise[e.dataset.m]; else S.monatspreise[e.dataset.m] = Number(e.value); }
+  return S;
+}
+$('stCard').addEventListener('input', () => stDirty(true));
+$('stForm').addEventListener('change', (ev) => { if (['stSrc', 'stMode'].includes(ev.target.id)) { appCfg.strom = readTariff(); renderTariff(); stDirty(true); } });
+$('stForm').addEventListener('click', async (ev) => {
+  if (ev.target.id !== 'stTest') return;
+  const r = await authFetch('api/tibber/test', { method: 'POST', body: JSON.stringify({ token: $('stTok').value }) });
+  if (!r.ok) return anError(r, 'Tibber');
+  const h = (await r.json()).homes; toast(h.length ? `Verbunden: ${h.map((x) => x.name).join(', ')}` : 'Verbunden, aber kein Zuhause im Konto');
+});
+$('stSave').addEventListener('click', async () => {
+  if (!appCfg) return;
+  const r = await authFetch('api/einstellungen', { method: 'PUT', body: JSON.stringify({ strom: readTariff() }) });
+  if (!r.ok) return anError(r, 'Speichern');
+  stDirty(false); EN = null; toast('Strompreis gespeichert'); setTimeout(setOpen, 300); setTimeout(() => { if (document.body.dataset.view === 'einst') { EN = null; setOpen(); } }, 5000);
+});
+const RULES = [['stoerung', 'Störung', () => 'sobald die Heizung einen neuen Fehlercode meldet'], ['heizstab', 'Heizstab läuft lange', (n) => `mehr als ${n('minuten', 5, 1440)} Minuten am Tag, ohne thermische Desinfektion`],
+  ['raum_kalt', 'Raum zu kalt', (n) => `mehr als ${n('kelvin', 0.5, 10, 0.5)} K unter Soll, länger als ${n('stunden', 1, 48)} Stunden, bei geschlossenem Fenster`],
+  ['desinfektion', 'Desinfektion fehlgeschlagen', (n) => `wenn der Speicher keine ${n('temp', 50, 80)} °C erreicht oder der geplante Lauf ausfällt`], ['daten', 'Keine Daten', (n) => `keine Werte von EMS-ESP für ${n('minuten', 2, 1440)} Minuten, openHAB doppelt so lange, Datenbank eine Stunde`]];
+const CHAN = [['ntfy', 'ntfy', 'Push aufs Handy über die App ntfy, auch mit eigenem Server', [['url', 'Adresse mit Thema', 'https://ntfy.sh/mein-geheimes-thema'], ['token', 'Token (nur bei geschütztem Thema)', '', 'password']]],
+  ['telegram', 'Telegram', 'über einen eigenen Bot', [['token', 'Bot-Token', '', 'password'], ['chat', 'Chat-ID', '123456789']]],
+  ['mail', 'E-Mail', 'über deinen Mailserver', [['server', 'SMTP-Server', 'mail.example.de'], ['port', 'Port', '587', 'number'], ['benutzer', 'Benutzer', ''], ['passwort', 'Passwort', '', 'password'], ['von', 'Absender', 'heizung@example.de'], ['an_adresse', 'Empfänger', 'ich@example.de']]],
+  ['webhook', 'Webhook', 'sendet JSON per POST, z. B. an openHAB oder Nextcloud', [['url', 'Adresse', 'https://…', 'password']]]];
+function renderNoCfg() {
+  const N = appCfg.meldungen, open = new Set([...$('noCh').querySelectorAll('details[open]')].map((x) => x.dataset.c));
+  $('noRules').innerHTML = RULES.map(([k, l, t]) => `<div class="norule"><label class="sw"><input type="checkbox" data-n="regeln.${k}.an" ${N.regeln[k].an ? 'checked' : ''}>${l}</label><span class="txt">${t((f, a, b, s = 1) => `<input class="inp" type="number" min="${a}" max="${b}" step="${s}" data-n="regeln.${k}.${f}" value="${N.regeln[k][f]}">`)}</span></div>`).join('');
+  $('noCh').innerHTML = CHAN.map(([k, l, t, F]) => `<details class="rmcard" data-c="${k}"${open.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b>${l}</b>${N.kanaele[k].an ? '<span class="thlead">an</span>' : ''}</span><span class="sub">${t}</span></span></summary><div class="rmbody"><div class="rmform src">${F.map(([f, n, ph, ty]) => `<label class="vf">${n}<input class="inp" data-n="kanaele.${k}.${f}" type="${ty || 'text'}" autocomplete="off" value="${esc(N.kanaele[k][f])}" placeholder="${esc(ph)}"></label>`).join('')}</div><div class="rmfoot"><label class="sw"><input type="checkbox" data-n="kanaele.${k}.an" ${N.kanaele[k].an ? 'checked' : ''}>Über ${l} senden</label></div></div></details>`).join('');
+  const on = CHAN.filter(([k]) => N.kanaele[k].an).map((x) => x[1]);
+  $('noCfgInfo').textContent = on.length ? `· über ${on.join(', ')}` : '· kein Kanal eingeschaltet, Meldungen stehen nur im Protokoll';
+}
+function readNoCfg() { const N = clone(appCfg.meldungen); for (const e of $('noCard').querySelectorAll('[data-n]')) setP(N, e.dataset.n, e.type === 'checkbox' ? e.checked : e.value.trim()); return N; }
+$('noCard').addEventListener('input', () => noDirty(true));
+async function saveNoCfg() {
+  const r = await authFetch('api/einstellungen', { method: 'PUT', body: JSON.stringify({ meldungen: readNoCfg() }) });
+  if (!r.ok) { anError(r, 'Speichern'); return false; }
+  appCfg = { ...(await r.json()).einstellungen, ...($('stSave').classList.contains('primary') ? { strom: appCfg.strom } : {}) }; noDirty(false); renderNoCfg(); return true;
+}
+$('noSave').addEventListener('click', async () => { if (appCfg && await saveNoCfg()) toast('Benachrichtigungen gespeichert'); });
+$('noTest').addEventListener('click', async () => {
+  if (!appCfg || ($('noSave').classList.contains('primary') && !await saveNoCfg())) return;
+  const r = await authFetch('api/meldungen/test', { method: 'POST', body: '{}' });
+  if (!r.ok) return anError(r, 'Test');
+  toast(Object.entries((await r.json()).kanaele).map(([k, x]) => `${NOK[k]}: ${x === 'ok' ? 'gesendet' : x}`).join(' · '));
+});
+
+/* ================================================================ Ansichten (per Adresse direkt aufrufbar) */
+const VIEWS = { verlauf: 'verlauf', analyse: 'verlauf', heizkurve: 'heizkurve', raeume: 'raeume', energie: 'energie', protokoll: 'log', einstellungen: 'einst' };
+function showView() {
+  const v = VIEWS[location.hash.slice(1).toLowerCase()] || 'plant';
   document.body.dataset.view = v;
-  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
-  if (v === 'log') { loadDhwLog(); loadEvents(); loadSettingsLog(); window.scrollTo(0, 0); }
-  if (v === 'an') { anOpen(); window.scrollTo(0, 0); }
+  for (const c of document.querySelectorAll('main > [data-v]')) c.classList.toggle('off', c.dataset.v !== v);
+  return v;
+}
+function setView() {
+  const v = showView();
+  if (v !== 'plant' && editing) cancelEdit();
+  document.querySelectorAll('.tabs a').forEach((a) => { const on = a.dataset.view === v; a.classList.toggle('active', on); if (on) { a.setAttribute('aria-current', 'page'); const n = a.parentNode; if (n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; } else a.removeAttribute('aria-current'); });
+  const slot = document.querySelector(`[data-slot=${v}]`); if (slot) slot.append($('anBar'));   // gemeinsamer Zeitraum
+  if (v !== 'plant') window.scrollTo(0, 0);
+  if (v === 'log') { loadNotes(); loadNotices(); loadDhwLog(); loadEvents(); loadSettingsLog(); }
+  if (['verlauf', 'raeume', 'energie', 'einst'].includes(v)) anOpen();
+  if (v === 'verlauf') chOpen();
+  if (v === 'heizkurve') hkOpen();
+  if (v === 'energie') enOpen();
+  if (v === 'einst') setOpen();
   if (v === 'plant') try { renderForecast(true); } catch (_) {}
 }
 window.addEventListener('hashchange', setView);
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });
-setView();
+window.addEventListener('popstate', setView);
+// aufgeklappte Karten und Ansichten zeichnen ihre Diagramme neu, sobald sie Breite haben
+document.addEventListener('click', (ev) => { if (ev.target.closest('.foldbtn, .foldable > .loghead h3')) setTimeout(() => { for (const [h, f] of REDRAW) if (h.offsetParent) f(); }, 0); });
+
 
 /* ================================================================ Verbindung */
 function setConn(kind, text) {
@@ -4371,8 +4917,8 @@ function startLocalDemo() {
   demoTimer = setInterval(step, 2000);
 }
 
-applyFolds();
-Promise.allSettled([loadUi(), loadLayout()]).then(connect);
+showView(); applyFolds();
+Promise.allSettled([loadUi(), loadLayout()]).then(() => { setView(); connect(); });
 })();
 </script>
 </body>

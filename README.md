@@ -13,7 +13,7 @@ Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API li
 - Kennzahlen, Detailkarten je Baugruppe, Rohdaten-Ansicht mit Filter
 - Hell- und Dunkelmodus, für Handy optimiert (Schema vergrößerbar)
 - **Bearbeitungsmodus**: alle Elemente verschieben, Größe ändern, drehen, hinzufügen, löschen, Leitungen verbinden – das Layout wird auf dem Server gespeichert
-- Live-Updates per Server-Sent Events, einzige Abhängigkeit ist der PostgreSQL-Treiber `pg`
+- Live-Updates per Server-Sent Events, nur zwei Abhängigkeiten (`pg` für PostgreSQL, `nodemailer` für E-Mails)
 
 ## Schnellstart
 
@@ -51,6 +51,7 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `OPENHAB_TOKEN` | – | openHAB-API-Token, überschreibt `rooms.json` |
 | `INGEST_TOKEN` | – | Token für `POST /api/ingest` (Werte für `push:`-Quellen); leer = gesperrt |
 | `SETTINGS_LOG_MAX` | `5000` | Einträge in `settings.json`, ältere wandern in `settings-archiv.ndjson` |
+| `TIBBER_TOKEN` | – | Tibber-API-Token, überschreibt die Angabe in der Oberfläche |
 | `PORT` | `8080` | Port im Container |
 
 Geräte, die EMS-ESP nicht kennt, werden erkannt und nur noch gelegentlich erneut abgefragt.
@@ -81,6 +82,55 @@ Heizkreise unter `circuits`:
 Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch erkannt.
 
 > Der Container startet kurz als root, setzt die Rechte von `./config` auf `PUID:PGID` (Standard `1000:1000`) und läuft dann unprivilegiert weiter. Soll `./config` deinem eigenen Benutzer gehören, setze `PUID`/`PGID` in der `docker-compose.yml` auf dessen IDs (`id -u`, `id -g`).
+
+## Menü
+
+| Reiter | Adresse | Inhalt |
+|---|---|---|
+| Anlage | `/` | Schema, Messwerte, Schaltprognose, Rohdaten |
+| Verlauf | `#verlauf` | Diagramme, Analyse-Paket, Datenlage |
+| Heizkurve | `#heizkurve` | Heizkurven-Assistent, Vorher/Nachher-Vergleich |
+| Räume | `#raeume` | Thermostate, hydraulischer Abgleich |
+| Energie | `#energie` | Stromkosten, Arbeitszahl, Solekreis, Tageswerte |
+| Protokoll | `#protokoll` | Notizen, Meldungen, Schalt-, Einstellungs- und Warmwasser-Protokoll |
+| Einstellungen | `#einstellungen` | Räume und openHAB, Strompreis, Benachrichtigungen, Steckbrief |
+
+`#analyse` führt weiter auf „Verlauf“.
+
+## Verlauf
+
+Bis zu 8 Werte frei kombinieren oder eine Vorlage wählen, von 24 Stunden bis zum gesamten Zeitraum. Jede Einheit bekommt ein eigenes Feld. Das Raster passt sich an: 2 Minuten bis 1,5 Tage, 5 Minuten bis 4 Tage, 15 Minuten bis 10 Tage, Stundenmittel bis 3 Monate, darüber Tagesmittel. Gestrichelte Linien markieren Einstellungsänderungen und Notizen. „CSV“ speichert die angezeigten Werte. Für lange Zeiträume legt die App Stundenwerte unter `config/history/stunden` an; sie lassen sich jederzeit neu berechnen.
+
+## Heizkurven-Assistent
+
+Vergleicht die Nachttemperatur (22 bis 8 Uhr) der Führungsräume mit der Zieltemperatur und rechnet die Abweichung in eine neue Auslegungstemperatur um. **Die App ändert nichts an der Heizung.**
+
+- Die ersten 24 Stunden nach einer Änderung zählen nicht, danach braucht es mindestens 9 Nachtstunden; belastbar wird es ab etwa zwei Tagen.
+- Vorlauf-Änderung = Abweichung × (1 + (mittlere Heizwassertemperatur − Raum) ÷ (Raum − außen)), umgerechnet mit der Formel aus „Heizkurve im Analyse-Paket“.
+- Höchstens 3 K je Schritt. Sind die Ventile der Führungsräume im Mittel unter 70 % offen, drosseln die Thermostate; dann schlägt die App eine niedrigere Kurve vor oder verweist auf den Thermostat.
+
+## Vorher/Nachher
+
+Jede Einstellungsänderung mit bis zu 7 Tagen davor und danach, begrenzt durch die nächste Änderung derselben Art (Heizung oder Warmwasser). „Je Kelvin und Tag“ heißt: Tagesverbrauch ÷ (20 °C − Außentemperatur). Bei Heizungsänderungen zählen die ersten 12 Stunden danach nicht mit.
+
+## Stromkosten
+
+Gerechnet wird nur der Strom der Wärmepumpe, ohne Haushaltsstrom und ohne Grundgebühr. Die Preisquelle steht unter „Einstellungen → Strompreis“:
+
+| Einstellung | Rechnung |
+|---|---|
+| Fester Arbeitspreis | Verbrauch × Preis |
+| Tibber, Monatsdurchschnitt (kein Smart Meter) | Verbrauch × Monatspreis |
+| Tibber, stündlich | Verbrauch je Stunde × Stundenpreis |
+| Tibber, viertelstündlich | wie stündlich, mit dem Mittel der vier Viertelstundenpreise |
+
+Der Monatspreis kommt aus der ersten verfügbaren Quelle: eingetragener Rechnungspreis, Monatsabrechnung aus der Tibber-API, Mittel der Stundenpreise. Wie Tibber den Monatsdurchschnitt gewichtet, ist nicht dokumentiert. Das Mittel der Stundenpreise ist deshalb eine Näherung und wird mit der Abweichung der letzten bis zu drei Rechnungen korrigiert.
+
+Den Token gibt es auf [developer.tibber.com](https://developer.tibber.com). Er liegt in `config/einstellungen.json` (nur für die App lesbar), nicht in Datenbank oder Analyse-Paket. Stündlich werden neue Preise geholt und dauerhaft unter `config/preise` und in der Tabelle `strompreise` gespeichert.
+
+## Benachrichtigungen
+
+Kanäle: ntfy, Telegram, E-Mail (SMTP) und Webhook (JSON mit `titel`, `text`, `art`, `wichtig`, `zeit`). Regeln: Störung, Heizstab läuft lange, Raum zu kalt, thermische Desinfektion fehlgeschlagen oder ausgefallen, keine Daten. Jede Lage wird einmal gemeldet, dazu die Entwarnung. Alle Meldungen stehen auch ohne Kanal im Protokoll und in der Tabelle `meldungen`.
 
 ## Warmwasser-Protokoll
 
@@ -128,9 +178,9 @@ Die App zeichnet dauerhaft alles auf, was man zur Optimierung der Heizung brauch
 - **Steckbrief** der Anlage (`config/anlage.json`) und **Notizen** (`config/logs/notes.json`), beide im Reiter **Analyse** bearbeitbar (mit `EDIT_PASSWORD` geschützt).
 - **Tageswerte** (`config/history/daily.json`, Zwischenspeicher): Außentemperatur, Wärme und Strom (aus den Zählern, sonst aus der Leistung integriert), Arbeitszahl mit und ohne Heizstab, Starts und Laufzeit je Start, Warmwasser- und Heizstab-Stunden, Vorlauf Ist − Soll, Mischerstellung, je Raum Abweichung vom Soll, Stunden unter/über Soll, Anteil mit offenem Stellantrieb, Vollständigkeit je Quelle.
 
-### Reiter „Analyse“ (`http://<host>:8080/#analyse`)
+### Analyse-Paket herunterladen (Reiter „Verlauf“)
 
-Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minuten), Datenlage prüfen (Warnung unter 90 %), Tageswerte als Tabelle und als Diagramm (Arbeitszahl und Starts über der Außentemperatur), Formulare für Notizen, Steckbrief und Räume, Knopf **Analyse-Paket herunterladen**.
+Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minuten), Datenlage prüfen (Warnung unter 90 %), dann **Analyse-Paket herunterladen**. Steckbrief und Räume stehen unter „Einstellungen“, Notizen unter „Protokoll“. Ist ein Strompreis eingerichtet, enthält das Paket zusätzlich `stromkosten.csv`.
 
 ### Inhalt des Pakets `heizung-analyse_<von>_<bis>.zip`
 
@@ -198,7 +248,7 @@ Meldet EMS-ESP über `boiler.dhw.disinfecting`, dass gerade desinfiziert wird, s
 
 Protokolle und Tageswerte sind in Seiten aufgeteilt, die Anzahl der Einträge pro Seite (10 bis 250) ist je Liste wählbar. Alle Karten außer Schema und Protokollen lassen sich über den Pfeil oder die Überschrift einklappen. Seitengröße, eingeklappte Karten und die Berechnungsgrundlage des Abgleichs merkt sich der Server in `config/ui.json` und in der Tabelle `oberflaeche` der Datenbank. Sie gelten damit auf allen Geräten.
 
-### Hydraulischer Abgleich – Richtwerte (Reiter „Analyse“)
+### Hydraulischer Abgleich – Richtwerte (Reiter „Räume“)
 
 Die Karte berechnet je Raum den Soll-Durchfluss: `Durchfluss [l/h] = Raumheizlast [W] ÷ (1,163 × Spreizung [K])`.
 
@@ -215,7 +265,7 @@ Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Fe
 
 Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Karte „Räume“ unter **Ventil gesteuert über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Kachel, mit eigenem Durchfluss und der Summe je Thermostat. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
 
-### Thermostate im Reiter „Analyse“
+### Thermostate im Reiter „Räume“
 
 Die Karte **Thermostate** zeigt je eingetragenem Raum:
 
@@ -236,13 +286,14 @@ Die `docker-compose.yml` legt eine PostgreSQL-Datenbank mit an (Container `ems-h
 | `rohwerte` | Alle übrigen EMS-ESP-Werte bei Änderung (Zahlen höchstens alle 5 Minuten) |
 | `schaltungen`, `einstellungen`, `warmwasser` | Die drei Protokolle |
 | `tageswerte` | Tageswerte der Analyse |
+| `strompreise`, `meldungen` | Tibber-Preis je Stunde, gesendete Meldungen |
 | `notizen` | Notizen, gelöschte sind mit `geloescht` markiert |
 | `oberflaeche` | Seitengrößen, eingeklappte Karten, Berechnungsgrundlage |
 | `konfiguration` | Jeder Stand von Steckbrief, Räumen, Layout, Mapping und Einstellungen – ohne openHAB-Adresse und Token |
 
 Die Ansicht `verlauf_werte` (`t`, `key`, `zahl`, `wert`) macht aus dem Verlauf eine Zeile je Wert.
 
-**Dateien bleiben die Grundlage.** Oberfläche und Analyse-Paket lesen weiter aus `config/`. Beim ersten Start übernimmt die App alle vorhandenen Dateien. Fällt die Datenbank aus, läuft die App weiter und trägt später nach. Der Zustand steht im Reiter „Analyse“ unter „Datenlage“ und in `/api/db`. „Leeren“ bei den Protokollen leert nur die Dateien, die Datenbank behält die Einträge. Im Demo-Modus wird nichts in die Datenbank geschrieben.
+**Dateien bleiben die Grundlage.** Oberfläche und Analyse-Paket lesen weiter aus `config/`. Beim ersten Start übernimmt die App alle vorhandenen Dateien. Fällt die Datenbank aus, läuft die App weiter und trägt später nach. Der Zustand steht im Reiter „Verlauf“ unter „Datenlage“ und in `/api/db`. „Leeren“ bei den Protokollen leert nur die Dateien, die Datenbank behält die Einträge. Im Demo-Modus wird nichts in die Datenbank geschrieben.
 
 **Abfragen**
 
@@ -315,6 +366,9 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
 - `/api/history?from=&to=&step=60|300|900&keys=a,b` – Minutenverlauf als JSON
 - `/api/ui` – gemerkter Zustand der Oberfläche (GET, PUT; nur bekannte Schlüssel)
+- `/api/chart?from=&to=&keys=` (Millisekunden), `/api/chart/keys` – Diagrammdaten und verfügbare Werte
+- `/api/heizkurve`, `/api/vergleich`, `/api/energie` – Auswertungen
+- `/api/einstellungen` (GET, PUT), `/api/tibber/test`, `/api/meldungen/test` (POST), `/api/meldungen` – Strompreis, Zieltemperatur, Benachrichtigungen
 - `/api/db` – Zustand der Datenbank (Verbindung, Umfang)
 - `/api/analysis/summary?from=&to=` – Tageswerte und Datenlage, `/api/analysis/package?from=&to=&step=` – Analyse-Paket (ZIP)
 - `/api/logs/settings` – Einstellungsänderungen

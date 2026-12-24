@@ -3,7 +3,7 @@
  * EMS-ESP Heizungs-Schema – Backend
  * Fragt die REST-API von EMS-ESP ab, normalisiert die Werte über eine
  * Mapping-Datei und verteilt sie per Server-Sent Events an die Browser.
- * Node >= 18 (eingebautes fetch); einzige Abhängigkeit ist „pg“ für die optionale Datenbank.
+ * Node >= 18 (eingebautes fetch); Abhängigkeiten: „pg“ (Datenbank) und „nodemailer“ (E-Mail).
  */
 const http = require('http');
 const fs = require('fs');
@@ -37,10 +37,16 @@ const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
 const { createRooms } = require('./rooms');
 const { createProfile } = require('./profile');
-const { createAnalysis, writePackage, DAILY_VERSION } = require('./analysis');
+const { createAnalysis, writePackage, describe, DAILY_VERSION } = require('./analysis');
 const { createArchive } = require('./archive');
 const { createDb, createRawTracker } = require('./db');
 const { createUi } = require('./ui');
+const { createHours } = require('./hours');
+const { createConfig } = require('./config');
+const { createTariff } = require('./tariff');
+const { createInsights } = require('./insights');
+const { createNotify } = require('./notify');
+let notify = null;
 let db = null;                                        // wird weiter unten angelegt, sobald alle Quellen bereitstehen
 
 /* ---------------------------------------------------------------- Mapping */
@@ -458,18 +464,58 @@ async function emsInfo() {
 
 const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, onAdd: (e) => db && db.row('settings', { ...e, label: settingLabel(e.key) }), log, fs, path });
 
-const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, onAdd: (e) => db && db.row('events', e), log, fs, path });
+const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, onAdd: (e) => { if (db) db.row('events', e); if (notify) notify.event(e); }, log, fs, path });
+
+/* ------------------------- Auswertungen, Strompreise, Benachrichtigungen */
+const configDir = path.dirname(cfg.mappingFile);
+const hours = createHours({ history, fs, path, log });
+const config = createConfig({ file: path.join(configDir, 'einstellungen.json'), env, fs, path, log });
+const tariff = createTariff({ dir: path.join(configDir, 'preise'), config, hours, analysis, history, env, fs, path, log });
+const insights = createInsights({ hours, settings, rooms: () => rooms.rooms(), config, settingLabel });
+notify = createNotify({ config, title: cfg.title, file: path.join(logDir, 'meldungen.json'), onAdd: (e) => db && db.row('notices', e), log, fs, path });
+/** teure Auswertungen kurz zwischenspeichern, gleichzeitige Aufrufe teilen sich eine Berechnung */
+const memo = {};
+function cached(key, ms, f) {
+  const m = memo[key];
+  if (m && (m.busy || Date.now() - m.ts < ms)) return m.p;
+  const e = memo[key] = { ts: Date.now(), busy: true };
+  e.p = f().finally(() => { e.busy = false; e.ts = Date.now(); });
+  e.p.catch(() => { if (memo[key] === e) delete memo[key]; });
+  return e.p;
+}
+const forget = () => { for (const k of Object.keys(memo)) delete memo[k]; };
+const HC_FIELD = { flowTemp: 'Vorlauf nach Mischer', flowSet: 'Vorlauf-Soll Heizkreis', valve: 'Mischerstellung', pump: 'Heizkreispumpe', roomTemp: 'Raumtemperatur Regler', roomSet: 'Raum-Soll Regler' };
+const RAW_LABEL = [[/targetflowtemp$/, 'Vorlauf-Soll laut Heizkurve'], [/dhw\.curtemp2$/, 'Warmwasser-Speicher unten'], [/\.currtemp$/, 'Raumtemperatur Regler'], [/\.seltemp$/, 'Raum-Soll Regler'], [/syspress$/, 'Anlagendruck'], [/selflowtemp$/, 'Vorlauf-Soll Erzeuger'], [/dhw\.curflow$/, 'Warmwasser-Zapfmenge']];
+const RUN_LABEL = { brineIn: 'Sole ein (nur im Betrieb)', brineOut: 'Sole aus (nur im Betrieb)', flowTemp: 'Vorlauf (nur im Heizbetrieb)', returnTemp: 'Rücklauf (nur im Heizbetrieb)', flowSet: 'Vorlauf-Soll (nur im Heizbetrieb)' };
+function chartKeys() {
+  const { num, sw } = hours.keys(), byId = Object.fromEntries(rooms.exportRooms().map((r) => [r.id, r]));
+  return num.map((k) => {
+    const d = describe(k, mapping, byId), m = /^(hc|room)\.([^.]+)\.(.+)$/.exec(k), on = sw.has(k);
+    const grp = k.startsWith('raw.') ? 'Weitere Rohwerte' : k.startsWith('lauf.') ? 'Nur im Betrieb' : m ? (m[1] === 'hc' ? 'Heizkreise' : 'Räume') : 'Anlage';
+    let label = k.startsWith('raw.') ? k.slice(4) : k.startsWith('lauf.') ? RUN_LABEL[k.slice(5)] || k : d.bedeutung.replace(/^Raum /, '').replace(/ \((Ist|Fühler|Grundlage|abgeleitet|Umschalt|Modulation|vom|zum).*\)$/, '');
+    let unit = d.einheit; if (k.startsWith('lauf.')) unit = '°C';
+    if (k.startsWith('raw.')) {
+      const n = RAW_LABEL.find(([re]) => re.test(k)); if (n) label = n[1];
+      const hc = /\.(hc\d+)\./.exec(k); if (n && hc) label += ' ' + hc[1].toUpperCase();
+      unit = /temp\d?$|\.(hptl2|hpta4|hptw1|flowtemphc)$/.test(k) ? '°C' : /pow$|mod$|rate$|recvalve$|auxheatmix$/.test(k) ? '%' : /curflow$/.test(k) ? 'l/min' : /syspress$/.test(k) ? 'bar' : '';
+    }
+    if (m && m[1] === 'hc') { const c = (mapping.circuits || []).find((x) => x.id === m[2]); label = `${(c && c.name) || m[2]}: ${HC_FIELD[m[3]] || m[3]}`; }
+    // Anteile 0–1 als Prozent
+    const pct = on || /^Anteil/.test(unit);
+    return { key: k, label, unit: pct ? '%' : unit || '', f: pct ? 100 : 1, group: grp, sw: on };
+  }).sort((a, b) => a.group.localeCompare(b.group, 'de') || a.label.localeCompare(b.label, 'de'));
+}
 
 /* ----------------------------------------------------------- Datenbank */
 const readLayout = () => { try { return JSON.parse(fs.readFileSync(layoutFile, 'utf8')); } catch (_) { return null; } };
 db = createDb({ env: cfg.demo ? {} : env, history, spillFile: path.join(logDir, 'rohwerte-offen.ndjson'), log, fs, path, sources: {
   events: () => events.all(), dhw: () => dhwAll(),
   settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e.key) })),
-  notes: () => profile.notes(), ui: () => ui.get(),
+  notes: () => profile.notes(), ui: () => ui.get(), prices: (t) => tariff.prices(t), notices: () => notify.all(),
   daily: (day) => analysis.daily(day, day)[0] || null, dailyVersion: DAILY_VERSION,
   // openHAB-Adresse und Token bleiben draußen
   configs: () => ({ steckbrief: profile.getProfile(), raeume: rooms.rooms(), layout: readLayout(), mapping,
-    einstellungen_ausgangsstand: settings.baseline(), einstellungen_aktuell: settings.current() }),
+    einstellungen_ausgangsstand: settings.baseline(), einstellungen_aktuell: settings.current(), app: config.plain() }),
 } });
 if (cfg.demo && (env.DB_HOST || env.DATABASE_URL)) log('Datenbank: im Demo-Modus abgeschaltet, damit keine Demo-Werte hineingelangen.');
 const rawChanges = createRawTracker();
@@ -559,6 +605,7 @@ function publicState() {
     dhwCurrent: dhwCurrentPublic(),
     eventsRev: events.rev(),
     settingsRev: settings.rev(),
+    noticeRev: notify.rev(),
     dhwLogRev: dhwLog.length ? `${dhwLog.length + dhwArchive.count()}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
     version: APP_VERSION,
@@ -566,6 +613,14 @@ function publicState() {
     interval: cfg.demo ? 2000 : cfg.interval,
     source: cfg.demo ? null : baseUrl,
   };
+}
+
+function checkRules(raw, roomList) {
+  try {
+    const oh = rooms.status().openhab;
+    notify.check({ ok: state.ok, error: state.error, raw, values: state.values, rooms: roomList, disinfecting: disinfectingOf(raw), db: db.enabled ? db.connected() : null,
+      roomsError: oh && oh !== 'ok' && !cfg.demo && rooms.rooms().some((r) => ['temp', 'setpoint', 'valve'].some((k) => r[k] && !/^(ems|push):/.test(r[k]))) ? oh : null });
+  } catch (e) { log('Meldungen: ' + e.message); }
 }
 
 async function tick() {
@@ -590,9 +645,11 @@ async function tick() {
     try { events.track(values, circuits, state.ts, roomList, r.raw); } catch (e) { log('Schaltprotokoll: ' + e.message); }
     try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
+    checkRules(r.raw, roomList);
     try { if (db.enabled) db.raw(rawChanges(r.raw, coveredKeys(r.raw), state.ts)); } catch (e) { log('Rohwerte: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
+    checkRules({}, []);
   }
   if ((state.error || '') !== lastErr) {
     lastErr = state.error || '';
@@ -731,6 +788,30 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/ingest') return handleIngest(req, res);
+  const answer = (pr) => pr.then((d) => sendJson(res, 200, d)).catch((e) => { log(`${p}: ${e.message}`); sendJson(res, e.status || 500, { error: e.message }); });
+  if (['/api/chart', '/api/chart/keys', '/api/heizkurve', '/api/vergleich', '/api/energie'].includes(p)) {
+    if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
+    if (p === '/api/chart/keys') return answer(Promise.resolve().then(() => ({ keys: chartKeys(), firstDay: history.listDays()[0] || null })));
+    if (p === '/api/chart') {
+      const from = Number(url.searchParams.get('from')), to = Number(url.searchParams.get('to')), keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean).slice(0, 16);
+      if (!(from > 0 && to > from) || to - from > 3700 * 86400000 || !keys.length) return sendJson(res, 400, { error: 'Zeitraum oder Werte fehlen' });
+      return answer(hours.chart(from, to, keys));
+    }
+    if (p === '/api/heizkurve') return answer(cached('curve', 60000, () => insights.curve()));
+    if (p === '/api/vergleich') return answer(cached('cmp' + settings.rev(), 300000, async () => ({ eintraege: await insights.compare() })));
+    return answer(cached('energy', 60000, () => tariff.energy()));
+  }
+  if (p === '/api/einstellungen') {
+    if (req.method === 'PUT') return handleJsonPut(req, res, (d) => { const c = config.save(d); forget(); tariff.refresh(); return { ok: true, einstellungen: c }; });
+    return sendJson(res, 200, { einstellungen: config.public(), tibber: tariff.status() });
+  }
+  if (p === '/api/tibber/test' && req.method === 'POST') return handleJsonPut(req, res, async (d) => {
+    const t = d && typeof d.token === 'string' && d.token && !/^•+$/.test(d.token) ? d.token.trim() : config.token();
+    if (!t) throw Object.assign(new Error('Kein Token eingetragen'), { status: 400 });
+    try { return { ok: true, homes: await tariff.loadHomes(t) }; } catch (e) { throw Object.assign(new Error(e.cause && e.cause.code ? `Tibber nicht erreichbar (${e.cause.code})` : e.message), { status: 502 }); }
+  });
+  if (p === '/api/meldungen/test' && req.method === 'POST') return handleJsonPut(req, res, async () => ({ ok: true, kanaele: await notify.test() }));
+  if (p === '/api/meldungen') return sendJson(res, 200, { entries: notify.list(1000), total: notify.total() });
   if (p === '/api/ui') {
     if (req.method === 'GET') return sendJson(res, 200, { ui: ui.get() });
     if (req.method !== 'PUT') { res.writeHead(405); return res.end(); }
@@ -750,7 +831,8 @@ const server = http.createServer((req, res) => {
       for (let d = range.fromDay; d <= range.toDay; d = nextDay(d)) nd++;
       for (const d of days) n += d.vollstaendig_ems_pct ?? 0;
       const roomCov = {};
-      for (const r of rooms.list({}, Date.now())) {
+      const sensor = new Set(rooms.rooms().filter((r) => r.temp).map((r) => r.id));
+      for (const r of rooms.list({}, Date.now()).filter((x) => sensor.has(x.id))) {
         const vals = days.map((d) => d[`vollstaendig_raum_${r.id}_pct`]).filter((x) => x != null);
         roomCov[r.id] = { name: r.name, pct: nd ? Math.round(vals.reduce((a, b) => a + b, 0) / nd * 10) / 10 : null };
       }
@@ -768,7 +850,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="heizung-analyse_${range.fromDay}_${range.toDay}.zip"` });
     const ctx = { history, analysis, settings, profile, rooms, events, mapping, state, version: APP_VERSION, demo: cfg.demo,
-      emsInfo, settingLabel, dhwLog: dhwAll };
+      emsInfo, settingLabel, dhwLog: dhwAll, tariff, config };
     writePackage(res, ctx, range, step).then(() => res.end()).catch((e) => { log('Analyse-Paket: ' + e.message); res.destroy(e); });
     return;
   }
@@ -820,6 +902,8 @@ server.listen(cfg.port, () => {
   log(cfg.demo ? `DEMO-Modus aktiv (${cfg.demoType === 'heatpump' ? 'Erdwärmepumpe' : 'Gaskessel'})`
     : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
   db.start();
+  tariff.start();
+  if (history.enabled) setTimeout(() => hours.backfill().catch((e) => log('Stundenwerte: ' + e.message)), 15000);
   tick();
 });
 
