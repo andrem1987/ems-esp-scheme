@@ -652,7 +652,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 
   <section class="card ancard" id="vgCard" data-v="heizkurve">
     <div class="loghead"><h3>Vorher / Nachher</h3><span class="sub" id="vgInfo"></span></div>
-    <p class="evnote">Jede Einstellungsänderung mit bis zu 7 Tagen davor und danach. Verbrauch „je Kelvin“ ist um die Außentemperatur bereinigt (Tagesverbrauch geteilt durch 20 °C minus Außentemperatur) und deshalb am besten vergleichbar. Bei Heizungsänderungen zählen die ersten 12 Stunden nicht mit.</p>
+    <p class="evnote">Jede Einstellungsänderung mit bis zu 7 Tagen davor und danach. Verbrauch „je Kelvin“ ist um die Außentemperatur bereinigt (Tagesverbrauch geteilt durch 20 °C minus Außentemperatur) und deshalb am besten vergleichbar. Bei Heizungs- und Raumänderungen zählen die ersten 12 Stunden nicht mit. Soll-Änderungen der Räume erscheinen, wenn der alte und der neue Wert mindestens 20 Stunden galten; Zeitprogramme bleiben so außen vor.</p>
     <div id="vgBody"></div><div class="pager" id="vgPager"></div>
   </section>
 
@@ -754,7 +754,8 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <h3>Einstellungsänderungen</h3>
       <span class="sub" id="setInfo"></span>
     </div>
-    <p class="evnote">Jede Änderung an Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser …) mit altem und neuem Wert. Ein Wert gilt als geändert, wenn er zwei Abfragen lang gleich bleibt.</p>
+    <p class="evnote">Jede Änderung mit altem und neuem Wert: Einstellungen der Heizung (gültig nach zwei gleichen Abfragen), Soll-Temperaturen der Räume (wenn sie 5 Minuten stehen und das Fenster zu ist) und Einstellungen dieser App. Zugangsdaten erscheinen nur als „eingetragen“.</p>
+    <div class="anquick" id="setFilter" style="margin:0 0 8px"><button type="button" data-f="">Alle</button><button type="button" data-f="heizung">Heizung</button><button type="button" data-f="raum">Räume</button><button type="button" data-f="app">App</button></div>
     <div class="logwrap"><table class="num logtable evtable"><thead><tr>
       <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
     </tr></thead><tbody id="setBody"></tbody></table></div>
@@ -2024,7 +2025,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.1.0';
+const UI_VERSION = '2.2.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3676,13 +3677,17 @@ async function loadSettingsLog() {
   if (!d) return;
   setData = d; renderSettingsLog();
 }
+let setKind = '';
+$('setFilter').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; setKind = b.dataset.f; if (PAGER.set) PAGER.set.page = 1; renderSettingsLog(); });
 function renderSettingsLog() {
   const d = setData; if (!d) return;
-  $('setBody').innerHTML = pageSlice('set', d.entries).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
+  const kind = (e) => (e.key.startsWith('app.') ? 'app' : e.key.startsWith('raum.') ? 'raum' : 'heizung'), list = setKind ? d.entries.filter((e) => kind(e) === setKind) : d.entries;
+  document.querySelectorAll('#setFilter button').forEach((b) => b.classList.toggle('on', b.dataset.f === setKind));
+  $('setBody').innerHTML = pageSlice('set', list).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
     + `<td class="l"><span class="dim">${esc(e.old)}</span></td><td class="l"><b>${esc(e.new)}</b></td><td class="l dim">${esc(e.key)}</td></tr>`).join('');
-  renderPager('setPager', 'set', d.entries.length, renderSettingsLog);
+  renderPager('setPager', 'set', list.length, renderSettingsLog);
   $('setInfo').textContent = d.total ? `· ${d.total} Änderungen` : '';
-  $('setEmpty').textContent = d.total ? '' : d.baseline
+  $('setEmpty').textContent = list.length ? '' : d.total ? 'In dieser Auswahl gibt es noch keine Änderung.' : d.baseline
     ? `Noch keine Änderung. Ausgangsstand vom ${tFmt.format(d.baseline.ts)} mit ${d.baseline.count} Einstellungen gespeichert.`
     : 'Der Ausgangsstand wird bei der ersten Abfrage gespeichert.';
 }
@@ -4468,7 +4473,7 @@ async function chMarks() {
   try {
     const [a, b] = await Promise.all([getJson('api/logs/settings?limit=5000'), getJson('api/notes')]);
     const by = new Map();
-    for (const e of a.entries) { const k = Math.round(e.ts / 60000); by.set(k, [...(by.get(k) || []), e]); }
+    for (const e of a.entries) { if (e.key.startsWith('app.')) continue; const k = Math.round(e.ts / 60000); by.set(k, [...(by.get(k) || []), e]); }
     for (const l of by.values()) out.push({ t: l[0].ts, label: l.slice(0, 2).map((e) => `${e.label}: ${e.old} → ${e.new}`).join('; ') + (l.length > 2 ? ` und ${l.length - 2} weitere` : '') });
     for (const n of b.notes) out.push({ t: n.ts, label: 'Notiz: ' + n.text.slice(0, 120) });
   } catch (_) {}
@@ -4546,7 +4551,7 @@ $('hkZiel').addEventListener('submit', async (ev) => {
   $('hkSave').hidden = true; toast('Zieltemperatur gespeichert'); hkOpen();
 });
 let VG = null;
-const VGR = [['aussen', 'Außentemperatur, °C', 'K', 1, 0], ['raum', 'Raumtemperatur (Führungsraum), °C', 'K', 1, 0], ['vorlauf', 'Vorlauf im Heizbetrieb, °C', 'K', 1, 0], ['strom_je_k', 'Strom Heizen je Kelvin und Tag', 'kWh', 2, -1], ['waerme_je_k', 'Wärme Heizen je Kelvin und Tag', 'kWh', 2, -1],
+const VGR = [['aussen', 'Außentemperatur, °C', 'K', 1, 0], ['raum', 'Raumtemperatur, °C', 'K', 1, 0], ['ventil', 'Ventile offen, %', 'Punkte', 0, 0], ['vorlauf', 'Vorlauf im Heizbetrieb, °C', 'K', 1, 0], ['strom_je_k', 'Strom Heizen je Kelvin und Tag', 'kWh', 2, -1], ['waerme_je_k', 'Wärme Heizen je Kelvin und Tag', 'kWh', 2, -1],
   ['strom', 'Strom gesamt je Tag', 'kWh', 1, 0], ['az_heizen', 'Arbeitszahl Heizen', '', 2, 1], ['starts', 'Starts je Tag', '', 0, -1], ['laufzeit', 'Laufzeit je Start', 'min', 0, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1]];
 const VGW = [['speicher', 'Speicher oben im Mittel, °C', 'K', 1, 0], ['waerme_ww', 'Wärme Warmwasser je Tag', 'kWh', 1, 0], ['strom_ww', 'Strom Warmwasser je Tag', 'kWh', 1, -1], ['az_ww', 'Arbeitszahl Warmwasser', '', 2, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1], ['starts', 'Starts je Tag', '', 0, -1]];
 async function vgLoad() { $('vgInfo').textContent = VG ? '' : '· wird berechnet …'; try { VG = (await getJson('api/vergleich')).eintraege; } catch (e) { $('vgInfo').textContent = '· ' + e.message; return; } vgRender(); }
@@ -4555,14 +4560,14 @@ function vgRender() {
   const open = new Set([...$('vgBody').querySelectorAll('details[open]')].map((x) => x.dataset.ts));
   $('vgBody').innerHTML = pageSlice('vgl', VG).map((e, i) => {
     const A = e.vorher, B = e.nachher, dT = (n) => (n >= 48 ? `${fmt(n / 24, 1)} Tage` : `${n} h`);
-    const key = A && B ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je K']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
+    const key = A && B && e.art !== 'raum' ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je K']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
     const rows = A && B ? (e.art === 'ww' ? VGW : VGR).filter(([k]) => A[k] != null || B[k] != null).map(([k, l, u, dec, dir]) => {
       const x = A[k] != null && B[k] != null ? B[k] - A[k] : null, z = x != null && Math.abs(x) < 0.5 / 10 ** dec, cls = !dir || x == null || z ? '' : Math.sign(x) === dir ? 'good' : 'bad';
       return `<tr><td>${l}</td><td>${nf(A[k], dec)}</td><td>${nf(B[k], dec)}</td><td><span class="vgdelta ${cls}">${x == null ? '–' : z ? '±0' : (x > 0 ? '+' : '−') + fmt(Math.abs(x), dec)}</span> ${u}</td></tr>`; }).join('') : '';
     return `<details class="rmcard vgc" data-ts="${e.ts}"${open.has(String(e.ts)) || (!open.size && !i && A) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(e.aenderungen.map((c) => c.label).join(', '))}">${esc(e.aenderungen[0].label.replace(/^HC\d+ · Heizkurve: /, ''))}</b><span class="vgv">${esc(e.aenderungen[0].alt)} → ${esc(e.aenderungen[0].neu)}</span></span><span class="sub">${dFmt.format(e.ts)}${e.aenderungen.length > 1 ? ` · und ${e.aenderungen.length - 1} weitere` : ''}${e.laeuft ? ' · Messung läuft noch' : ''}</span></span>`
       + `<span class="rmlive num">${pct != null ? `<span><b class="${Math.abs(pct) < 1 ? '' : pct < 0 ? 'oktxt' : 'warmtxt'}">${pct > 0 ? '+' : ''}${fmt(pct, 0)} %</b>${key[1]}</span>` : ''}${A && B && A.raum && B.raum && e.art !== 'ww' ? `<span><b>${B.raum - A.raum >= 0 ? '+' : ''}${fmt(B.raum - A.raum, 1)} K</b>Raum</span>` : ''}</span></summary>`
       + `<div class="rmbody">${e.aenderungen.length > 1 ? `<p class="evnote">${e.aenderungen.map((c) => `${esc(c.label)}: ${esc(c.alt)} → ${esc(c.neu)}`).join('<br>')}</p>` : ''}`
-      + (rows ? `<table class="num vgt"><thead><tr><th></th><th>vorher (${dT(e.stunden[0])})</th><th>nachher (${dT(e.stunden[1])})</th><th>Änderung</th></tr></thead><tbody>${rows}</tbody></table>${e.parallel ? `<p class="evnote">Im selben Zeitraum wurde auch ${e.art === 'ww' ? 'an der Heizung' : 'am Warmwasser'} etwas verstellt, das kann die Werte mit beeinflussen.</p>` : ''}${Math.min(...e.stunden) < 72 ? '<p class="evnote">Kurzer Zeitraum: Die Zähler zählen in ganzen kWh, kleine Unterschiede sind noch nicht belastbar.</p>' : ''}`
+      + (rows ? `<table class="num vgt"><thead><tr><th></th><th>vorher (${dT(e.stunden[0])})</th><th>nachher (${dT(e.stunden[1])})</th><th>Änderung</th></tr></thead><tbody>${rows}</tbody></table>${e.raeume.length ? `<p class="evnote">Raumtemperatur und Ventile: ${esc(e.raeume.join(', '))}</p>` : ''}${e.parallel.length ? `<p class="evnote"><b>Im selben Zeitraum auch geändert:</b> ${e.parallel.slice(0, 6).map(esc).join(' · ')}${e.parallel.length > 6 ? ` und ${e.parallel.length - 6} weitere` : ''}. Das kann die Werte mit beeinflussen.</p>` : ''}${Math.min(...e.stunden) < 72 ? '<p class="evnote">Kurzer Zeitraum: Die Zähler zählen in ganzen kWh, kleine Unterschiede sind noch nicht belastbar.</p>' : ''}`
         : `<p class="evnote">Noch kein Vergleich möglich. Nötig sind mindestens 20 Stunden vor und nach der Änderung${e.art === 'ww' ? '' : ' (plus 12 Stunden zum Einpendeln)'}, ohne dass dazwischen etwas anderes verstellt wird. Bisher: ${dT(e.stunden[0])} vorher, ${dT(e.stunden[1])} nachher.</p>`)
       + '</div></details>';
   }).join('') || '<p class="evnote">Noch keine Einstellungsänderung aufgezeichnet.</p>';

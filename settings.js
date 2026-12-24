@@ -9,10 +9,13 @@
  * Datei (logs/settings.json):
  *   { "baseline": { "ts": …, "values": {key: Wert} },   Ausgangsstand beim ersten Start
  *     "current":  {key: Wert},                          zuletzt bestätigter Stand
- *     "changes":  [ { ts, key, old, new } ] }
+ *     "changes":  [ { ts, key, old, new, label? } ] }
+ * Außer den Rohwerten der Heizung: raum.<id>.soll (Soll-Temperaturen) und app.* (Einstellungen der App).
  */
 
 const { createArchive } = require('./archive');
+const { NONE } = require('./appstate');
+const ROOM_HOLD_MS = 5 * 60000;
 const same = (a, b) => String(a) === String(b);
 const clean = (v) => (typeof v === 'number' ? v : v == null ? null : String(v).trim());
 
@@ -77,8 +80,69 @@ function createSettings({ file, max, onAdd, log, fs, path }) {
     return n;
   }
 
+  /** Änderung zeitlich richtig einsortieren (Raum-Soll wird rückwirkend eingetragen) */
+  function add(e) {
+    let i = data.changes.length;
+    while (i > 0 && data.changes[i - 1].ts > e.ts) i--;
+    data.changes.splice(i, 0, e);
+    data.current[e.key] = e.new;
+    if (onAdd) onAdd(e);
+  }
+  const labels = {};
+  /**
+   * Soll-Temperaturen der Räume. Fensteröffnung senkt bei vielen Thermostaten das Soll kurz ab; deshalb zählt
+   * ein neuer Wert erst, wenn er 5 Minuten bei geschlossenem Fenster steht. Eingetragen wird, wann er begann.
+   */
+  const waiting = new Map();
+  function trackRooms(list, ts) {
+    if (!data.baseline) return 0;
+    let n = 0;
+    for (const r of list) {
+      const key = `raum.${r.id}.soll`; labels[key] = `${r.name} · Raum-Soll`;
+      if (r.setpoint == null || r.window) { waiting.delete(key); continue; }
+      const v = Math.round(r.setpoint * 10) / 10;
+      if (!(key in data.current)) { data.current[key] = v; if (!(key in data.baseline.values)) data.baseline.values[key] = v; dirty = true; continue; }
+      if (same(data.current[key], v)) { waiting.delete(key); continue; }
+      const w = waiting.get(key);
+      if (!w || !same(w.v, v)) { waiting.set(key, { v, ts }); continue; }
+      if (ts - w.ts < ROOM_HOLD_MS) continue;
+      add({ ts: w.ts, key, old: data.current[key], new: v, label: labels[key] });
+      waiting.delete(key); n++;
+    }
+    return done(n);
+  }
+  /** Einstellungen der App, state: { key: { v, label } }; fehlende Schlüssel gelten als leer */
+  function trackApp(state, ts) {
+    if (!data.baseline || !state) return 0;
+    const first = !Object.keys(data.current).some((k) => k.startsWith('app.'));
+    let n = 0;
+    for (const [key, { v, label }] of Object.entries(state)) {
+      labels[key] = label;
+      if (first) { data.current[key] = v; data.baseline.values[key] = v; dirty = true; continue; }
+      const known = key in data.current, old = known ? data.current[key] : NONE;
+      // neue Regel oder neues Feld nach einem Update: kein Eintrag, nur bei Räumen und Rechnungspreisen ist „neu“ eine Änderung
+      if (!known && !/^app\.(raum\.|strom\.rechnung\.|steckbrief\.heizkreis\.)/.test(key)) { data.current[key] = v; dirty = true; continue; }
+      if (same(old, v) || (!known && v === 'nein')) { if (!known) { data.current[key] = v; dirty = true; } continue; }
+      add({ ts, key, old, new: v, label }); n++;
+    }
+    for (const key of Object.keys(data.current)) {
+      if (!key.startsWith('app.') || key in state) continue;
+      if (/^app\.(raum|strom\.rechnung|steckbrief\.heizkreis)\./.test(key) && data.current[key] !== NONE && data.current[key] !== 'nein') { add({ ts, key, old: data.current[key], new: NONE, label: labels[key] || lastLabel(key) }); n++; }
+      delete data.current[key]; dirty = true;
+    }
+    return done(n);
+  }
+  const lastLabel = (key) => { for (let i = data.changes.length - 1; i >= 0; i--) if (data.changes[i].key === key && data.changes[i].label) return data.changes[i].label; return undefined; };
+  function done(n) {
+    if (n) { archive.trim(data.changes, max); log(`Einstellungen: ${n} Änderung(en) erkannt.`); }
+    if (n || dirty) save();
+    return n;
+  }
+
   return {
-    track,
+    track, trackRooms, trackApp,
+    /** Bezeichnung eines Eintrags oder Schlüssels */
+    label: (e) => (typeof e === 'string' ? labels[e] || lastLabel(e) || settingLabel(e) : e.label || labels[e.key] || settingLabel(e.key)),
     changes: (limit) => data.changes.slice(-limit).reverse(),
     all: () => archive.all(data.changes),               // einschließlich Archiv
     total: () => data.changes.length + archive.count(),

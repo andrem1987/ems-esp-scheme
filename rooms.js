@@ -84,7 +84,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
       }
       if (demo && !cfg.rooms.length) { cfg.rooms = DEMO_ROOMS; cfg.demo = true; }
       log(`Räume geladen: ${cfg.rooms.length}${cfg.demo ? ' (Demo-Räume)' : ''}`);
-    } catch (e) { log(`rooms.json fehlerhaft (${e.message}) – keine Räume aktiv.`); cfg = { sources: {}, rooms: [] }; }
+    } catch (e) { log(`rooms.json fehlerhaft (${e.message}) – keine Räume aktiv.`); cfg = { sources: {}, rooms: [], error: true }; }
   }
   load();
   fs.watchFile(file, { interval: 5000 }, (a, b) => { if (a.mtimeMs !== b.mtimeMs) load(); });
@@ -330,7 +330,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
     });
   }
 
-  return { items, problems, isDemo: () => !!cfg.demo, details, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
+  return { items, problems, broken: () => !!cfg.error, isDemo: () => !!cfg.demo, details, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
 }
 
 module.exports = { createRooms, parseState };

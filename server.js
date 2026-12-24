@@ -34,7 +34,8 @@ const DEFAULT_MAPPING = path.join(__dirname, 'mapping.default.json');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const { createTracker, disinfectingOf } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
-const { createSettings, settingLabel } = require('./settings');
+const { createSettings } = require('./settings');
+const { appState } = require('./appstate');
 const { createRooms } = require('./rooms');
 const { createProfile } = require('./profile');
 const { createAnalysis, writePackage, describe, DAILY_VERSION } = require('./analysis');
@@ -462,7 +463,8 @@ async function emsInfo() {
   return data;
 }
 
-const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, onAdd: (e) => db && db.row('settings', { ...e, label: settingLabel(e.key) }), log, fs, path });
+const settingLabel = (e) => settings.label(e);
+const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, onAdd: (e) => db && db.row('settings', { ...e, label: settingLabel(e) }), log, fs, path });
 
 const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, onAdd: (e) => { if (db) db.row('events', e); if (notify) notify.event(e); }, log, fs, path });
 
@@ -510,7 +512,7 @@ function chartKeys() {
 const readLayout = () => { try { return JSON.parse(fs.readFileSync(layoutFile, 'utf8')); } catch (_) { return null; } };
 db = createDb({ env: cfg.demo ? {} : env, history, spillFile: path.join(logDir, 'rohwerte-offen.ndjson'), log, fs, path, sources: {
   events: () => events.all(), dhw: () => dhwAll(),
-  settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e.key) })),
+  settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e) })),
   notes: () => profile.notes(), ui: () => ui.get(), prices: (t) => tariff.prices(t), notices: () => notify.all(),
   daily: (day) => analysis.daily(day, day)[0] || null, dailyVersion: DAILY_VERSION,
   // Adressen und Token von openHAB und Home Assistant bleiben draußen
@@ -642,7 +644,11 @@ async function tick() {
       roomList = rooms.list(r.raw, state.ts);
     } catch (e) { log('Raumdaten: ' + e.message); }
     try { events.track(values, circuits, state.ts, roomList, r.raw); } catch (e) { log('Schaltprotokoll: ' + e.message); }
-    try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
+    try { 
+      settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts);
+      settings.trackRooms(roomList, state.ts);
+      settings.trackApp(rooms.broken() ? null : appState({ config: config.get(), profile: profile.getProfile(), rooms: { demo: rooms.isDemo(), rooms: rooms.rooms(), sources: rooms.publicConfig().sources } }), state.ts);
+    } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
     checkRules(r.raw, roomList);
     try { if (db.enabled) db.raw(rawChanges(r.raw, coveredKeys(r.raw), state.ts)); } catch (e) { log('Rohwerte: ' + e.message); }
@@ -750,7 +756,7 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/logs/settings') {
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
-    const lab = (e) => ({ ...e, label: settingLabel(e.key) });
+    const lab = (e) => ({ ...e, label: settingLabel(e) });
     return sendJson(res, 200, { entries: settings.changes(limit).map(lab), total: settings.total(),
       baseline: settings.baseline() ? { ts: settings.baseline().ts, count: Object.keys(settings.baseline().values).length } : null,
       current: Object.entries(settings.current()).map(([key, value]) => ({ key, value, label: settingLabel(key) })) });

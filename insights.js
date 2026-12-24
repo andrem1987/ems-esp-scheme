@@ -10,6 +10,7 @@ const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const r1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
 const de = (x, d = 1) => (x == null ? '–' : (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace(/\.0$/, '').replace('.', ',').replace('-', '−'));
 const r2 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100);
+const ROOM_SET = /^raum\.(.+)\.soll$/;
 const CURVE = /^thermostat\.(hc\d+\.(designtemp|baseflowtemp|offsettemp|maxflowtemp)|minexttemp)$/;
 
 function createInsights({ hours, settings, rooms, config, settingLabel }) {
@@ -104,25 +105,42 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     return { stunden: h, aussen: r1(ta), strom: r1(diff('energyConsTotal')), waerme_heizen: r1(wh), waerme_je_k: r2(q(wh, hdd)), strom_je_k: r2(eh != null ? q(eh + (ah || 0), hdd) : null),
       az_heizen: r2(eh != null ? q(wh, eh + (ah || 0)) : null), az_ww: r2(ew != null ? q(ww, ew + (aw || 0)) : null), waerme_ww: r1(ww), strom_ww: r1(ew != null ? ew + (aw || 0) : null), starts: r1(starts),
       laufzeit: starts ? r1(on * 1440 / starts) : null, heizstab: r2(mean(V('auxHeater')) != null ? mean(V('auxHeater')) * 24 : mean(V('auxStage')) == null ? null : rows.filter((r) => r.v.auxStage > 0).length / h * 24),
-      vorlauf: r1(mean(V('lauf.flowTemp'))), raum: r2(mean(lead.map((x) => mean(V(`room.${x.id}.temp`))).filter(isNum))), speicher: r1(mean(V('dhwTemp'))) };
+      vorlauf: r1(mean(V('lauf.flowTemp'))), ventil: r1((() => { const x = mean(lead.map((q) => mean(V(`room.${q.id}.valve`))).filter(isNum)); return x == null ? null : x * 100; })()), raum: r2(mean(lead.map((x) => mean(V(`room.${x.id}.temp`))).filter(isNum))), speicher: r1(mean(V('dhwTemp'))) };
+  }
+  /** Soll-Änderungen, die zählen: vorher und nachher mindestens 20 h unverändert (Zeitprogramme und Absenkungen fallen heraus) */
+  function lastingRooms(ch, now) {
+    const HOLD = 20 * HOUR, base = settings.baseline(), by = {}, out = new Set();
+    for (const c of ch) if (ROOM_SET.test(c.key)) (by[c.key] = by[c.key] || []).push(c);
+    for (const l of Object.values(by)) l.forEach((c, i) => {
+      const from = i ? l[i - 1].ts : base ? base.ts : 0, to = i + 1 < l.length ? l[i + 1].ts : null;
+      if (c.ts - from >= HOLD && (to == null || to - c.ts >= HOLD)) out.add(c);
+    });
+    return out;
   }
   async function compare(limit = 20) {
-    const ch = settings.all(), groups = [];
-    for (const c of ch) {
-      const art = /\.dhw\.|circ|disinf/i.test(c.key) ? 'ww' : 'heizen', g = groups.filter((x) => x.art === art).pop();
+    const now = Date.now(), all = settings.all().filter((c) => !c.key.startsWith('app.')), lasting = lastingRooms(all, now), groups = [];
+    const lead = leadRooms(null), leadIds = new Set(lead.map((x) => x.id)), rid = (k) => { const m = ROOM_SET.exec(k); return m && m[1]; };
+    // art: ww = Warmwasser, heizen = Heizung und Führungsräume, raum:<id> = Soll eines anderen Raums (begrenzt die Heizungsvergleiche nicht)
+    for (const c of all) {
+      const id = rid(c.key); if (id && !lasting.has(c)) continue;
+      const art = id ? (leadIds.has(id) ? 'heizen' : 'raum') : /\.dhw\.|circ|disinf/i.test(c.key) ? 'ww' : 'heizen', g = groups.filter((x) => x.art === art).pop();
       if (g && c.ts - g.bis < 2 * HOUR) { g.bis = c.ts; g.liste.push(c); } else groups.push({ art, von: c.ts, bis: c.ts, liste: [c] });
     }
-    const now = Date.now(), lead = leadRooms(null), out = [];
+    const names = (g) => g.liste.map((c) => `${settingLabel(c)} ${c.old} → ${c.new}`), out = [];
+    const touches = (x, g) => x.art === g.art && (g.art !== 'raum' || x.liste.some((c) => g.liste.some((d) => d.key === c.key)));
     for (const g of groups.slice(-limit).reverse()) {
-      const same = groups.filter((x) => x.art === g.art), i = same.indexOf(g), prev = same[i - 1], next = same[i + 1];
-      const settle = g.art === 'heizen' ? 12 * HOUR : 0;
+      // ein anderer Raum wird durch Heizungsänderungen ebenso verfälscht: dort zählen beide als Grenze
+      const same = groups.filter((x) => touches(x, g) || (g.art === 'raum' && x.art === 'heizen')), i = same.indexOf(g), prev = same[i - 1], next = same[i + 1];
+      const settle = g.art === 'ww' ? 0 : 12 * HOUR;
       const a0 = Math.max(g.von - 7 * DAY, prev ? prev.bis + settle : 0), b0 = g.bis + settle, b1 = Math.min(now, g.bis + 7 * DAY + settle, next ? next.von : now);
       const A = await hours.range(a0, g.von - HOUR / 2), B = b1 > b0 ? await hours.range(b0, b1) : [];
       const enough = A.length >= 20 && B.length >= 20;
       const last = {}; for (const c of g.liste) last[c.key] = last[c.key] ? { ...last[c.key], new: c.new } : { ...c };
-      out.push({ ts: g.von, art: g.art, aenderungen: Object.values(last).map((c) => ({ key: c.key, label: settingLabel(c.key), alt: c.old, neu: c.new })),
-        stunden: [A.length, B.length], laeuft: !next && now < g.bis + 7 * DAY + settle, vorher: enough ? measure(A, lead) : null, nachher: enough ? measure(B, lead) : null,
-        parallel: groups.filter((x) => x !== g && x.art !== g.art && x.von > a0 && x.von < b1).length });
+      // nur Räume verstellt: deren Temperatur zeigen, sonst die der Führungsräume
+      const ids = [...new Set(g.liste.map((c) => rid(c.key)))], shown = ids.every(Boolean) ? rooms().filter((x) => ids.includes(x.id)) : lead;
+      out.push({ ts: g.von, art: g.art, raeume: shown.map((x) => x.name || x.id), aenderungen: Object.values(last).map((c) => ({ key: c.key, label: settingLabel(c), alt: c.old, neu: c.new })),
+        stunden: [A.length, B.length], laeuft: !next && now < g.bis + 7 * DAY + settle, vorher: enough ? measure(A, shown) : null, nachher: enough ? measure(B, shown) : null,
+        parallel: groups.filter((x) => x !== g && !same.includes(x) && x.von > a0 && x.von < b1).flatMap(names) });
     }
     return out;
   }

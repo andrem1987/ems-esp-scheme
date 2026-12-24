@@ -462,7 +462,7 @@ async function writePackage(out, ctx, range, step) {
     '', '### tageswerte.csv', '',
     tbl(['Spalte', 'Bedeutung', 'Einheit'], dailyCols.map((c) => { const d = dailyDesc(c, roomsById, mapping); return [c, d[0], d[1]]; })),
     '', '### einstellungen_aenderungen.csv', '',
-    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Änderung (erkannt bei der Abfrage, entprellt über zwei Abfragen)'], ['schluessel', 'EMS-ESP-Schlüssel'],
+    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Änderung (erkannt bei der Abfrage, entprellt über zwei Abfragen)'], ['schluessel', 'EMS-ESP-Schlüssel; `raum.<id>.soll` = Soll-Temperatur eines Raums (zählt, wenn sie 5 Minuten bei geschlossenem Fenster steht); `app.…` = Einstellung dieser App, ohne Einfluss auf die Heizung'],
       ['bezeichnung', 'Bezeichnung'], ['alt', 'alter Wert'], ['neu', 'neuer Wert']]),
     '', '### notizen.csv', '', tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt, auf den sich die Notiz bezieht'], ['text', 'Notiz']]),
     '', '### schaltprotokoll.csv', '',
@@ -506,7 +506,7 @@ async function writePackage(out, ctx, range, step) {
   /* Einstellungen, Notizen */
   const lab = ctx.settingLabel;
   await zip.addFile('einstellungen_aenderungen.csv', csvLine(['zeit', 'schluessel', 'bezeichnung', 'alt', 'neu'])
-    + ctx.settings.all().filter((e) => inRange(e.ts)).map((e) => csvLine([isoLocal(e.ts), e.key, lab(e.key), e.old, e.new])).join(''));
+    + ctx.settings.all().filter((e) => inRange(e.ts)).map((e) => csvLine([isoLocal(e.ts), e.key, lab(e), e.old, e.new])).join(''));
   await zip.addFile('notizen.csv', csvLine(['zeit', 'text'])
     + ctx.profile.notes().filter((n) => inRange(n.ts)).sort((a, b) => a.ts - b.ts).map((n) => csvLine([isoLocal(n.ts), n.text])).join(''));
 
