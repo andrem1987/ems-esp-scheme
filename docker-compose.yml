@@ -7,6 +7,8 @@ services:
     image: ems-heizung:latest
     container_name: ${CONTAINER_NAME:-ems-heizung}
     restart: unless-stopped
+    depends_on:
+      - ems-heizung-db
     ports:
       - "${HTTP_PORT:-8080}:8080"
     environment:
@@ -20,13 +22,46 @@ services:
       EDIT_PASSWORD: ${EDIT_PASSWORD:-}
       TZ: ${TZ:-Europe/Berlin}
       HISTORY_ENABLED: ${HISTORY_ENABLED:-true}
-      HISTORY_DAYS: ${HISTORY_DAYS:-400}
+      HISTORY_DAYS: ${HISTORY_DAYS:-0}
       INGEST_TOKEN: ${INGEST_TOKEN:-}
       OPENHAB_URL: ${OPENHAB_URL:-}
       OPENHAB_TOKEN: ${OPENHAB_TOKEN:-}
+      # Datenbank über den gemeinsamen Socket (kein Netzwerk nötig)
+      DB_HOST: /run/db
+      DB_NAME: ems
+      DB_USER: ems
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
     volumes:
       - ./config:/app/config
+      - db-socket:/run/db
     # Für Traefik o. Ä.: eigene Labels/Netzwerke in docker-compose.override.yml
     # ablegen (wird von Docker Compose automatisch mitgeladen und von Git ignoriert).
+
+  # Datenbank: bewusst ohne Netzwerk. Erreichbar ist sie nur für die App über den
+  # Socket im Volume db-socket, Verbindungen über TCP werden abgelehnt.
+  ems-heizung-db:
+    image: postgres:17-alpine
+    container_name: ${CONTAINER_NAME:-ems-heizung}-db
+    restart: unless-stopped
+    network_mode: none
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_DB: ems
+      POSTGRES_USER: ems
+      # Pflichtangabe des Images; ohne Wirkung, solange TCP abgelehnt wird
+      POSTGRES_PASSWORD: nur-ueber-socket
+      POSTGRES_HOST_AUTH_METHOD: reject
+      TZ: ${TZ:-Europe/Berlin}
+      PGTZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./db-data:/var/lib/postgresql/data
+      - db-socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ems -d ems"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+
+volumes:
+  db-socket:

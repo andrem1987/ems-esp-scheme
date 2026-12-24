@@ -12,10 +12,12 @@
  *     "changes":  [ { ts, key, old, new } ] }
  */
 
+const { createArchive } = require('./archive');
 const same = (a, b) => String(a) === String(b);
 const clean = (v) => (typeof v === 'number' ? v : v == null ? null : String(v).trim());
 
-function createSettings({ file, max, log, fs, path }) {
+function createSettings({ file, max, onAdd, log, fs, path }) {
+  const archive = createArchive({ file, keyOf: (e) => `${e.ts}|${e.key}`, log, fs, path });
   let data = { baseline: null, current: {}, changes: [] };
   try {
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -67,7 +69,8 @@ function createSettings({ file, max, log, fs, path }) {
       } else pending.set(k, v);
     }
     if (n) {
-      if (data.changes.length > max) data.changes.splice(0, data.changes.length - max);
+      if (onAdd) for (const e of data.changes.slice(-n)) onAdd(e);
+      archive.trim(data.changes, max);
       log(`Einstellungen: ${n} Änderung(en) erkannt.`);
     }
     if (n || dirty) save();
@@ -77,10 +80,11 @@ function createSettings({ file, max, log, fs, path }) {
   return {
     track,
     changes: (limit) => data.changes.slice(-limit).reverse(),
-    all: () => data.changes,
+    all: () => archive.all(data.changes),               // einschließlich Archiv
+    total: () => data.changes.length + archive.count(),
     current: () => ({ ...data.current }),
     baseline: () => data.baseline,
-    rev: () => `${data.changes.length}:${data.changes.length ? data.changes[data.changes.length - 1].ts : 0}`,
+    rev: () => `${data.changes.length + archive.count()}:${data.changes.length ? data.changes[data.changes.length - 1].ts : 0}`,
   };
 }
 

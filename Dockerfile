@@ -4,7 +4,9 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080
 
-COPY package.json *.js mapping.default.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY *.js mapping.default.json ./
 COPY public ./public
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

@@ -13,7 +13,7 @@ Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API li
 - Kennzahlen, Detailkarten je Baugruppe, Rohdaten-Ansicht mit Filter
 - Hell- und Dunkelmodus, für Handy optimiert (Schema vergrößerbar)
 - **Bearbeitungsmodus**: alle Elemente verschieben, Größe ändern, drehen, hinzufügen, löschen, Leitungen verbinden – das Layout wird auf dem Server gespeichert
-- Live-Updates per Server-Sent Events, keine externen Abhängigkeiten
+- Live-Updates per Server-Sent Events, einzige Abhängigkeit ist der PostgreSQL-Treiber `pg`
 
 ## Schnellstart
 
@@ -43,13 +43,14 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `DEMO` | `false` | Simulierte Daten statt EMS-ESP |
 | `DEMO_TYPE` | `boiler` | Demo-Anlage: `boiler` (Gaskessel) oder `heatpump` (Erdwärmepumpe) |
 | `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern des Layouts |
-| `EVENT_LOG_MAX` | `5000` | Max. Einträge im Schaltprotokoll |
+| `DATABASE_URL` | – | Nur ohne die mitgelieferte Datenbank: eigene PostgreSQL-Verbindung, `postgres://…` (in der Override-Datei setzen) |
+| `EVENT_LOG_MAX` | `5000` | Einträge in `events.json`, ältere wandern in `events-archiv.ndjson` |
 | `HISTORY_ENABLED` | `true` | Minutenverlauf für Analyse und Analyse-Paket aufzeichnen |
-| `HISTORY_DAYS` | `400` | Aufbewahrung des Verlaufs in Tagen, ältere Tagesdateien werden gelöscht |
+| `HISTORY_DAYS` | `0` | Aufbewahrung der Tagesdateien in Tagen, `0` = unbegrenzt. Die Datenbank löscht nie |
 | `OPENHAB_URL` | – | openHAB-Adresse für Raumdaten, überschreibt `rooms.json` |
 | `OPENHAB_TOKEN` | – | openHAB-API-Token, überschreibt `rooms.json` |
 | `INGEST_TOKEN` | – | Token für `POST /api/ingest` (Werte für `push:`-Quellen); leer = gesperrt |
-| `SETTINGS_LOG_MAX` | `5000` | Max. Einträge im Einstellungs-Protokoll |
+| `SETTINGS_LOG_MAX` | `5000` | Einträge in `settings.json`, ältere wandern in `settings-archiv.ndjson` |
 | `PORT` | `8080` | Port im Container |
 
 Geräte, die EMS-ESP nicht kennt, werden erkannt und nur noch gelegentlich erneut abgefragt.
@@ -87,7 +88,7 @@ Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch e
 
 Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfasst jede Warmwasserladung – auch ohne geöffneten Browser – mit Start/Ende, Dauer, Speichertemperatur vorher/nachher, Soll, max. Vorlauf, Wärme und Strom (aus Leistungswerten integriert, sonst aus den Energiezählern), Arbeitszahl, Heizstab-Minuten, Verdichter-/Brennerstarts und Außentemperatur. Dazu eine Übersicht (heute / 7 Tage) und CSV-Export (`/api/logs/dhw.csv`, Excel-tauglich mit Semikolon).
 
-Gespeichert wird in `config/logs/dhw.json` (Standard max. 3000 Einträge, `DHW_LOG_MAX`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
+Gespeichert wird in `config/logs/dhw.json` (die neuesten 3000 Einträge, `DHW_LOG_MAX`, ältere in `dhw-archiv.ndjson`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
 
 **Kreuzungen:** Wo sich zwei Leitungen ohne Verbindung kreuzen, springt standardmäßig die waagerechte in einem Bogen über die senkrechte. Bei einer Leitung lässt sich unter *Bei Kreuzungen* festlegen, dass sie selbst springt (auch senkrecht) oder die andere Leitung springt.
 
@@ -225,6 +226,63 @@ Die Karte **Thermostate** zeigt je eingetragenem Raum:
 
 Die Karte aktualisiert sich alle 30 Sekunden, solange der Reiter offen ist. Die Daten liefert `GET /api/rooms` im Feld `details` (Tokens werden nicht ausgegeben).
 
+## Datenbank
+
+Die `docker-compose.yml` legt eine PostgreSQL-Datenbank mit an (Container `ems-heizung-db`, Daten in `./db-data`). Dort landet alles dauerhaft, gelöscht wird nichts:
+
+| Tabelle | Inhalt |
+|---|---|
+| `verlauf` | Minutenverlauf: Mittel (`v`), Min/Max (`lo`/`hi`) aller Werte einschließlich Räume |
+| `rohwerte` | Alle übrigen EMS-ESP-Werte bei Änderung (Zahlen höchstens alle 5 Minuten) |
+| `schaltungen`, `einstellungen`, `warmwasser` | Die drei Protokolle |
+| `tageswerte` | Tageswerte der Analyse |
+| `notizen` | Notizen, gelöschte sind mit `geloescht` markiert |
+| `konfiguration` | Jeder Stand von Steckbrief, Räumen, Layout, Mapping und Einstellungen – ohne openHAB-Adresse und Token |
+
+Die Ansicht `verlauf_werte` (`t`, `key`, `zahl`, `wert`) macht aus dem Verlauf eine Zeile je Wert.
+
+**Dateien bleiben die Grundlage.** Oberfläche und Analyse-Paket lesen weiter aus `config/`. Beim ersten Start übernimmt die App alle vorhandenen Dateien. Fällt die Datenbank aus, läuft die App weiter und trägt später nach. Der Zustand steht im Reiter „Analyse“ unter „Datenlage“ und in `/api/db`. „Leeren“ bei den Protokollen leert nur die Dateien, die Datenbank behält die Einträge. Im Demo-Modus wird nichts in die Datenbank geschrieben.
+
+**Abfragen**
+
+```bash
+docker compose exec ems-heizung-db psql -U ems ems
+```
+```sql
+-- Außentemperatur und Vorlauf je Stunde
+SELECT date_trunc('hour', t) AS stunde, round(avg((v->>'outdoorTemp')::numeric), 1) AS aussen, round(avg((v->>'flowTemp')::numeric), 1) AS vorlauf
+FROM verlauf WHERE t > now() - interval '2 days' GROUP BY 1 ORDER BY 1;
+-- alle vorhandenen Werte
+SELECT DISTINCT key FROM verlauf_werte WHERE t > now() - interval '1 hour' ORDER BY 1;
+```
+
+**Sichern und Zurückspielen**
+
+```bash
+docker compose exec -T ems-heizung-db pg_dump -U ems -Fc ems > ems-$(date +%F).dump
+docker compose exec -T ems-heizung-db pg_restore -U ems -d ems --clean --if-exists < ems-2026-12-24.dump
+```
+
+`./db-data` nicht im laufenden Betrieb kopieren, die Kopie kann unbrauchbar sein.
+
+**Zugriff von außen (z. B. Grafana).** Die Datenbank hat absichtlich kein Netzwerk. Wer es braucht, gibt ihr in `docker-compose.override.yml` eines und legt einen Benutzer an, der nur lesen darf:
+
+```yaml
+services:
+  ems-heizung-db:
+    network_mode: !reset null
+    networks: [monitoring]
+networks:
+  monitoring:
+    external: true
+```
+```bash
+docker compose up -d
+docker compose exec ems-heizung-db psql -U ems ems -c "CREATE ROLE grafana LOGIN PASSWORD 'eigenes-passwort'" -c "GRANT pg_read_all_data TO grafana"
+docker compose exec ems-heizung-db sh -c 'sed -i "1i host ems grafana all scram-sha-256" "$PGDATA/pg_hba.conf"'
+docker compose exec ems-heizung-db psql -U ems ems -c "SELECT pg_reload_conf()"
+```
+
 ## Zoom
 
 Rechts unten im Schema: **−**, **+** und **Ganze Anlage**. Außerdem Strg/⌘ + Mausrad (zoomt auf die Mausposition), Doppelklick (2×, beim Höchstwert zurück), Zwei-Finger-Geste auf Touchgeräten und die Tasten `+`, `-`, `0`. Vergrößert lässt sich das Schema durch Ziehen verschieben; im Bearbeitungsmodus mit der mittleren Maustaste, mit gedrückter Alt- oder Leertaste.
@@ -255,6 +313,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/logs/events` – Schaltprotokoll (JSON), `/api/logs/events.csv` – als CSV, DELETE leert
 - `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
 - `/api/history?from=&to=&step=60|300|900&keys=a,b` – Minutenverlauf als JSON
+- `/api/db` – Zustand der Datenbank (Verbindung, Umfang)
 - `/api/analysis/summary?from=&to=` – Tageswerte und Datenlage, `/api/analysis/package?from=&to=&step=` – Analyse-Paket (ZIP)
 - `/api/logs/settings` – Einstellungsänderungen
 - `/api/rooms` – Raumdaten (GET), Raumkonfiguration speichern (PUT), `/api/ingest` – Werte für `push:` (POST, `INGEST_TOKEN`)

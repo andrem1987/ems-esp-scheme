@@ -27,7 +27,8 @@ function isoLocal(ts) {
 const isCounter = (k) => COUNTER.test(k.split('.').pop());
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 
-function createHistory({ dir, days, enabled, log, fs, path }) {
+/** days: Aufbewahrung in Tagen, 0 = unbegrenzt; onLine(zeile): jede abgeschlossene Minute */
+function createHistory({ dir, days, enabled, onLine, log, fs, path }) {
   let acc = null;              // laufende Minute
   let curDay = null;
   if (enabled) {
@@ -56,6 +57,7 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
       fs.mkdirSync(dir, { recursive: true });
       fs.appendFileSync(path.join(dir, `${day}.ndjson`), JSON.stringify(line) + '\n');
     } catch (e) { log(`Verlauf konnte nicht geschrieben werden: ${e.code || e.message}`); }
+    if (onLine) onLine(line);
   }
 
   // abgeschlossene Tage komprimieren und alte Dateien löschen
@@ -77,6 +79,7 @@ function createHistory({ dir, days, enabled, log, fs, path }) {
         log(`Verlauf ${m[1]} abgeschlossen (${Math.round(buf.length / 1024)} kB → komprimiert).`);
       } catch (e) { log(`Verlauf ${m[1]} konnte nicht abgeschlossen werden: ${e.code || e.message}`); }
     }
+    if (!days) return;
     const limit = dayOf(Date.now() - days * 86400000);
     for (const f of files) {
       const m = /^(\d{4}-\d{2}-\d{2})\.ndjson(\.gz)?$/.exec(f);

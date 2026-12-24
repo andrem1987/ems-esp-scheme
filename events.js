@@ -294,7 +294,9 @@ function mixerReason(open, v, circuits, prev, pv, c) {
 }
 
 /* -------------------------------------------------------------- Tracker */
-function createTracker({ file, max, log, fs, path }) {
+const { createArchive } = require('./archive');
+function createTracker({ file, max, onAdd, log, fs, path }) {
+  const archive = createArchive({ file, keyOf: (e) => `${e.ts}|${e.id}`, log, fs, path });
   let entries = [];
   try { entries = JSON.parse(fs.readFileSync(file, 'utf8')); if (!Array.isArray(entries)) entries = []; } catch (_) { entries = []; }
   const last = new Map();   // id -> letzter Zustand
@@ -350,7 +352,8 @@ function createTracker({ file, max, log, fs, path }) {
     }
     prevV = v;
     if (added) {
-      if (entries.length > max) entries.splice(0, entries.length - max);
+      if (onAdd) for (const e of entries.slice(-added)) onAdd(e);
+      archive.trim(entries, max);
       save();
     }
     return added;
@@ -358,14 +361,14 @@ function createTracker({ file, max, log, fs, path }) {
   return {
     track,
     list: (limit) => entries.slice(-limit).reverse(),
-    all: () => entries,
-    total: () => entries.length,
-    rev: () => (entries.length ? `${entries.length}:${entries[entries.length - 1].ts}` : '0'),
-    clear: () => { entries = []; save(); },
+    all: () => archive.all(entries),                    // einschließlich Archiv
+    total: () => entries.length + archive.count(),
+    rev: () => (entries.length ? `${entries.length + archive.count()}:${entries[entries.length - 1].ts}` : '0'),
+    clear: () => { entries = []; archive.clear(); save(); },
     csv: () => {
       const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
       return '\ufeff' + ['Zeit;Komponente;Aktion;Ursache (abgeleitet);Datengrundlage',
-        ...entries.map((e) => [new Date(e.ts).toISOString(), q(e.name), q(e.action), q(e.reason),
+        ...archive.all(entries).map((e) => [new Date(e.ts).toISOString(), q(e.name), q(e.action), q(e.reason),
           q((e.basis || []).map((b) => `${b.l}: ${b.v}`).join(' | '))].join(';'))].join('\r\n');
     },
   };

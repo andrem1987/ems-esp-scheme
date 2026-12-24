@@ -3,7 +3,7 @@
  * EMS-ESP Heizungs-Schema – Backend
  * Fragt die REST-API von EMS-ESP ab, normalisiert die Werte über eine
  * Mapping-Datei und verteilt sie per Server-Sent Events an die Browser.
- * Keine externen Abhängigkeiten (Node >= 18, nutzt eingebautes fetch).
+ * Node >= 18 (eingebautes fetch); einzige Abhängigkeit ist „pg“ für die optionale Datenbank.
  */
 const http = require('http');
 const fs = require('fs');
@@ -37,7 +37,10 @@ const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings, settingLabel } = require('./settings');
 const { createRooms } = require('./rooms');
 const { createProfile } = require('./profile');
-const { createAnalysis, writePackage } = require('./analysis');
+const { createAnalysis, writePackage, DAILY_VERSION } = require('./analysis');
+const { createArchive } = require('./archive');
+const { createDb, createRawTracker } = require('./db');
+let db = null;                                        // wird weiter unten angelegt, sobald alle Quellen bereitstehen
 
 /* ---------------------------------------------------------------- Mapping */
 let mapping = { values: {}, circuits: [] };
@@ -363,13 +366,15 @@ const dhwLogFile = path.join(logDir, 'dhw.json');
 const DHW_LOG_MAX = Number(env.DHW_LOG_MAX) || 3000;
 let dhwLog = [];
 try { dhwLog = JSON.parse(fs.readFileSync(dhwLogFile, 'utf8')); if (!Array.isArray(dhwLog)) dhwLog = []; } catch (_) { dhwLog = []; }
+const dhwArchive = createArchive({ file: dhwLogFile, keyOf: (e) => String(e.start), log, fs, path });
+const dhwAll = () => dhwArchive.all(dhwLog);
 let dhwCur = null, dhwLastTs = null, dhwPrevGen = false;
 const round = (x, d = 1) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
 
 const HISTORY_ENABLED = env.HISTORY_ENABLED == null || env.HISTORY_ENABLED === '' ? true : truthy(env.HISTORY_ENABLED);
-const HISTORY_DAYS = Math.max(1, Number(env.HISTORY_DAYS) || 400);
+const HISTORY_DAYS = Math.max(0, Number(env.HISTORY_DAYS) || 0);   // 0 = unbegrenzt
 const historyDir = env.HISTORY_DIR || path.join(path.dirname(cfg.mappingFile), 'history');
-const history = createHistory({ dir: historyDir, days: HISTORY_DAYS, enabled: HISTORY_ENABLED, log, fs, path });
+const history = createHistory({ dir: historyDir, days: HISTORY_DAYS, enabled: HISTORY_ENABLED, onLine: (l) => db && db.minute(l), log, fs, path });
 
 /** eine Abfrage als flaches Objekt für den Verlauf */
 function historySample(values, circuits, raw, rooms) {
@@ -449,9 +454,32 @@ async function emsInfo() {
   return data;
 }
 
-const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, log, fs, path });
+const settings = createSettings({ file: path.join(logDir, 'settings.json'), max: Number(env.SETTINGS_LOG_MAX) || 5000, onAdd: (e) => db && db.row('settings', { ...e, label: settingLabel(e.key) }), log, fs, path });
 
-const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, log, fs, path });
+const events = createTracker({ file: path.join(logDir, 'events.json'), max: Number(env.EVENT_LOG_MAX) || 5000, onAdd: (e) => db && db.row('events', e), log, fs, path });
+
+/* ----------------------------------------------------------- Datenbank */
+const readLayout = () => { try { return JSON.parse(fs.readFileSync(layoutFile, 'utf8')); } catch (_) { return null; } };
+db = createDb({ env: cfg.demo ? {} : env, history, spillFile: path.join(logDir, 'rohwerte-offen.ndjson'), log, fs, path, sources: {
+  events: () => events.all(), dhw: () => dhwAll(),
+  settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e.key) })),
+  notes: () => profile.notes(),
+  daily: (day) => analysis.daily(day, day)[0] || null, dailyVersion: DAILY_VERSION,
+  // openHAB-Adresse und Token bleiben draußen
+  configs: () => ({ steckbrief: profile.getProfile(), raeume: rooms.rooms(), layout: readLayout(), mapping,
+    einstellungen_ausgangsstand: settings.baseline(), einstellungen_aktuell: settings.current() }),
+} });
+if (cfg.demo && (env.DB_HOST || env.DATABASE_URL)) log('Datenbank: im Demo-Modus abgeschaltet, damit keine Demo-Werte hineingelangen.');
+const rawChanges = createRawTracker();
+/** Rohwerte, die über Mapping oder historyRaw schon im Verlauf stehen */
+function coveredKeys(raw) {
+  const out = new Set(), re = globRe(mapping.historyRaw);
+  const add = (keys) => { for (const k of [].concat(keys || [])) { const x = raw[norm(k)]; if (x != null && x !== '') { out.add(norm(k)); return; } } };
+  for (const [name, keys] of Object.entries(mapping.values || {})) if (!name.startsWith('_')) add(keys);
+  for (const c of mapping.circuits || []) if (c && c.enabled !== false) for (const keys of Object.values(c.values || {})) add(keys);
+  for (const k of Object.keys(raw)) if (re.test(k)) out.add(k);
+  return out;
+}
 
 function saveDhwLog() {
   try {
@@ -499,7 +527,8 @@ function trackDhw(v, ts, raw) {
         cop: heat > 0 && elec > 0 ? round(heat / elec, 2) : null, auxMin: round(c.auxSec / 60), starts: c.starts,
         ...(c.disinfect ? { disinfect: true } : {}),
       });
-      if (dhwLog.length > DHW_LOG_MAX) dhwLog.splice(0, dhwLog.length - DHW_LOG_MAX);
+      if (db) db.row('dhw', dhwLog[dhwLog.length - 1]);
+      dhwArchive.trim(dhwLog, DHW_LOG_MAX);
       saveDhwLog();
       log(`Warmwasserladung beendet: ${Math.round(dur / 60)} min, ${round(c.tStart)} → ${round(v.dhwTemp)} °C`);
     }
@@ -519,7 +548,7 @@ function dhwCsv() {
   const iso = (t) => new Date(t).toISOString();
   const num = (x) => (x == null ? '' : String(x).replace('.', ','));
   return '\ufeff' + [CSV_COLS.map((c) => c[1]).join(';'),
-    ...dhwLog.map((e) => CSV_COLS.map(([k]) => (k === 'start' || k === 'end' ? iso(e[k]) : num(e[k]))).join(';'))].join('\r\n');
+    ...dhwAll().map((e) => CSV_COLS.map(([k]) => (k === 'start' || k === 'end' ? iso(e[k]) : num(e[k]))).join(';'))].join('\r\n');
 }
 
 function publicState() {
@@ -528,7 +557,7 @@ function publicState() {
     dhwCurrent: dhwCurrentPublic(),
     eventsRev: events.rev(),
     settingsRev: settings.rev(),
-    dhwLogRev: dhwLog.length ? `${dhwLog.length}:${dhwLog[dhwLog.length - 1].end}` : '0',
+    dhwLogRev: dhwLog.length ? `${dhwLog.length + dhwArchive.count()}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
     version: APP_VERSION,
     mode: cfg.demo ? 'demo' : 'live',
@@ -559,6 +588,7 @@ async function tick() {
     try { events.track(values, circuits, state.ts, roomList, r.raw); } catch (e) { log('Schaltprotokoll: ' + e.message); }
     try { settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts); } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
+    try { if (db.enabled) db.raw(rawChanges(r.raw, coveredKeys(r.raw), state.ts)); } catch (e) { log('Rohwerte: ' + e.message); }
   } else {
     state = { ...state, ok: false, error: err || 'Keine Daten von EMS-ESP erhalten' };
   }
@@ -663,7 +693,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/logs/settings') {
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
     const lab = (e) => ({ ...e, label: settingLabel(e.key) });
-    return sendJson(res, 200, { entries: settings.changes(limit).map(lab), total: settings.all().length,
+    return sendJson(res, 200, { entries: settings.changes(limit).map(lab), total: settings.total(),
       baseline: settings.baseline() ? { ts: settings.baseline().ts, count: Object.keys(settings.baseline().values).length } : null,
       current: Object.entries(settings.current()).map(([key, value]) => ({ key, value, label: settingLabel(key) })) });
   }
@@ -674,11 +704,11 @@ const server = http.createServer((req, res) => {
   if (p === '/api/logs/dhw') {
     if (req.method === 'DELETE') {
       if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort erforderlich' });
-      dhwLog = []; saveDhwLog(); log('Warmwasser-Protokoll geleert.');
+      dhwLog = []; dhwArchive.clear(); saveDhwLog(); log('Warmwasser-Protokoll geleert.');
       return sendJson(res, 200, { ok: true });
     }
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 500));
-    return sendJson(res, 200, { entries: dhwLog.slice(-limit).reverse(), total: dhwLog.length, current: dhwCurrentPublic() });
+    return sendJson(res, 200, { entries: dhwLog.slice(-limit).reverse(), total: dhwLog.length + dhwArchive.count(), current: dhwCurrentPublic() });
   }
   if (p === '/api/history') {
     if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
@@ -699,6 +729,7 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/ingest') return handleIngest(req, res);
+  if (p === '/api/db') { db.status().then((s) => sendJson(res, 200, s)); return; }
   if (p === '/api/analysis/summary') {
     if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });
     const range = parseRange(url, 30);
@@ -728,7 +759,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="heizung-analyse_${range.fromDay}_${range.toDay}.zip"` });
     const ctx = { history, analysis, settings, profile, rooms, events, mapping, state, version: APP_VERSION, demo: cfg.demo,
-      emsInfo, settingLabel, dhwLog: () => dhwLog };
+      emsInfo, settingLabel, dhwLog: dhwAll };
     writePackage(res, ctx, range, step).then(() => res.end()).catch((e) => { log('Analyse-Paket: ' + e.message); res.destroy(e); });
     return;
   }
@@ -743,7 +774,7 @@ const server = http.createServer((req, res) => {
     if (req.method === 'PUT' && id) return handleJsonPut(req, res, (d) => ({ ok: true, note: profile.updateNote(id, d) }));
     if (req.method === 'DELETE' && id) {
       if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort erforderlich' });
-      try { profile.deleteNote(id); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, e.status || 500, { error: e.message }); }
+      try { profile.deleteNote(id); db.touch(); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, e.status || 500, { error: e.message }); }
     }
     res.writeHead(405); return res.end();
   }
@@ -779,6 +810,7 @@ server.listen(cfg.port, () => {
   log(`EMS-ESP Heizungs-Schema ${APP_VERSION} läuft auf Port ${cfg.port}`);
   log(cfg.demo ? `DEMO-Modus aktiv (${cfg.demoType === 'heatpump' ? 'Erdwärmepumpe' : 'Gaskessel'})`
     : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
+  db.start();
   tick();
 });
 
@@ -788,6 +820,7 @@ async function handleJsonPut(req, res, apply) {
     if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort für den Bearbeitungsmodus erforderlich' });
     const data = JSON.parse(await readBody(req, 512 * 1024));
     const r = await apply(data);
+    db.touch();
     sendJson(res, 200, r || { ok: true });
   } catch (e) {
     sendJson(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: e.code === 'EACCES' ? 'Keine Schreibrechte auf den Konfigurationsordner' : e.message });
@@ -819,7 +852,12 @@ function parseRange(url, defDays) {
   return { from: a, to: b, fromDay: from, toDay: to };
 }
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
+let stopping = false;
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => {
+  if (stopping) return;
+  stopping = true;
   try { history.flush(); } catch (_) {}
-  server.close(); process.exit(0);
+  server.close();
+  await db.stop();
+  process.exit(0);
 });

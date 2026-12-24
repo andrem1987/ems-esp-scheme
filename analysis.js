@@ -554,4 +554,4 @@ async function writePackage(out, ctx, range, step) {
   await zip.finish();
 }
 
-module.exports = { createAnalysis, writePackage, computeDay, dailyDesc };
+module.exports = { DAILY_VERSION, createAnalysis, writePackage, computeDay, dailyDesc };
