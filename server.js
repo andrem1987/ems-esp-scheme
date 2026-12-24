@@ -40,6 +40,7 @@ const { createProfile } = require('./profile');
 const { createAnalysis, writePackage, DAILY_VERSION } = require('./analysis');
 const { createArchive } = require('./archive');
 const { createDb, createRawTracker } = require('./db');
+const { createUi } = require('./ui');
 let db = null;                                        // wird weiter unten angelegt, sobald alle Quellen bereitstehen
 
 /* ---------------------------------------------------------------- Mapping */
@@ -423,6 +424,7 @@ function demoRooms(ts) {
 const profile = createProfile({ file: env.PROFILE_FILE || path.join(path.dirname(cfg.mappingFile), 'anlage.json'),
   notesFile: path.join(logDir, 'notes.json'), log, fs, path });
 
+const ui = createUi({ file: path.join(path.dirname(cfg.mappingFile), 'ui.json'), log, fs, path });
 const analysis = createAnalysis({ history, fs, path, log });
 
 /* EMS-ESP-Version und Geräte (ohne Adressen), höchstens stündlich abgefragt */
@@ -463,7 +465,7 @@ const readLayout = () => { try { return JSON.parse(fs.readFileSync(layoutFile, '
 db = createDb({ env: cfg.demo ? {} : env, history, spillFile: path.join(logDir, 'rohwerte-offen.ndjson'), log, fs, path, sources: {
   events: () => events.all(), dhw: () => dhwAll(),
   settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e.key) })),
-  notes: () => profile.notes(),
+  notes: () => profile.notes(), ui: () => ui.get(),
   daily: (day) => analysis.daily(day, day)[0] || null, dailyVersion: DAILY_VERSION,
   // openHAB-Adresse und Token bleiben draußen
   configs: () => ({ steckbrief: profile.getProfile(), raeume: rooms.rooms(), layout: readLayout(), mapping,
@@ -729,6 +731,13 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/ingest') return handleIngest(req, res);
+  if (p === '/api/ui') {
+    if (req.method === 'GET') return sendJson(res, 200, { ui: ui.get() });
+    if (req.method !== 'PUT') { res.writeHead(405); return res.end(); }
+    readBody(req, 32 * 1024).then((b) => { const r = ui.set(JSON.parse(b)); db.touch(); sendJson(res, 200, { ok: true, ui: r }); })
+      .catch((e) => sendJson(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: e.message }));
+    return;
+  }
   if (p === '/api/db') { db.status().then((s) => sendJson(res, 200, s)); return; }
   if (p === '/api/analysis/summary') {
     if (!history.enabled) return sendJson(res, 404, { error: 'Verlauf ist abgeschaltet (HISTORY_ENABLED=false)' });

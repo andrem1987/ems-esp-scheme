@@ -194,9 +194,9 @@ Die README des Pakets enthält einen Abschnitt „Heizkurve“ mit der Formel f�
 
 Meldet EMS-ESP über `boiler.dhw.disinfecting`, dass gerade desinfiziert wird, stehen Start und Stopp der thermischen Desinfektion im Schaltprotokoll (Gruppe „Betriebsart“), beim Stopp mit der erreichten Speichertemperatur und dem Vergleich mit `boiler.dhw.disinfectiontemp`. Im Warmwasser-Protokoll bekommt die zugehörige Ladung die Markierung „Desinfektion“. Im Analyse-Paket stehen die Einträge in `schaltprotokoll.csv`. `thermostat.dhw.disinfecting` ist dagegen die Einstellung „automatische thermische Desinfektion ein/aus“; Änderungen daran stehen bei den Einstellungsänderungen.
 
-### Seitenumschaltung im Protokoll
+### Seitenumschaltung und eingeklappte Karten
 
-Schaltprotokoll, Einstellungsänderungen und Warmwasser-Protokoll sind in Seiten aufgeteilt (25, 50, 100 oder 250 Einträge pro Seite, Standard 50). Jede Kategorie des Schaltprotokolls merkt sich ihre eigene Seite. Die gewählte Seitengröße bleibt im Browser gespeichert. Es werden bis zu 5000 Einträge je Protokoll geladen; den vollständigen Stand liefert der CSV-Export.
+Protokolle und Tageswerte sind in Seiten aufgeteilt, die Anzahl der Einträge pro Seite (10 bis 250) ist je Liste wählbar. Alle Karten außer Schema und Protokollen lassen sich über den Pfeil oder die Überschrift einklappen. Seitengröße, eingeklappte Karten und die Berechnungsgrundlage des Abgleichs merkt sich der Server in `config/ui.json` und in der Tabelle `oberflaeche` der Datenbank. Sie gelten damit auf allen Geräten.
 
 ### Hydraulischer Abgleich – Richtwerte (Reiter „Analyse“)
 
@@ -209,11 +209,11 @@ Die Karte berechnet je Raum den Soll-Durchfluss: `Durchfluss [l/h] = Raumheizlas
 - **Kreise** – Anzahl der Heizkreise (Schleifen) im Raum; der Durchfluss wird dann je Kreis angezeigt.
 - **Bewertung** – aus den gemessenen Raumtemperaturen und Ventilöffnungen im gewählten Zeitraum (über-/unterversorgt).
 
-Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Felder `heizlast_w`, `norm_innen_c` und `kreise` in `config/rooms.json` gespeichert. Die übrigen Parameter merkt sich der Browser. Das Ergebnis ist ein Richtwert und ersetzt keine Heizlastberechnung nach DIN EN 12831.
+Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Felder `heizlast_w`, `norm_innen_c` und `kreise` in `config/rooms.json` gespeichert. Die übrigen Parameter merkt sich der Server (`config/ui.json`). Das Ergebnis ist ein Richtwert und ersetzt keine Heizlastberechnung nach DIN EN 12831.
 
 ### Räume ohne eigenen Thermostat
 
-Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Raumtabelle unter **Ventil über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Zeile darunter, mit eigenem Durchfluss und der Summe je Thermostat. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
+Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Karte „Räume“ unter **Ventil gesteuert über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Kachel, mit eigenem Durchfluss und der Summe je Thermostat. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
 
 ### Thermostate im Reiter „Analyse“
 
@@ -237,6 +237,7 @@ Die `docker-compose.yml` legt eine PostgreSQL-Datenbank mit an (Container `ems-h
 | `schaltungen`, `einstellungen`, `warmwasser` | Die drei Protokolle |
 | `tageswerte` | Tageswerte der Analyse |
 | `notizen` | Notizen, gelöschte sind mit `geloescht` markiert |
+| `oberflaeche` | Seitengrößen, eingeklappte Karten, Berechnungsgrundlage |
 | `konfiguration` | Jeder Stand von Steckbrief, Räumen, Layout, Mapping und Einstellungen – ohne openHAB-Adresse und Token |
 
 Die Ansicht `verlauf_werte` (`t`, `key`, `zahl`, `wert`) macht aus dem Verlauf eine Zeile je Wert.
@@ -313,6 +314,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/logs/events` – Schaltprotokoll (JSON), `/api/logs/events.csv` – als CSV, DELETE leert
 - `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
 - `/api/history?from=&to=&step=60|300|900&keys=a,b` – Minutenverlauf als JSON
+- `/api/ui` – gemerkter Zustand der Oberfläche (GET, PUT; nur bekannte Schlüssel)
 - `/api/db` – Zustand der Datenbank (Verbindung, Umfang)
 - `/api/analysis/summary?from=&to=` – Tageswerte und Datenlage, `/api/analysis/package?from=&to=&step=` – Analyse-Paket (ZIP)
 - `/api/logs/settings` – Einstellungsänderungen

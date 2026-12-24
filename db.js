@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS konfiguration (
   id bigserial PRIMARY KEY, t timestamptz NOT NULL DEFAULT now(), art text NOT NULL, hash text NOT NULL, inhalt jsonb NOT NULL);
 COMMENT ON TABLE konfiguration IS 'Jeder Stand von Steckbrief, Räumen (ohne Zugangsdaten), Layout, Mapping, Einstellungen';
 CREATE INDEX IF NOT EXISTS konfiguration_art ON konfiguration (art, id DESC);
+CREATE TABLE IF NOT EXISTS oberflaeche (key text PRIMARY KEY, wert jsonb NOT NULL, geaendert timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS import_stand (tag text PRIMARY KEY, stand text NOT NULL);
 CREATE OR REPLACE VIEW verlauf_werte AS
   SELECT t, e.key,
@@ -78,7 +79,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
 
   const queue = { minutes: [], raw: [], events: [], settings: [], dhw: [] };
   let online = false, syncing = false, busy = false, stopped = false, lastErr = '', since = null, timer = null, wait = 2000;
-  let notesHash = '', lastSmall = 0, lastDay = null;
+  let notesHash = '', uiHash = '', lastSmall = 0, lastDay = null;
   const confHash = {};
 
   async function insert(kind, rows, size = 300) {
@@ -140,6 +141,13 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
       await pool.query('UPDATE notizen SET geloescht = now() WHERE geloescht IS NULL AND NOT (id = ANY($1::text[]))', [notes.map((x) => x.id)]);
       notesHash = nh;
     }
+    const ui = sources.ui(), uh = J(ui);
+    if (uh !== uiHash) {
+      await pool.query(`INSERT INTO oberflaeche SELECT key, value FROM jsonb_each($1::jsonb)
+        ON CONFLICT (key) DO UPDATE SET wert = EXCLUDED.wert, geaendert = now() WHERE oberflaeche.wert IS DISTINCT FROM EXCLUDED.wert`, [uh]);
+      await pool.query('DELETE FROM oberflaeche WHERE NOT (key = ANY($1::text[]))', [Object.keys(ui)]);
+      uiHash = uh;
+    }
     for (const [art, inhalt] of Object.entries(sources.configs())) {
       if (inhalt == null) continue;
       const txt = J(inhalt), hash = crypto.createHash('sha256').update(txt).digest('hex');
@@ -165,7 +173,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
       logs += (await c()) - before;
     }
     await unspill();
-    notesHash = ''; for (const k of Object.keys(confHash)) delete confHash[k];
+    notesHash = ''; uiHash = ''; for (const k of Object.keys(confHash)) delete confHash[k];
     await syncSmall();
     await syncDaily();
     if (h.added || logs) log(`Datenbank: ${h.added} Minuten aus ${h.days} Tag(en) und ${logs} Protokolleinträge aus den Dateien nachgetragen.`);
