@@ -292,17 +292,18 @@ body[data-view=log] .logwrap{max-height:none}
 .rmform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px}
 .rmform.src{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .rmfoot{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
-.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
-.sw input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:21px;padding:0;border-radius:999px;background:var(--border);position:relative;cursor:pointer;margin:0;transition:background .15s;border:1px solid var(--chip-b)}
-.sw input::after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
-.sw input:checked{background:var(--sel)}.sw input:checked::after{transform:translateX(15px);background:#fff}
-.sw input:focus-visible,.foldbtn:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.tgl{display:inline-flex;min-height:24px;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.tgl input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:21px;padding:0;border-radius:999px;background:var(--border);position:relative;cursor:pointer;margin:0;transition:background .15s;border:1px solid var(--chip-b)}
+.tgl input::after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.tgl input:checked{background:var(--sel)}.tgl input:checked::after{transform:translateX(15px);background:#fff}
+.tgl input:focus-visible,.foldbtn:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 @media (max-width:640px){
   #anHbBody .sub,#anRoomBody .sub{display:block!important}
   .rmcard>summary{flex-wrap:wrap}.rmlive{width:100%;padding-left:28px;text-align:left;gap:20px}
   .hbgrid{grid-template-columns:minmax(0,1fr)}.hbpar .fld{width:100%}.hbpar select.inp,.hbpar input.inp{min-width:0;width:100%}
   .foldable>.loghead h3{flex:1 1 calc(100% - 40px);min-width:0}.foldable>.loghead .spacer{display:none}
   .rmform,.rmform.src{grid-template-columns:repeat(2,minmax(0,1fr))}.rmform.src .vf:last-child,.rmform:not(.src) .vf:last-child{grid-column:1/-1}
+  #noCh .rmform.src .vf:last-child:not(:only-child){grid-column:auto}
   .flhead{flex-wrap:wrap}.flhead .sub{margin-left:0;text-align:left}
 }
 /* Diagramme */
@@ -348,7 +349,7 @@ body[data-view=log] .logwrap{max-height:none}
 /* Meldungen und Strompreis */
 .norules{display:flex;flex-direction:column}
 .norule{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13.5px}
-.norule .sw{min-width:210px}.norule .txt{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.norule .inp{width:70px;padding:5px 7px;font-size:13px}
+.norule .tgl{min-width:210px}.norule .txt{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.norule .inp{width:70px;padding:5px 7px;font-size:13px}
 .info{border:1px solid var(--border);background:var(--panel-2);border-radius:10px;padding:10px 13px;font-size:13px;margin:10px 0}
 .info a{color:var(--sel)}
 .prtbl .inp{width:92px;padding:5px 8px;font-size:13px;text-align:right}
@@ -2016,7 +2017,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.0.0';
+const UI_VERSION = '2.0.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -4238,7 +4239,7 @@ function renderRoomRows(list) {
       + `<label class="vf">Heizkreis<select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option value="${esc(h)}" ${r.circuit === h ? 'selected' : ''}>${esc(h.toUpperCase())}</option>`).join('')}</select></label>`
       + `<label class="vf">Ventil gesteuert über<select class="inp" data-r="thermostat"><option value="">eigenen Thermostat</option>${opts.map((x) => `<option value="${esc(x.id)}" ${r.thermostat === x.id ? 'selected' : ''}>${esc(x.name || x.id)}</option>`).join('')}${r.thermostat && !opts.some((x) => x.id === r.thermostat) ? `<option value="${esc(r.thermostat)}" selected>${esc(r.thermostat)}</option>` : ''}</select></label></div>`
       + `<h4>Datenquellen · ${nsrc} von 5 zugeordnet</h4><div class="rmform src">${Object.entries(TF).map(([k, n]) => inp(r, k, n, 'placeholder="openHAB-Item" spellcheck="false" autocapitalize="off"')).join('')}</div>`
-      + `<div class="rmfoot"><label class="sw" title="Dieser Raum ist maßgeblich für die Bewertung der Heizkurve"><input type="checkbox" data-r="lead" ${r.lead ? 'checked' : ''}>Führungsraum</label><span class="spacer"></span><button class="iconbtn danger" type="button" data-a="del">Raum entfernen</button></div></div></details>`;
+      + `<div class="rmfoot"><label class="tgl" title="Dieser Raum ist maßgeblich für die Bewertung der Heizkurve"><input type="checkbox" data-r="lead" ${r.lead ? 'checked' : ''}>Führungsraum</label><span class="spacer"></span><button class="iconbtn danger" type="button" data-a="del">Raum entfernen</button></div></div></details>`;
   };
   $('anRoomBody').innerHTML = byFloor(list).map((g) => `<div class="flhead"><b>${esc(g.name)}</b><span class="sub">${g.items.length} ${g.items.length === 1 ? 'Raum' : 'Räume'}</span></div><div class="rmlist">${g.items.map(card).join('')}</div>`).join('')
     || '<p class="evnote" style="margin-top:14px">Noch keine Räume eingetragen. Raumtemperaturen, Sollwerte und Ventile aus openHAB verbessern die Auswertung.</p>';
@@ -4677,8 +4678,8 @@ const CHAN = [['ntfy', 'ntfy', 'Push aufs Handy über die App ntfy, auch mit eig
   ['webhook', 'Webhook', 'sendet JSON per POST, z. B. an openHAB oder Nextcloud', [['url', 'Adresse', 'https://…', 'password']]]];
 function renderNoCfg() {
   const N = appCfg.meldungen, open = new Set([...$('noCh').querySelectorAll('details[open]')].map((x) => x.dataset.c));
-  $('noRules').innerHTML = RULES.map(([k, l, t]) => `<div class="norule"><label class="sw"><input type="checkbox" data-n="regeln.${k}.an" ${N.regeln[k].an ? 'checked' : ''}>${l}</label><span class="txt">${t((f, a, b, s = 1) => `<input class="inp" type="number" min="${a}" max="${b}" step="${s}" data-n="regeln.${k}.${f}" value="${N.regeln[k][f]}">`)}</span></div>`).join('');
-  $('noCh').innerHTML = CHAN.map(([k, l, t, F]) => `<details class="rmcard" data-c="${k}"${open.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b>${l}</b>${N.kanaele[k].an ? '<span class="thlead">an</span>' : ''}</span><span class="sub">${t}</span></span></summary><div class="rmbody"><div class="rmform src">${F.map(([f, n, ph, ty]) => `<label class="vf">${n}<input class="inp" data-n="kanaele.${k}.${f}" type="${ty || 'text'}" autocomplete="off" value="${esc(N.kanaele[k][f])}" placeholder="${esc(ph)}"></label>`).join('')}</div><div class="rmfoot"><label class="sw"><input type="checkbox" data-n="kanaele.${k}.an" ${N.kanaele[k].an ? 'checked' : ''}>Über ${l} senden</label></div></div></details>`).join('');
+  $('noRules').innerHTML = RULES.map(([k, l, t]) => `<div class="norule"><label class="tgl"><input type="checkbox" data-n="regeln.${k}.an" ${N.regeln[k].an ? 'checked' : ''}>${l}</label><span class="txt">${t((f, a, b, s = 1) => `<input class="inp" type="number" min="${a}" max="${b}" step="${s}" data-n="regeln.${k}.${f}" value="${N.regeln[k][f]}">`)}</span></div>`).join('');
+  $('noCh').innerHTML = CHAN.map(([k, l, t, F]) => `<details class="rmcard" data-c="${k}"${open.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b>${l}</b>${N.kanaele[k].an ? '<span class="thlead">an</span>' : ''}</span><span class="sub">${t}</span></span></summary><div class="rmbody"><div class="rmform src">${F.map(([f, n, ph, ty]) => `<label class="vf">${n}<input class="inp" data-n="kanaele.${k}.${f}" type="${ty || 'text'}" autocomplete="off" value="${esc(N.kanaele[k][f])}" placeholder="${esc(ph)}"></label>`).join('')}</div><div class="rmfoot"><label class="tgl"><input type="checkbox" data-n="kanaele.${k}.an" ${N.kanaele[k].an ? 'checked' : ''}>Über ${l} senden</label></div></div></details>`).join('');
   const on = CHAN.filter(([k]) => N.kanaele[k].an).map((x) => x[1]);
   $('noCfgInfo').textContent = on.length ? `· über ${on.join(', ')}` : '· kein Kanal eingeschaltet, Meldungen stehen nur im Protokoll';
 }
