@@ -513,7 +513,7 @@ db = createDb({ env: cfg.demo ? {} : env, history, spillFile: path.join(logDir, 
   settings: () => settings.all().map((e) => ({ ...e, label: settingLabel(e.key) })),
   notes: () => profile.notes(), ui: () => ui.get(), prices: (t) => tariff.prices(t), notices: () => notify.all(),
   daily: (day) => analysis.daily(day, day)[0] || null, dailyVersion: DAILY_VERSION,
-  // openHAB-Adresse und Token bleiben draußen
+  // Adressen und Token von openHAB und Home Assistant bleiben draußen
   configs: () => ({ steckbrief: profile.getProfile(), raeume: rooms.rooms(), layout: readLayout(), mapping,
     einstellungen_ausgangsstand: settings.baseline(), einstellungen_aktuell: settings.current(), app: config.plain() }),
 } });
@@ -617,9 +617,8 @@ function publicState() {
 
 function checkRules(raw, roomList) {
   try {
-    const oh = rooms.status().openhab;
     notify.check({ ok: state.ok, error: state.error, raw, values: state.values, rooms: roomList, disinfecting: disinfectingOf(raw), db: db.enabled ? db.connected() : null,
-      roomsError: oh && oh !== 'ok' && !cfg.demo && rooms.rooms().some((r) => ['temp', 'setpoint', 'valve'].some((k) => r[k] && !/^(ems|push):/.test(r[k]))) ? oh : null });
+      roomsError: cfg.demo ? null : rooms.problems().join(', ') || null });
   } catch (e) { log('Meldungen: ' + e.message); }
 }
 
@@ -869,8 +868,12 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(405); return res.end();
   }
+  if (p === '/api/rooms/items') {
+    if (editPassword && req.headers['x-edit-token'] !== editPassword) return sendJson(res, 401, { error: 'Passwort für den Bearbeitungsmodus erforderlich' });
+    return answer(cached('items', 60000, async () => ({ items: await rooms.items() })));
+  }
   if (p === '/api/rooms') {
-    if (req.method === 'PUT') return handleJsonPut(req, res, (data) => { rooms.saveConfig(data); log('Raumkonfiguration gespeichert.'); });
+    if (req.method === 'PUT') return handleJsonPut(req, res, (data) => { rooms.saveConfig(data); forget(); log('Raumkonfiguration gespeichert.'); });
     return sendJson(res, 200, { config: rooms.publicConfig(), rooms: rooms.list(state.raw, Date.now()), details: rooms.details(state.raw, Date.now()), status: rooms.status(), ingest: !!INGEST_TOKEN, now: Date.now() });
   }
   if (p === '/api/state') return sendJson(res, 200, publicState());

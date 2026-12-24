@@ -69,7 +69,7 @@ function createNotify({ config, title, file, onAdd, log, fs, path }) {
     if (R.daten.an) {
       const ms = Math.max(2, R.daten.minuten) * MIN;
       state('daten', lasting('daten', !ctx.ok, ms), () => send('daten', 'Keine Daten von EMS-ESP', `Seit ${R.daten.minuten} Minuten keine Werte. ${ctx.error || ''}`.trim(), true), () => send('daten', 'EMS-ESP liefert wieder Daten', 'Die Verbindung steht wieder.'));
-      state('raumdaten', lasting('raumdaten', !!ctx.roomsError, ms * 2), () => send('daten', 'Keine Raumdaten', `Quelle openHAB: ${ctx.roomsError}`), () => send('daten', 'Raumdaten sind wieder da', 'openHAB liefert wieder Werte.'));
+      state('raumdaten', lasting('raumdaten', !!ctx.roomsError, ms * 2), () => send('daten', 'Keine Raumdaten', ctx.roomsError), () => send('daten', 'Raumdaten sind wieder da', 'Alle Quellen liefern wieder Werte.'));
       state('db', lasting('db', ctx.db === false, 60 * MIN), () => send('daten', 'Datenbank nicht erreichbar', 'Seit einer Stunde. Es wird weiter in Dateien gespeichert und später nachgetragen.'), () => send('daten', 'Datenbank ist wieder erreichbar', 'Fehlende Daten werden nachgetragen.'));
     }
     if (!ctx.ok) return;

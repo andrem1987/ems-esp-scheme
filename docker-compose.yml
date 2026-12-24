@@ -26,6 +26,8 @@ services:
       INGEST_TOKEN: ${INGEST_TOKEN:-}
       OPENHAB_URL: ${OPENHAB_URL:-}
       OPENHAB_TOKEN: ${OPENHAB_TOKEN:-}
+      HOMEASSISTANT_URL: ${HOMEASSISTANT_URL:-}
+      HOMEASSISTANT_TOKEN: ${HOMEASSISTANT_TOKEN:-}
       TIBBER_TOKEN: ${TIBBER_TOKEN:-}
       # Datenbank über den gemeinsamen Socket (kein Netzwerk nötig)
       DB_HOST: /run/db

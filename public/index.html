@@ -784,8 +784,15 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <div class="rmform src">
         <label class="vf">openHAB-URL<input class="inp" id="anOhUrl" placeholder="http://openhab:8080"></label>
         <label class="vf">API-Token<input class="inp" id="anOhToken" type="password" autocomplete="off" placeholder="Token aus openHAB → Profil → API-Token"></label>
+      </div></div></details>
+    <details class="soft" id="anHaBox"><summary>Verbindung zu Home Assistant<span class="sub" id="anHaInfo"></span></summary><div class="in">
+      <div class="rmform src">
+        <label class="vf">Home-Assistant-URL<input class="inp" id="anHaUrl" placeholder="http://homeassistant:8123"></label>
+        <label class="vf">Langzeit-Zugangstoken<input class="inp" id="anHaToken" type="password" autocomplete="off" placeholder="Token aus Home Assistant → Profil → Sicherheit"></label>
       </div>
-      <p class="evnote" style="margin-top:10px">Schreibweise der Quellen in den Räumen: <code>openhab:Item</code> (oder nur der Item-Name), <code>ems:thermostat.hc1.currtemp</code>, <code>push:Name</code> (per <code>POST /api/ingest</code>).</p></div></details>
+      <p class="evnote" style="margin-top:10px">Beide Systeme lassen sich gleichzeitig nutzen, auch gemischt in einem Raum.</p></div></details>
+    <p class="evnote" style="margin-top:10px">Schreibweise der Quellen: openHAB-Item <code>egWz_temp</code>, Home-Assistant-Entität <code>sensor.wohnzimmer_temperatur</code> oder <code>climate.wohnzimmer</code> (Ist, Soll und Ventil werden automatisch erkannt), einzelnes Attribut <code>climate.wohnzimmer.valve_position</code>. Außerdem <code>ems:thermostat.hc1.currtemp</code> und <code>push:Name</code>.</p>
+    <datalist id="rmItems"></datalist>
     <div id="anRoomBody"></div>
   </section>
 
@@ -906,7 +913,7 @@ function applyFolds() {
     if (!c.classList.contains('foldable')) { c.classList.add('foldable'); c.dataset.fold = c.id; c.querySelector('.loghead').insertAdjacentHTML('afterbegin', foldBtn(false)); }
     setFold(c, isFolded(c.id));
   }
-  for (const [id, open] of [['rawBox', false], ['anHbParBox', false], ['anOhBox', false]]) $(id).open = 'fold.' + id in UI ? !UI['fold.' + id] : open;
+  for (const [id, open] of [['rawBox', false], ['anHbParBox', false], ['anOhBox', false], ['anHaBox', false]]) $(id).open = 'fold.' + id in UI ? !UI['fold.' + id] : open;
 }
 document.addEventListener('click', (ev) => {
   const h = ev.target.closest('.foldbtn, .foldable > .loghead h3, .panel.foldable > h3'); if (!h) return;
@@ -914,7 +921,7 @@ document.addEventListener('click', (ev) => {
   setFold(card, closed); uiSet('fold.' + card.dataset.fold, closed);
   const nb = card.querySelector('.foldbtn'); if (nb && ev.detail === 0) nb.focus();
 });
-for (const id of ['rawBox', 'anHbParBox', 'anOhBox']) $(id).querySelector('summary').addEventListener('click', () => uiSet('fold.' + id, $(id).open));
+for (const id of ['rawBox', 'anHbParBox', 'anOhBox', 'anHaBox']) $(id).querySelector('summary').addEventListener('click', () => uiSet('fold.' + id, $(id).open));
 let toastT;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -2017,7 +2024,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.0.1';
+const UI_VERSION = '2.1.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -4202,14 +4209,17 @@ const RF = ['id', 'name', 'floor', 'area', 'circuit', 'lead', 'thermostat', 'tem
 async function loadRoomsCfg() {
   try { AN.rooms = await (await fetch('api/rooms', { cache: 'no-store' })).json(); } catch (_) { return; }
   const c = AN.rooms.config, oh = (c.sources && c.sources.openhab) || {};
+  if (rmDirty) return;                                  // ungespeicherte Eingaben nicht überschreiben
   $('anOhUrl').value = oh.url || ''; $('anOhToken').value = oh.token || '';
   $('anOhUrl').disabled = !!(c.envOverride && c.envOverride.url); $('anOhToken').disabled = !!(c.envOverride && c.envOverride.token);
-  const sts = AN.rooms.status || {};
-  const st = Object.entries(sts).filter(([k]) => k !== 'openhabMissing').map(([k, v]) => `${k}: ${v === 'ok' ? 'verbunden' : v}`)
-    .concat(sts.openhabMissing && sts.openhabMissing.length ? [`nicht gefunden: ${sts.openhabMissing.join(', ')}`] : []).join(' · ');
-  $('anOhInfo').textContent = st ? '· ' + st : oh.url ? '' : '· nicht eingerichtet';
-  $('anRoomsInfo').textContent = [c.demoRooms ? '· Demo-Räume aktiv (bis eigene gespeichert werden)' : `· ${(c.rooms || []).length} Räume`, sts.openhab && sts.openhab !== 'ok' && oh.url ? `· openHAB: ${sts.openhab}` : '',
-    c.envOverride && (c.envOverride.url || c.envOverride.token) ? '· openHAB-Zugang aus Umgebungsvariablen' : ''].filter(Boolean).join(' ');
+  const hs = (c.sources && c.sources.homeassistant) || {}, eo = c.envOverride || {}, sts = AN.rooms.status || {};
+  $('anHaUrl').value = hs.url || ''; $('anHaToken').value = hs.token || '';
+  $('anHaUrl').disabled = !!eo.haUrl; $('anHaToken').disabled = !!eo.haToken;
+  const info = (st, miss, set, env) => '· ' + [st === 'ok' ? 'verbunden' : st || (set ? 'eingetragen, noch von keinem Raum genutzt' : 'nicht eingerichtet'), miss && miss.length ? `nicht gefunden: ${miss.join(', ')}` : '', env ? 'Zugang aus Umgebungsvariablen' : ''].filter(Boolean).join(' · ');
+  $('anOhInfo').textContent = info(sts.openhab, sts.openhabMissing, oh.url || eo.url, eo.url || eo.token);
+  $('anHaInfo').textContent = info(sts.ha, sts.haMissing, hs.url || eo.haUrl, eo.haUrl || eo.haToken);
+  $('anRoomsInfo').textContent = [c.demoRooms ? '· Demo-Räume aktiv (bis eigene gespeichert werden)' : `· ${(c.rooms || []).length} Räume`,
+    ...[['openHAB', sts.openhab], ['Home Assistant', sts.ha]].filter(([, x]) => x && x !== 'ok').map(([n, x]) => `· ${n}: ${x}`)].join(' ');
   if (!rmDirty) renderRoomRows(c.rooms || []);          // ungespeicherte Eingaben nicht überschreiben
 }
 const rmOpen = new Set();
@@ -4238,11 +4248,11 @@ function renderRoomRows(list) {
       + `<div class="rmbody"><h4>Raum</h4><div class="rmform">${inp(r, 'name', 'Name')}${inp(r, 'id', 'Kennung', 'spellcheck="false" autocapitalize="off"')}${inp(r, 'floor', 'Etage', 'placeholder="EG, OG …"')}${inp(r, 'area', 'Fläche m²', 'type="number" step="0.1" min="0"')}`
       + `<label class="vf">Heizkreis<select class="inp" data-r="circuit"><option value="">–</option>${hcs.map((h) => `<option value="${esc(h)}" ${r.circuit === h ? 'selected' : ''}>${esc(h.toUpperCase())}</option>`).join('')}</select></label>`
       + `<label class="vf">Ventil gesteuert über<select class="inp" data-r="thermostat"><option value="">eigenen Thermostat</option>${opts.map((x) => `<option value="${esc(x.id)}" ${r.thermostat === x.id ? 'selected' : ''}>${esc(x.name || x.id)}</option>`).join('')}${r.thermostat && !opts.some((x) => x.id === r.thermostat) ? `<option value="${esc(r.thermostat)}" selected>${esc(r.thermostat)}</option>` : ''}</select></label></div>`
-      + `<h4>Datenquellen · ${nsrc} von 5 zugeordnet</h4><div class="rmform src">${Object.entries(TF).map(([k, n]) => inp(r, k, n, 'placeholder="openHAB-Item" spellcheck="false" autocapitalize="off"')).join('')}</div>`
+      + `<h4>Datenquellen · ${nsrc} von 5 zugeordnet</h4><div class="rmform src">${Object.entries(TF).map(([k, n]) => inp(r, k, n, 'placeholder="Item oder Entität" list="rmItems" spellcheck="false" autocapitalize="off"')).join('')}</div>`
       + `<div class="rmfoot"><label class="tgl" title="Dieser Raum ist maßgeblich für die Bewertung der Heizkurve"><input type="checkbox" data-r="lead" ${r.lead ? 'checked' : ''}>Führungsraum</label><span class="spacer"></span><button class="iconbtn danger" type="button" data-a="del">Raum entfernen</button></div></div></details>`;
   };
   $('anRoomBody').innerHTML = byFloor(list).map((g) => `<div class="flhead"><b>${esc(g.name)}</b><span class="sub">${g.items.length} ${g.items.length === 1 ? 'Raum' : 'Räume'}</span></div><div class="rmlist">${g.items.map(card).join('')}</div>`).join('')
-    || '<p class="evnote" style="margin-top:14px">Noch keine Räume eingetragen. Raumtemperaturen, Sollwerte und Ventile aus openHAB verbessern die Auswertung.</p>';
+    || '<p class="evnote" style="margin-top:14px">Noch keine Räume eingetragen. Raumtemperaturen, Sollwerte und Ventile aus openHAB oder Home Assistant verbessern die Auswertung.</p>';
 }
 function readRoomRows() {
   return [...$('anRoomBody').querySelectorAll('.rmcard')].map((c) => {
@@ -4254,10 +4264,23 @@ function readRoomRows() {
 }
 $('anRoomBody').addEventListener('toggle', (ev) => { const c = ev.target; if (c.classList.contains('rmcard')) rmOpen[c.open ? 'add' : 'delete'](c.dataset.id); }, true);
 $('anRooms').addEventListener('input', (ev) => {
-  if (!ev.target.matches('[data-r],#anOhUrl,#anOhToken')) return;
+  if (!ev.target.matches('[data-r],#anOhUrl,#anOhToken,#anHaUrl,#anHaToken')) return;
   setRmDirty(true);
   const c = ev.target.closest('.rmcard');
   if (c && ev.target.dataset.r === 'name') c.querySelector('.rmname b').textContent = ev.target.value || 'Neuer Raum';
+});
+/* Vorschläge beim Ausfüllen der Datenquellen, passend zum Feld */
+let rmItems = null;
+async function loadItems() {
+  if (rmItems || dhwLocal) return;
+  rmItems = [];
+  try { const r = await fetch('api/rooms/items', { headers: editToken ? { 'X-Edit-Token': editToken } : {} }); if (r.ok) rmItems = (await r.json()).items; else rmItems = null; } catch (_) { rmItems = null; }
+}
+$('anRoomBody').addEventListener('focusin', async (ev) => {
+  const f = ev.target.dataset.r; if (!TF[f]) return;
+  await loadItems();
+  const l = (rmItems || []).filter((x) => !x.fields.length || x.fields.includes(f)).sort((a, b) => b.fields.length - a.fields.length).slice(0, 1500);
+  $('rmItems').innerHTML = l.map((x) => `<option value="${esc(x.ref)}">${esc(x.label)}</option>`).join('');
 });
 $('anRoomAdd').addEventListener('click', () => {
   const l = readRoomRows(), ids = new Set(l.map((r) => r.id)); let n = l.length + 1; while (ids.has('raum' + n)) n++;
@@ -4275,10 +4298,10 @@ $('anRoomsSave').addEventListener('click', async () => {
   if (bad) return toast('Kennung nur aus Buchstaben, Ziffern, _ und - (ohne Leerzeichen)');
   const ids = rooms.map((r) => r.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) return toast(`Kennung doppelt: ${[...new Set(dup)].join(', ')} – z. B. ${dup[0]}_eg / ${dup[0]}_og verwenden`);
-  const body = JSON.stringify({ sources: { openhab: { url: $('anOhUrl').value.trim(), token: $('anOhToken').value } }, rooms });
+  const body = JSON.stringify({ sources: { openhab: { url: $('anOhUrl').value.trim(), token: $('anOhToken').value }, homeassistant: { url: $('anHaUrl').value.trim(), token: $('anHaToken').value } }, rooms });
   const r = await authFetch('api/rooms', { method: 'PUT', body });
   if (!r.ok) return anError(r, 'Speichern');
-  setRmDirty(false); toast('Räume gespeichert'); setTimeout(() => { loadRoomsCfg(); loadThermostats(true); }, 1500);
+  setRmDirty(false); rmItems = null; toast('Räume gespeichert'); setTimeout(() => { loadRoomsCfg(); loadThermostats(true); }, 1500);
 });
 
 /* ---------------------------------------------------------------- Liniendiagramm
@@ -4671,7 +4694,7 @@ $('stSave').addEventListener('click', async () => {
 });
 const RULES = [['stoerung', 'Störung', () => 'sobald die Heizung einen neuen Fehlercode meldet'], ['heizstab', 'Heizstab läuft lange', (n) => `mehr als ${n('minuten', 5, 1440)} Minuten am Tag, ohne thermische Desinfektion`],
   ['raum_kalt', 'Raum zu kalt', (n) => `mehr als ${n('kelvin', 0.5, 10, 0.5)} K unter Soll, länger als ${n('stunden', 1, 48)} Stunden, bei geschlossenem Fenster`],
-  ['desinfektion', 'Desinfektion fehlgeschlagen', (n) => `wenn der Speicher keine ${n('temp', 50, 80)} °C erreicht oder der geplante Lauf ausfällt`], ['daten', 'Keine Daten', (n) => `keine Werte von EMS-ESP für ${n('minuten', 2, 1440)} Minuten, openHAB doppelt so lange, Datenbank eine Stunde`]];
+  ['desinfektion', 'Desinfektion fehlgeschlagen', (n) => `wenn der Speicher keine ${n('temp', 50, 80)} °C erreicht oder der geplante Lauf ausfällt`], ['daten', 'Keine Daten', (n) => `keine Werte von EMS-ESP für ${n('minuten', 2, 1440)} Minuten, Raumdaten doppelt so lange, Datenbank eine Stunde`]];
 const CHAN = [['ntfy', 'ntfy', 'Push aufs Handy über die App ntfy, auch mit eigenem Server', [['url', 'Adresse mit Thema', 'https://ntfy.sh/mein-geheimes-thema'], ['token', 'Token (nur bei geschütztem Thema)', '', 'password']]],
   ['telegram', 'Telegram', 'über einen eigenen Bot', [['token', 'Bot-Token', '', 'password'], ['chat', 'Chat-ID', '123456789']]],
   ['mail', 'E-Mail', 'über deinen Mailserver', [['server', 'SMTP-Server', 'mail.example.de'], ['port', 'Port', '587', 'number'], ['benutzer', 'Benutzer', ''], ['passwort', 'Passwort', '', 'password'], ['von', 'Absender', 'heizung@example.de'], ['an_adresse', 'Empfänger', 'ich@example.de']]],

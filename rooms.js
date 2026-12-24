@@ -2,22 +2,29 @@
 /*
  * Raumdaten aus externen Quellen (config/rooms.json).
  *   openhab:<item>  openHAB-REST (gesammelt über /rest/items?fields=name,state, sonst einzeln)
+ *   ha:<entität>    Home Assistant, siehe homeassistant.js
  *   ems:<schlüssel> Rohwert aus EMS-ESP (z. B. thermostat.hc1.currtemp)
  *   push:<name>     Wert, der per POST /api/ingest geliefert wird
  * Ein Ausfall einer Quelle wird nur beim Wechsel geloggt und hält die Abfrage nie auf.
  */
 
+const { createHomeAssistant, IS_HA } = require('./homeassistant');
+
 const TEMPLATE = {
-  _info: 'Räume für das Analyse-Paket. Quellen: openhab:<Item>, ems:<EMS-ESP-Schlüssel>, push:<Name> (POST /api/ingest). Änderungen werden ohne Neustart übernommen.',
-  sources: { openhab: { url: '', token: '' } },
+  _info: 'Räume für das Analyse-Paket. Quellen: openhab:<Item>, ha:<Entität aus Home Assistant>, ems:<EMS-ESP-Schlüssel>, push:<Name> (POST /api/ingest). Änderungen werden ohne Neustart übernommen.',
+  sources: { openhab: { url: '', token: '' }, homeassistant: { url: '', token: '' } },
   rooms: [],
 };
 const FIELDS = ['temp', 'setpoint', 'valve', 'window', 'humidity'];
 const MASK = '••••••';
 const PUSH_MAX_AGE = 15 * 60 * 1000;
 const norm = (k) => String(k).toLowerCase().replace(/_/g, '.');
-/** Quelle ohne Präfix (z. B. „egAzThermostat_temp“) gilt als openHAB-Item */
-const fixRef = (r) => { const t = String(r || '').trim(); return !t ? '' : /^(openhab|ems|push):/.test(t) ? t : 'openhab:' + t; };
+/** Quelle ohne Präfix: „sensor.wohnzimmer“ ist eine Home-Assistant-Entität, alles andere ein openHAB-Item */
+const fixRef = (r) => {
+  const t = String(r || '').trim().replace(/^(homeassistant|hass):/i, 'ha:');
+  return !t ? '' : /^(openhab|ha|ems|push):/.test(t) ? t : IS_HA.test(t) ? 'ha:' + t : 'openhab:' + t;
+};
+const SRC_NAME = { openhab: 'openHAB', ha: 'Home Assistant' };
 
 /** openHAB-/EMS-Zustand in Zahl oder Schaltwert umwandeln */
 function parseState(s) {
@@ -93,14 +100,31 @@ function createRooms({ file, env, log, fs, path, demo }) {
     if (st === 'ok') { if (was) log(`Raumdaten: Quelle ${src} antwortet wieder.`); }
     else log(`Raumdaten: Quelle ${src} nicht erreichbar (${st}).`);
   }
+  const haCfg = () => {
+    const o = (cfg.sources && cfg.sources.homeassistant) || {};
+    return { url: String(env.HOMEASSISTANT_URL || o.url || '').trim().replace(/\/+$/, '').replace(/\/api$/, ''), token: String(env.HOMEASSISTANT_TOKEN || o.token || '').trim() };
+  };
+  let haKey = null;
+  const ha = createHomeAssistant({ conf: haCfg, onStatus: (st, i) => {
+    if (st !== 'ok') { haKey = null; delete status.haMissing; return setStatus('ha', st); }
+    const k = i.missing.join(',') + '|' + i.total;
+    if (k !== haKey) log(`Raumdaten: Home Assistant verbunden, ${i.found} von ${i.total} Entitäten gefunden${i.missing.length ? ` – fehlen: ${i.missing.join(', ')}` : ''}.`);
+    haKey = k; status.ha = 'ok'; status.haMissing = i.missing;
+  } });
   const refs = () => {
     const out = [];
     for (const r of cfg.rooms) for (const f of FIELDS) if (r[f]) out.push(String(r[f]));
     return out;
   };
 
-  /** openHAB abfragen (asynchron, überlappt nie, blockiert die EMS-Abfrage nicht) */
+  /** Quellen unabhängig voneinander abfragen (asynchron, überlappt nie, blockiert die EMS-Abfrage nicht) */
   async function poll() {
+    const mine = refs().filter((x) => x.startsWith('ha:')).map((x) => x.slice(3));
+    if (!mine.length) { delete status.ha; delete status.haMissing; }
+    if (!refs().some((x) => x.startsWith('openhab:'))) { delete status.openhab; delete status.openhabMissing; }
+    await Promise.all([pollOpenhab(), ha.poll(mine)]);
+  }
+  async function pollOpenhab() {
     if (inflight) return;
     const items = [...new Set(refs().filter((x) => x.startsWith('openhab:')).map((x) => x.slice(8)))];
     if (!items.length) return;
@@ -156,9 +180,14 @@ function createRooms({ file, env, log, fs, path, demo }) {
     return n;
   }
 
-  function valueOf(ref, raw, ts) {
+  function valueOf(ref, raw, ts, field) {
     if (!ref) return null;
     const s = String(ref);
+    if (s.startsWith('ha:')) {
+      const p = ha.read(s.slice(3), field), v = parseState(p.state);
+      if (v != null) lastSeen[`${s}|${field}`] = ts;
+      return p.pct && field === 'valve' && typeof v === 'number' ? v / 100 : v;
+    }
     if (s.startsWith('openhab:')) return values[s] ?? null;
     if (s.startsWith('ems:')) return parseState(raw ? raw[norm(s.slice(4))] : null);
     if (s.startsWith('push:')) { const p = push[s.slice(5)]; return p && ts - p.ts < PUSH_MAX_AGE ? p.v : null; }
@@ -171,10 +200,10 @@ function createRooms({ file, env, log, fs, path, demo }) {
     for (const r of cfg.rooms) {
       const num = (x) => (typeof x === 'boolean' ? null : x);
       const o = {
-        temp: num(valueOf(r.temp, raw, ts)), setpoint: num(valueOf(r.setpoint, raw, ts)),
-        valve: toFraction(valueOf(r.valve, raw, ts)), humidity: num(valueOf(r.humidity, raw, ts)),
+        temp: num(valueOf(r.temp, raw, ts, 'temp')), setpoint: num(valueOf(r.setpoint, raw, ts, 'setpoint')),
+        valve: toFraction(valueOf(r.valve, raw, ts, 'valve')), humidity: num(valueOf(r.humidity, raw, ts, 'humidity')),
       };
-      const w = valueOf(r.window, raw, ts);
+      const w = valueOf(r.window, raw, ts, 'window');
       o.window = w == null ? null : typeof w === 'boolean' ? w : w > 0;
       for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
       out[r.id] = o;
@@ -202,20 +231,24 @@ function createRooms({ file, env, log, fs, path, demo }) {
     return out;
   }
   function detailsOwn(raw, ts) {
+    const haMissing = new Set(status.haMissing || []);
     const missing = new Set((status.openhabMissing || []).map((x) => 'openhab:' + x));
     return cfg.rooms.map((r) => {
       const fields = {};
       for (const f of FIELDS) {
         if (!r[f]) continue;
         const ref = String(r[f]), src = ref.split(':')[0];
-        let v = valueOf(ref, raw, ts), state = rawState[ref];
+        let v = valueOf(ref, raw, ts, f), state = rawState[ref];
+        if (src === 'ha') state = ha.read(ref.slice(3), f).state;
         if (src === 'ems') { state = raw ? raw[norm(ref.slice(4))] : undefined; if (v != null) lastSeen[ref] = ts; }
         if (f === 'valve') v = toFraction(v);
         let st = 'ok';
         if (src === 'openhab' && status.openhab && status.openhab !== 'ok') st = 'quelle';
-        else if (missing.has(ref)) st = 'fehlt';
+        else if (src === 'ha' && status.ha && status.ha !== 'ok') st = 'quelle';
+        else if (missing.has(ref) || (src === 'ha' && haMissing.has(ref.slice(3).split('.').slice(0, 2).join('.')))) st = 'fehlt';
+        else if (src === 'ha' && v == null) st = ha.has(ref.slice(3)) ? 'leer' : 'keinwert';
         else if (v == null) st = state === undefined ? 'keinwert' : 'leer';
-        fields[f] = { ref, source: src, item: ref.slice(src.length + 1), state: state == null ? null : String(state), value: v, lastSeen: lastSeen[ref] || null, status: st };
+        fields[f] = { ref, source: src, item: ref.slice(src.length + 1), state: state == null ? null : String(state), value: v, lastSeen: lastSeen[src === 'ha' ? `${ref}|${f}` : ref] || null, status: st };
       }
       return { id: r.id, name: r.name || r.id, floor: r.floor || '', area: r.area ?? null, circuit: r.circuit || '', lead: !!r.lead,
         heizlast_w: r.heizlast_w ?? null, norm_innen_c: r.norm_innen_c ?? null, kreise: r.kreise ?? null, thermostat: r.thermostat || null, fields };
@@ -226,18 +259,23 @@ function createRooms({ file, env, log, fs, path, demo }) {
   function publicConfig() {
     const s = JSON.parse(JSON.stringify(cfg));
     if (s.sources && s.sources.openhab && s.sources.openhab.token) s.sources.openhab.token = MASK;
-    return { ...s, demoRooms: !!cfg.demo, envOverride: { url: !!env.OPENHAB_URL, token: !!env.OPENHAB_TOKEN } };
+    if (s.sources && s.sources.homeassistant && s.sources.homeassistant.token) s.sources.homeassistant.token = MASK;
+    return { ...s, demoRooms: !!cfg.demo, envOverride: { url: !!env.OPENHAB_URL, token: !!env.OPENHAB_TOKEN, haUrl: !!env.HOMEASSISTANT_URL, haToken: !!env.HOMEASSISTANT_TOKEN } };
   }
   function saveConfig(c) {
     if (!c || typeof c !== 'object' || !Array.isArray(c.rooms)) throw Object.assign(new Error('Ungültige Raumkonfiguration'), { status: 400 });
     const old = (cfg.sources && cfg.sources.openhab) || {};
     const oh = (c.sources && c.sources.openhab) || {};
+    const oldHa = (cfg.sources && cfg.sources.homeassistant) || {};
+    const hs = (c.sources && c.sources.homeassistant) || { url: oldHa.url, token: MASK };   // nicht mitgeschickt: unverändert lassen
+    for (const [n, u] of [['openHAB', oh.url], ['Home Assistant', hs.url]]) if (u && !/^https?:\/\//i.test(String(u).trim())) throw Object.assign(new Error(`${n}: Adresse muss mit http:// oder https:// beginnen`), { status: 400 });
     const ids = c.rooms.map((r) => String(r && r.id || ''));
     const dup = ids.filter((x, i) => x && ids.indexOf(x) !== i);
     if (dup.length) throw Object.assign(new Error(`Kennung doppelt: ${[...new Set(dup)].join(', ')} – jede Kennung darf nur einmal vorkommen`), { status: 400 });
     const next = {
       _info: TEMPLATE._info,
-      sources: { ...(c.sources || {}), openhab: { url: String(oh.url || '').trim(), token: oh.token === MASK ? old.token || '' : String(oh.token || '').trim() } },
+      sources: { ...(c.sources || {}), openhab: { url: String(oh.url || '').trim(), token: oh.token === MASK ? old.token || '' : String(oh.token || '').trim() },
+        homeassistant: { url: String(hs.url || '').trim(), token: hs.token === MASK ? oldHa.token || '' : String(hs.token || '').trim() } },
       rooms: c.rooms.filter((r) => r && /^[\w-]{1,40}$/.test(String(r.id || ''))).map((r) => {
         const o = { id: String(r.id), name: String(r.name || r.id) };
         if (r.floor) o.floor = String(r.floor);
@@ -267,7 +305,21 @@ function createRooms({ file, env, log, fs, path, demo }) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
     fs.renameSync(file + '.tmp', file);
     load();
+    poll().catch(() => {});
   }
+  /** vorhandene Items beider Systeme als Auswahlhilfe */
+  async function items() {
+    const out = [], { url, token } = ohCfg();
+    const oh = async () => {
+      if (!url) return;
+      const r = await fetch(`${url}/rest/items?fields=name,label,type`, { headers: { Accept: 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, signal: AbortSignal.timeout(15000) });
+      if (r.ok) for (const i of await r.json()) if (i.type !== 'Group') out.push({ ref: i.name, label: String(i.label || ''), fields: [] });
+    };
+    await Promise.allSettled([oh(), ha.items().then((l) => out.push(...l))]);
+    return out.sort((a, b) => a.ref.localeCompare(b.ref));
+  }
+  /** gestörte Quellen, die Räume tatsächlich nutzen */
+  const problems = () => ['openhab', 'ha'].filter((s) => status[s] && status[s] !== 'ok' && refs().some((x) => x.startsWith(s + ':'))).map((s) => `${SRC_NAME[s]}: ${status[s]}`);
   /** Räume ohne Zugangsdaten und Adressen (für das Analyse-Paket) */
   function exportRooms() {
     return cfg.rooms.map((r) => {
@@ -278,7 +330,7 @@ function createRooms({ file, env, log, fs, path, demo }) {
     });
   }
 
-  return { isDemo: () => !!cfg.demo, details, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
+  return { items, problems, isDemo: () => !!cfg.demo, details, poll, ingest, snapshot, list, publicConfig, saveConfig, exportRooms, status: () => ({ ...status }), rooms: () => cfg.rooms };
 }
 
 module.exports = { createRooms, parseState };

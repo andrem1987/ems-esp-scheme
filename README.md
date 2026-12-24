@@ -49,6 +49,8 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `HISTORY_DAYS` | `0` | Aufbewahrung der Tagesdateien in Tagen, `0` = unbegrenzt. Die Datenbank löscht nie |
 | `OPENHAB_URL` | – | openHAB-Adresse für Raumdaten, überschreibt `rooms.json` |
 | `OPENHAB_TOKEN` | – | openHAB-API-Token, überschreibt `rooms.json` |
+| `HOMEASSISTANT_URL` | – | Home-Assistant-Adresse für Raumdaten, z. B. `http://homeassistant:8123` |
+| `HOMEASSISTANT_TOKEN` | – | Langzeit-Zugangstoken aus Home Assistant |
 | `INGEST_TOKEN` | – | Token für `POST /api/ingest` (Werte für `push:`-Quellen); leer = gesperrt |
 | `SETTINGS_LOG_MAX` | `5000` | Einträge in `settings.json`, ältere wandern in `settings-archiv.ndjson` |
 | `TIBBER_TOKEN` | – | Tibber-API-Token, überschreibt die Angabe in der Oberfläche |
@@ -93,7 +95,7 @@ Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch e
 | Räume | `#raeume` | Thermostate, hydraulischer Abgleich |
 | Energie | `#energie` | Stromkosten, Arbeitszahl, Solekreis, Tageswerte |
 | Protokoll | `#protokoll` | Notizen, Meldungen, Schalt-, Einstellungs- und Warmwasser-Protokoll |
-| Einstellungen | `#einstellungen` | Räume und openHAB, Strompreis, Benachrichtigungen, Steckbrief |
+| Einstellungen | `#einstellungen` | Räume mit openHAB und Home Assistant, Strompreis, Benachrichtigungen, Steckbrief |
 
 `#analyse` führt weiter auf „Verlauf“.
 
@@ -201,9 +203,10 @@ Direkt abrufbar: `GET /api/analysis/package?from=2026-11-01&to=2026-11-30&step=3
 
 ### Raumdaten (`config/rooms.json`)
 
-Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder im Reiter Analyse bearbeiten). Quellen je Wert:
+Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder unter „Einstellungen → Räume“ bearbeiten). Quellen je Wert:
 
 - `openhab:<Item>` (oder nur der Item-Name) – openHAB-REST (`/rest/items`), Einheiten wie „21.5 °C“ und ON/OFF/OPEN/CLOSED werden umgewandelt
+- `ha:<Entität>` (oder nur die Entität, z. B. `sensor.wz_temperatur`) – Home Assistant. Bei `climate.…` wird das passende Attribut automatisch gewählt; ein bestimmtes Attribut geht mit `ha:climate.wz.valve_position`
 - `ems:<Schlüssel>` – Rohwert aus EMS-ESP, z. B. `ems:thermostat.hc1.currtemp`
 - `push:<Name>` – Wert, der per `POST /api/ingest` kommt
 
@@ -221,9 +224,21 @@ Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden 
 
 `circuit` ordnet den Raum einem Heizkreis zu, `lead: true` markiert einen Führungsraum. Ventilwerte in Prozent werden als Anteil 0–1 gespeichert. Die Ursachen im Schaltprotokoll („Räume unter Soll …“) nutzen diese Raumdaten mit.
 
-**openHAB-API-Token anlegen:** In openHAB (ab 3.0) als Administrator anmelden → unten links auf den Benutzernamen (Profil) → **API-Tokens** → **Neues API-Token erstellen**, Name z. B. `heizung`, Gültigkeitsbereich leer lassen → Token kopieren und in `.env` als `OPENHAB_TOKEN=…` eintragen (oder im Reiter Analyse). Ohne Token funktioniert es nur, wenn in openHAB der anonyme Lesezugriff auf die REST-API erlaubt ist.
+**openHAB-API-Token anlegen:** In openHAB (ab 3.0) als Administrator anmelden → unten links auf den Benutzernamen (Profil) → **API-Tokens** → **Neues API-Token erstellen**, Name z. B. `heizung`, Gültigkeitsbereich leer lassen → Token kopieren und in `.env` als `OPENHAB_TOKEN=…` eintragen (oder unter „Einstellungen → Räume“). Ohne Token funktioniert es nur, wenn in openHAB der anonyme Lesezugriff auf die REST-API erlaubt ist.
 
-**Werte per Push liefern** (z. B. aus Home Assistant, Node-RED oder einem Skript) – `INGEST_TOKEN` in `.env` setzen, dann:
+**Home Assistant verbinden:** Dort unten links auf den Benutzernamen (Profil) → **Sicherheit** → **Langlebige Zugriffstoken** → **Token erstellen**. Adresse und Token unter „Einstellungen → Räume → Verbindung zu Home Assistant“ eintragen (oder in `.env`). Am besten einen eigenen Benutzer ohne Administratorrechte dafür anlegen. Die App liest nur und fragt nur die eingetragenen Entitäten ab.
+
+| Feld | `climate.…` liefert | sonst |
+|---|---|---|
+| Temperatur | `current_temperature` | Zustand, z. B. `sensor.…` |
+| Soll | `temperature` | Zustand, z. B. `number.…` |
+| Ventil | `valve_position`, `position` oder `pi_heating_demand`; fehlt alles: heizt/heizt nicht aus `hvac_action` | Zustand in % oder an/aus |
+| Feuchte | `current_humidity` | Zustand |
+| Fenster | – | `binary_sensor.…` (an = offen) oder Zustand offen/gekippt/geschlossen |
+
+Lehnt Home Assistant den Token ab, versucht es die App erst nach 10 Minuten oder nach dem Speichern eines neuen Tokens wieder, damit Home Assistant die Adresse nicht sperrt.
+
+**Werte per Push liefern** (z. B. aus Node-RED oder einem Skript) – `INGEST_TOKEN` in `.env` setzen, dann:
 
 ```sh
 curl -X POST http://<host>:8080/api/ingest \
@@ -289,7 +304,7 @@ Die `docker-compose.yml` legt eine PostgreSQL-Datenbank mit an (Container `ems-h
 | `strompreise`, `meldungen` | Tibber-Preis je Stunde, gesendete Meldungen |
 | `notizen` | Notizen, gelöschte sind mit `geloescht` markiert |
 | `oberflaeche` | Seitengrößen, eingeklappte Karten, Berechnungsgrundlage |
-| `konfiguration` | Jeder Stand von Steckbrief, Räumen, Layout, Mapping und Einstellungen – ohne openHAB-Adresse und Token |
+| `konfiguration` | Jeder Stand von Steckbrief, Räumen, Layout, Mapping und Einstellungen – ohne Adressen und Token der Smart-Home-Systeme |
 
 Die Ansicht `verlauf_werte` (`t`, `key`, `zahl`, `wert`) macht aus dem Verlauf eine Zeile je Wert.
 
@@ -366,6 +381,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/logs/dhw` – Warmwasser-Protokoll (JSON), `/api/logs/dhw.csv` – als CSV
 - `/api/history?from=&to=&step=60|300|900&keys=a,b` – Minutenverlauf als JSON
 - `/api/ui` – gemerkter Zustand der Oberfläche (GET, PUT; nur bekannte Schlüssel)
+- `/api/rooms/items` – vorhandene Items aus openHAB und Home Assistant (mit `EDIT_PASSWORD` geschützt)
 - `/api/chart?from=&to=&keys=` (Millisekunden), `/api/chart/keys` – Diagrammdaten und verfügbare Werte
 - `/api/heizkurve`, `/api/vergleich`, `/api/energie` – Auswertungen
 - `/api/einstellungen` (GET, PUT), `/api/tibber/test`, `/api/meldungen/test` (POST), `/api/meldungen` – Strompreis, Zieltemperatur, Benachrichtigungen
