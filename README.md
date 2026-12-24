@@ -108,7 +108,8 @@ Bis zu 8 Werte frei kombinieren oder eine Vorlage wählen, von 24 Stunden bis zu
 Vergleicht die Nachttemperatur (22 bis 8 Uhr) der Führungsräume mit der Zieltemperatur und rechnet die Abweichung in eine neue Auslegungstemperatur um. **Die App ändert nichts an der Heizung.**
 
 - Die ersten 24 Stunden nach einer Änderung zählen nicht, danach braucht es mindestens 9 Nachtstunden; belastbar wird es ab etwa zwei Tagen.
-- Vorlauf-Änderung = Abweichung × (1 + (mittlere Heizwassertemperatur − Raum) ÷ (Raum − außen)), umgerechnet mit der Formel aus „Heizkurve im Analyse-Paket“.
+- Vorlauf-Änderung = Abweichung × (1 + (mittlere Heizwassertemperatur − Raum) ÷ (Raum − außen)), umgerechnet mit der Heizkurve.
+- Die gezeichnete Kurve wird an die Sollwerte angepasst, die der Regler in den letzten 60 Tagen ausgegeben hat: `F + (Auslegung − F) × ((20 − gedämpfte Außentemp.) ÷ (20 − min. Außentemp.)) ^ p`. Reichen die Daten nicht (unter 24 Stunden oder 3 K Außentemperatur-Spanne) oder bringt die Anpassung nichts, bleibt es bei der Geraden durch Fußpunkt und Auslegung. Außerhalb des gemessenen Bereichs ist die Linie gestrichelt, weil sie dort nur geschätzt ist.
 - Höchstens 3 K je Schritt. Sind die Ventile der Führungsräume im Mittel unter 70 % offen, drosseln die Thermostate; dann schlägt die App eine niedrigere Kurve vor oder verweist auf den Thermostat.
 
 ## Vorher/Nachher
@@ -254,7 +255,7 @@ Im Demo-Modus werden drei Demo-Räume simuliert, solange `rooms.json` keine eige
 
 ### Heizkurve im Analyse-Paket
 
-Die README des Pakets enthält einen Abschnitt „Heizkurve“ mit der Formel für die berechnete Vorlauftemperatur (Gerade zwischen Fußpunkt bei +20 °C und Auslegungstemperatur bei der min. Außentemperatur, über der gedämpften Außentemperatur). Bei jedem Export wird die Formel an den aufgezeichneten Minutenwerten geprüft, mit den Einstellungen, die zum jeweiligen Zeitpunkt galten. Passt sie nicht, steht das dort.
+Die README des Pakets enthält einen Abschnitt „Heizkurve“ mit der Formel für die berechnete Vorlauftemperatur (Gerade zwischen Fußpunkt bei +20 °C und Auslegungstemperatur bei der min. Außentemperatur, über der gedämpften Außentemperatur). Bei jedem Export wird die Formel an den aufgezeichneten Minutenwerten geprüft, mit den Einstellungen, die zum jeweiligen Zeitpunkt galten. Passt sie nicht, steht das dort, zusammen mit einer an die Messwerte angepassten Formel.
 
 ### Thermische Desinfektion im Protokoll
 

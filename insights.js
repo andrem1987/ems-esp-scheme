@@ -5,6 +5,7 @@
  */
 const { settingAt } = require('./analysis');
 const { isNum } = require('./hours');
+const { fitCurve, share } = require('./curvefit');
 const HOUR = 3600000, DAY = 24 * HOUR;
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const r1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
@@ -34,6 +35,16 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     const out = { ok: true, hc, kurve: K, ziel, raeume: lead.map((x) => x.name || x.id), seit: lastTs || null,
       punkte: pts.map((x) => ({ t: x.t, ta: r1(x.ta), soll: r1(x.soll), ist: r1(x.ist) })), hinweise: [], messung: null, vorschlag: null };
     if (K.auslegung == null || K.tmin >= 20) return { ...out, ok: false, grund: 'Werte der Heizkurve sind unvollständig.' };
+    // Form der Kurve aus den Sollwerten der letzten 60 Tage, jeweils mit den damals gültigen Einstellungen
+    const samples = [];
+    for (const r of await hours.range(now - 60 * DAY, now)) {
+      const y = r.v[setKey], ta = r.v.outdoorTempDamped;
+      if (!isNum(y) || y <= 0 || !isNum(ta) || changes.some((c) => c.ts >= r.t - 600000 && c.ts < r.t + HOUR)) continue;
+      const s = { ta, y: y - (at(p + 'offsettemp', r.t) || 0), fuss: at(p + 'baseflowtemp', r.t) ?? 20, des: at(p + 'designtemp', r.t), tmin: at('thermostat.minexttemp', r.t) ?? -10, max: at(p + 'maxflowtemp', r.t) };
+      if (s.des != null && s.tmin < 20) samples.push(s);
+    }
+    const M = fitCurve(samples, 24);
+    out.modell = M && { d: M.d, p: M.p, angepasst: M.angepasst, treffer: Math.round(M.treffer), stunden: M.n, von: r1(M.von), bis: r1(M.bis) };
     if (!lead.length) { out.hinweise.push('Ohne Raumtemperatur kann der Assistent nichts vorschlagen. Trage unter „Einstellungen → Räume“ mindestens einen Raum mit Temperatur ein, am besten als Führungsraum.'); return out; }
     const use = pts.filter((x) => x.t >= from && isNum(x.raum));
     // Nacht und früher Morgen: keine Sonne, wenig Fremdwärme
@@ -51,7 +62,7 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     // 1 K Raumtemperatur braucht mehr als 1 K Vorlauf, weil mit der Raumtemperatur auch der Wärmeverlust steigt
     const Tm = vl != null && rl != null && rl < vl ? (vl + rl) / 2 : vl != null ? vl - 2.5 : null;
     const faktor = Tm != null && Ti - Ta > 3 ? Math.min(2, Math.max(1, 1 + (Tm - Ti) / (Ti - Ta))) : 1.3;
-    const mitte = (ziel.min + ziel.max) / 2, f = Math.max(0.25, (20 - Ta) / (20 - K.tmin));
+    const mitte = (ziel.min + ziel.max) / 2, f = Math.max(0.25, share(K, M, Ta));
     let dR = Ti > ziel.max ? mitte - Ti : Ti < ziel.min ? mitte - Ti : 0;
     let dD = dR * faktor / f, grund;
     const zu = ventil != null && ventil < 0.7;
@@ -69,7 +80,7 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     if (K.max && neu > K.max) { neu = Math.min(K.max, Math.max(neu, K.auslegung)); }
     out.vorschlag = { auslegung: neu, aenderung: neu - K.auslegung, gesamt: r1(voll), vorlauf_aenderung: r1((neu - K.auslegung) * f), faktor: r2(faktor), grund, schluessel: p + 'designtemp' };
     if (Math.abs(voll) > 3.5) out.hinweise.push(`Rechnerisch wären es ${de(Math.abs(voll))} K. In Schritten von höchstens 3 K vorgehen und jeweils zwei bis drei Tage warten.`);
-    if (!out.messung.sicher) out.hinweise.push(`Erst ${de(tage)} Tage seit der letzten Änderung ausgewertet, der Vorschlag ist noch unsicher. Besser wird er ab zwei vollen Tagen.`);
+    if (!out.messung.sicher) out.hinweise.push(`Erst ${de(tage)} ${de(tage) === '1' ? 'Tag' : 'Tage'} seit der letzten Änderung ausgewertet, der Vorschlag ist noch unsicher. Besser wird er ab zwei vollen Tagen.`);
     if (VLi != null && VLs != null && VLi - VLs > 1.2) out.hinweise.push(`Der Vorlauf liegt im Betrieb ${de(VLi - VLs)} K über dem Soll. Der Verdichter läuft dann schon auf kleinster Stufe; eine niedrigere Kurve verkürzt vor allem die Laufzeiten, statt den Vorlauf zu senken.`);
     if (zu === false && ventil != null && Ti < ziel.min && VLi != null && VLs != null && VLi < VLs - 2) out.hinweise.push('Der Vorlauf erreicht das Soll nicht. Vor einer Änderung der Kurve prüfen, ob Mischer, Pumpe oder Verdichterleistung begrenzen.');
     const other = rooms().filter((x) => x.temp && !lead.includes(x));

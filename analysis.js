@@ -272,6 +272,7 @@ function settingAt(settings) {
     return x === '' || x == null || !Number.isFinite(Number(x)) ? null : Number(x);
   };
 }
+const { fitCurve } = require('./curvefit');
 /** Prüft je Heizkreis, ob die Gerade durch Fußpunkt (20 °C) und Auslegungstemperatur den berechneten Vorlauf trifft */
 function checkCurve(rowsByDay, at, changes) {
   const C = {};
@@ -286,11 +287,13 @@ function checkCurve(rowsByDay, at, changes) {
     if (changes.some((c) => r.t >= c.ts - 120000 && r.t < c.ts + 600000 && (c.key.startsWith(p) || c.key === 'thermostat.minexttemp'))) continue;
     let soll = foot + (des - foot) * (20 - td) / (20 - tmin);
     if (max) soll = Math.min(soll, max);
-    const o = C[id] = C[id] || { id, n: 0, hit: 0, lo: Infinity, hi: -Infinity, sum: 0 };
+    const o = C[id] = C[id] || { id, n: 0, hit: 0, lo: Infinity, hi: -Infinity, sum: 0, samples: [] };
     o.n++; if (Math.abs(soll - y) <= 0.6) o.hit++;    // Regler rundet auf ganze Grad
+    o.samples.push({ ta: td, y: y - (at(p + 'offsettemp', r.t) || 0), fuss: foot, des, tmin, max });
     o.sum += y - soll; o.lo = Math.min(o.lo, td); o.hi = Math.max(o.hi, td);
     Object.assign(o, { foot, des, tmin, max, offset: at(p + 'offsettemp', r.t), infl: at(p + 'roominfluence', r.t) });
   }
+  for (const o of Object.values(C)) { o.fit = fitCurve(o.samples, 600); delete o.samples; }
   return Object.values(C);
 }
 function curveText(list) {
@@ -304,9 +307,10 @@ function curveText(list) {
   for (const o of list) {
     const pct = Math.floor(o.hit / o.n * 1000) / 10, ok = pct >= 95, wide = o.hi - o.lo >= 8;
     out.push(`- Prüfung ${o.id} an diesem Zeitraum: ${pct} % von ${o.n} Minutenwerten auf ±0,6 K getroffen (mittlere Abweichung ${f1(o.sum / o.n)} K), gedämpfte Außentemperatur ${f1(o.lo)} bis ${f1(o.hi)} °C. Werte zuletzt: Fußpunkt ${o.foot} °C, Auslegung ${o.des} °C bei ${o.tmin} °C${o.max ? `, Maximum ${o.max} °C` : ''}. `
-      + (!ok ? '**Die Formel passt hier nicht zuverlässig** – nicht zum Vorausberechnen verwenden (andere Regelungsart, Verschiebung oder Raumeinfluss möglich).'
+      + (!ok ? o.fit && o.fit.angepasst ? '**Die Gerade passt hier nur ungefähr**, die angepasste Formel in der nächsten Zeile verwenden.' : '**Die Formel passt hier nicht zuverlässig** – nicht zum Vorausberechnen verwenden (andere Regelungsart, Verschiebung oder Raumeinfluss möglich).'
         : wide ? 'Die Formel passt.' : 'Die Formel passt, ist aber nur in diesem schmalen Temperaturbereich geprüft.')
       + (o.offset || o.infl ? ` Achtung: Parallelverschiebung ${o.offset ?? 0}, Raumeinfluss ${o.infl ?? 0} sind eingestellt.` : ''));
+    if (o.fit && o.fit.angepasst) out.push(`- Angepasste Formel ${o.id}: \`Vorlauf-Soll = F + (Auslegungstemperatur − F) × ((20 − gedämpfte Außentemperatur) ÷ (20 − min. Außentemperatur)) ^ ${o.fit.p}\` mit F = ${o.foot + o.fit.d} °C. Sie trifft ${f1(o.fit.treffer)} % der Minutenwerte auf ±0,6 K. Nur aus den Messwerten dieses Zeitraums bestimmt: Außerhalb von ${f1(o.fit.von)} bis ${f1(o.fit.bis)} °C ist sie geschätzt, F und Exponent haben keine gesicherte physikalische Bedeutung.`);
   }
   out.push('- Wirkung von Änderungen, solange die Formel passt: Die Auslegungstemperatur wirkt vor allem bei Kälte, der Fußpunkt vor allem bei mildem Wetter.', '');
   return out;
