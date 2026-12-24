@@ -10,24 +10,28 @@
  *   { "baseline": { "ts": …, "values": {key: Wert} },   Ausgangsstand beim ersten Start
  *     "current":  {key: Wert},                          zuletzt bestätigter Stand
  *     "changes":  [ { ts, key, old, new, label? } ] }
- * Außer den Rohwerten der Heizung: raum.<id>.soll (Soll-Temperaturen) und app.* (Einstellungen der App).
+ * Außer den Rohwerten der Heizung: raum.<id>.soll (Soll-Temperaturen der Räume).
  */
 
 const { createArchive } = require('./archive');
-const { NONE } = require('./appstate');
-const ROOM_HOLD_MS = 5 * 60000;
+const ROOM_HOLD_MS = 2 * 60000;
 const same = (a, b) => String(a) === String(b);
 const clean = (v) => (typeof v === 'number' ? v : v == null ? null : String(v).trim());
 
 function createSettings({ file, max, onAdd, log, fs, path }) {
   const archive = createArchive({ file, keyOf: (e) => `${e.ts}|${e.key}`, log, fs, path });
+  let dirty = false;
   let data = { baseline: null, current: {}, changes: [] };
   try {
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (d && typeof d === 'object') data = { baseline: d.baseline || null, current: d.current || {}, changes: Array.isArray(d.changes) ? d.changes : [] };
+    if (d && typeof d === 'object') data = { baseline: d.baseline || null, current: d.current || {}, changes: Array.isArray(d.changes) ? d.changes : [], ...(d.raumVerlauf ? { raumVerlauf: true } : {}) };
+    // Version 2.2.0 hat auch Einstellungen der App (app.*) eingetragen: wieder entfernen
+    const app = (k) => k.startsWith('app.'), n = data.changes.length;
+    data.changes = data.changes.filter((c) => !app(c.key));
+    for (const o of [data.current, data.baseline && data.baseline.values]) for (const k of Object.keys(o || {})) if (app(k)) { delete o[k]; dirty = true; }
+    if (data.changes.length !== n) dirty = true;
   } catch (_) {}
   const pending = new Map();   // key -> Kandidat aus der vorigen Abfrage
-  let dirty = false;
 
   function save() {
     try {
@@ -91,46 +95,65 @@ function createSettings({ file, max, onAdd, log, fs, path }) {
   const labels = {};
   /**
    * Soll-Temperaturen der Räume. Fensteröffnung senkt bei vielen Thermostaten das Soll kurz ab; deshalb zählt
-   * ein neuer Wert erst, wenn er 5 Minuten bei geschlossenem Fenster steht. Eingetragen wird, wann er begann.
+   * ein neuer Wert erst, wenn er 2 Minuten bei geschlossenem Fenster steht. Eingetragen wird, wann er begann.
+   * step() ist die reine Regel, sie gilt für die laufende Abfrage und für das Nachtragen aus dem Verlauf.
    */
   const waiting = new Map();
+  function step(cur, wait, key, setpoint, win, ts) {
+    if (setpoint == null) return null;                  // Quelle liefert gerade nichts: Wartezeit läuft weiter
+    const v = Math.round(setpoint * 10) / 10;
+    if (!(key in cur)) { if (!win) cur[key] = v; return null; }
+    if (same(cur[key], v)) { wait.delete(key); return null; }
+    const w = wait.get(key);
+    if (!w || !same(w.v, v)) { wait.set(key, { v, ts, hold: win ? null : ts }); return null; }
+    if (win) { w.hold = null; return null; }
+    if (w.hold == null) w.hold = ts;
+    if (ts - w.hold < ROOM_HOLD_MS) return null;
+    const e = { ts: w.ts, key, old: cur[key], new: v };
+    cur[key] = v; wait.delete(key);
+    return e;
+  }
+  let roomsReady = false;
   function trackRooms(list, ts) {
-    if (!data.baseline) return 0;
+    if (!data.baseline || !roomsReady) return 0;
     let n = 0;
+    const live = new Set();
     for (const r of list) {
-      const key = `raum.${r.id}.soll`; labels[key] = `${r.name} · Raum-Soll`;
-      if (r.setpoint == null || r.window) { waiting.delete(key); continue; }
-      const v = Math.round(r.setpoint * 10) / 10;
-      if (!(key in data.current)) { data.current[key] = v; if (!(key in data.baseline.values)) data.baseline.values[key] = v; dirty = true; continue; }
-      if (same(data.current[key], v)) { waiting.delete(key); continue; }
-      const w = waiting.get(key);
-      if (!w || !same(w.v, v)) { waiting.set(key, { v, ts }); continue; }
-      if (ts - w.ts < ROOM_HOLD_MS) continue;
-      add({ ts: w.ts, key, old: data.current[key], new: v, label: labels[key] });
-      waiting.delete(key); n++;
+      const key = `raum.${r.id}.soll`; live.add(key); labels[key] = `${r.name} · Raum-Soll`;
+      const neu = !(key in data.current), e = step(data.current, waiting, key, r.setpoint, r.window, ts);
+      if (neu && key in data.current) { if (!(key in data.baseline.values)) data.baseline.values[key] = data.current[key]; dirty = true; }
+      if (e) { add({ ...e, label: labels[key] }); n++; }
     }
+    for (const k of waiting.keys()) if (!live.has(k)) waiting.delete(k);
     return done(n);
   }
-  /** Einstellungen der App, state: { key: { v, label } }; fehlende Schlüssel gelten als leer */
-  function trackApp(state, ts) {
-    if (!data.baseline || !state) return 0;
-    const first = !Object.keys(data.current).some((k) => k.startsWith('app.'));
-    let n = 0;
-    for (const [key, { v, label }] of Object.entries(state)) {
-      labels[key] = label;
-      if (first) { data.current[key] = v; data.baseline.values[key] = v; dirty = true; continue; }
-      const known = key in data.current, old = known ? data.current[key] : NONE;
-      // neue Regel oder neues Feld nach einem Update: kein Eintrag, nur bei Räumen und Rechnungspreisen ist „neu“ eine Änderung
-      if (!known && !/^app\.(raum\.|strom\.rechnung\.|steckbrief\.heizkreis\.)/.test(key)) { data.current[key] = v; dirty = true; continue; }
-      if (same(old, v) || (!known && v === 'nein')) { if (!known) { data.current[key] = v; dirty = true; } continue; }
-      add({ ts, key, old, new: v, label }); n++;
-    }
-    for (const key of Object.keys(data.current)) {
-      if (!key.startsWith('app.') || key in state) continue;
-      if (/^app\.(raum|strom\.rechnung|steckbrief\.heizkreis)\./.test(key) && data.current[key] !== NONE && data.current[key] !== 'nein') { add({ ts, key, old: data.current[key], new: NONE, label: labels[key] || lastLabel(key) }); n++; }
-      delete data.current[key]; dirty = true;
-    }
-    return done(n);
+  /** einmalig: Soll-Änderungen vor Einführung dieses Protokolls aus dem Minutenverlauf nachtragen */
+  async function importRooms(days, readDay, names) {
+    try {
+      if (data.raumVerlauf || !data.baseline) { data.raumVerlauf = true; return; }
+      const cur = {}, wait = new Map(), first = {}, found = [];
+      for (const d of days) {
+        for (const row of readDay(d)) for (const id of Object.keys(names)) {
+          const key = `raum.${id}.soll`, v = row.v || {}, was = key in cur, e = step(cur, wait, key, v[`room.${id}.setpoint`], v[`room.${id}.window`] > 0, row.t);
+          if (!was && key in cur) first[key] = cur[key];
+          if (e) found.push(e);
+        }
+        await new Promise((r) => setImmediate(r));
+      }
+      for (const e of found) if (!data.changes.some((c) => c.key === e.key && Math.abs(c.ts - e.ts) < 600000)) add({ ...e, label: `${names[e.key.slice(5, -5)]} · Raum-Soll` });
+      for (const [k, v] of Object.entries(cur)) { data.current[k] = v; data.baseline.values[k] = first[k]; }
+      data.raumVerlauf = true;
+      if (found.length) log(`Einstellungen: ${found.length} frühere Änderung(en) der Raum-Soll-Temperaturen aus dem Verlauf nachgetragen.`);
+      archive.trim(data.changes, max); save();
+    } catch (e) { log(`Raum-Soll-Temperaturen konnten nicht nachgetragen werden: ${e.message}`); }
+    finally { roomsReady = true; }
+  }
+  /** noch nicht eingetragene Soll-Änderungen */
+  const pending2 = () => [...waiting].map(([key, w]) => ({ key, label: labels[key], old: data.current[key], new: w.v, ts: w.ts, fenster: w.hold == null, ab: w.hold == null ? null : w.hold + ROOM_HOLD_MS }));
+  function done(n) {
+    if (n) { archive.trim(data.changes, max); log(`Einstellungen: ${n} Änderung(en) erkannt.`); }
+    if (n || dirty) save();
+    return n;
   }
   const lastLabel = (key) => { for (let i = data.changes.length - 1; i >= 0; i--) if (data.changes[i].key === key && data.changes[i].label) return data.changes[i].label; return undefined; };
   function done(n) {
@@ -140,7 +163,7 @@ function createSettings({ file, max, onAdd, log, fs, path }) {
   }
 
   return {
-    track, trackRooms, trackApp,
+    track, trackRooms, importRooms, pending: pending2,
     /** Bezeichnung eines Eintrags oder Schlüssels */
     label: (e) => (typeof e === 'string' ? labels[e] || lastLabel(e) || settingLabel(e) : e.label || labels[e.key] || settingLabel(e.key)),
     changes: (limit) => data.changes.slice(-limit).reverse(),
@@ -149,6 +172,8 @@ function createSettings({ file, max, onAdd, log, fs, path }) {
     current: () => ({ ...data.current }),
     baseline: () => data.baseline,
     rev: () => `${data.changes.length + archive.count()}:${data.changes.length ? data.changes[data.changes.length - 1].ts : 0}`,
+    /** wie rev, ändert sich auch mit den wartenden Einträgen (für die Oberfläche) */
+    uiRev() { return `${this.rev()}|${pending2().map((p) => `${p.key}${p.new}${p.fenster}`).join()}`; },
   };
 }
 

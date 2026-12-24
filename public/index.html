@@ -754,8 +754,9 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <h3>Einstellungsänderungen</h3>
       <span class="sub" id="setInfo"></span>
     </div>
-    <p class="evnote">Jede Änderung mit altem und neuem Wert: Einstellungen der Heizung (gültig nach zwei gleichen Abfragen), Soll-Temperaturen der Räume (wenn sie 5 Minuten stehen und das Fenster zu ist) und Einstellungen dieser App. Zugangsdaten erscheinen nur als „eingetragen“.</p>
-    <div class="anquick" id="setFilter" style="margin:0 0 8px"><button type="button" data-f="">Alle</button><button type="button" data-f="heizung">Heizung</button><button type="button" data-f="raum">Räume</button><button type="button" data-f="app">App</button></div>
+    <p class="evnote">Jede Änderung mit altem und neuem Wert: Einstellungen der Heizung (gültig nach zwei gleichen Abfragen) und Soll-Temperaturen der Räume (wenn sie 2 Minuten stehen und das Fenster zu ist). Das Protokoll ist im Analyse-Paket enthalten.</p>
+    <div id="setPending"></div>
+    <div class="anquick" id="setFilter" style="margin:0 0 8px"><button type="button" data-f="">Alle</button><button type="button" data-f="heizung">Heizung</button><button type="button" data-f="raum">Räume</button></div>
     <div class="logwrap"><table class="num logtable evtable"><thead><tr>
       <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
     </tr></thead><tbody id="setBody"></tbody></table></div>
@@ -2025,7 +2026,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.2.0';
+const UI_VERSION = '2.2.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3681,7 +3682,8 @@ let setKind = '';
 $('setFilter').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; setKind = b.dataset.f; if (PAGER.set) PAGER.set.page = 1; renderSettingsLog(); });
 function renderSettingsLog() {
   const d = setData; if (!d) return;
-  const kind = (e) => (e.key.startsWith('app.') ? 'app' : e.key.startsWith('raum.') ? 'raum' : 'heizung'), list = setKind ? d.entries.filter((e) => kind(e) === setKind) : d.entries;
+  const kind = (e) => (e.key.startsWith('raum.') ? 'raum' : 'heizung'), list = setKind ? d.entries.filter((e) => kind(e) === setKind) : d.entries;
+  $('setPending').innerHTML = (d.pending || []).map((p) => `<div class="info"><b>${esc(p.label)}: ${esc(p.old)} → ${esc(p.new)} °C</b> seit ${new Date(p.ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. ${p.fenster ? 'Wird eingetragen, sobald das Fenster 2 Minuten geschlossen ist.' : `Wird gegen ${new Date(p.ab).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} eingetragen, wenn der Wert so bleibt.`}</div>`).join('');
   document.querySelectorAll('#setFilter button').forEach((b) => b.classList.toggle('on', b.dataset.f === setKind));
   $('setBody').innerHTML = pageSlice('set', list).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
     + `<td class="l"><span class="dim">${esc(e.old)}</span></td><td class="l"><b>${esc(e.new)}</b></td><td class="l dim">${esc(e.key)}</td></tr>`).join('');
@@ -4473,7 +4475,7 @@ async function chMarks() {
   try {
     const [a, b] = await Promise.all([getJson('api/logs/settings?limit=5000'), getJson('api/notes')]);
     const by = new Map();
-    for (const e of a.entries) { if (e.key.startsWith('app.')) continue; const k = Math.round(e.ts / 60000); by.set(k, [...(by.get(k) || []), e]); }
+    for (const e of a.entries) { const k = Math.round(e.ts / 60000); by.set(k, [...(by.get(k) || []), e]); }
     for (const l of by.values()) out.push({ t: l[0].ts, label: l.slice(0, 2).map((e) => `${e.label}: ${e.old} → ${e.new}`).join('; ') + (l.length > 2 ? ` und ${l.length - 2} weitere` : '') });
     for (const n of b.notes) out.push({ t: n.ts, label: 'Notiz: ' + n.text.slice(0, 120) });
   } catch (_) {}

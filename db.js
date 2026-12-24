@@ -176,7 +176,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
     let logs = 0;
     for (const [kind, table, col, tsKey] of LOGS) {
       const { rows: [{ m }] } = await pool.query(`SELECT (extract(epoch FROM max(${col})) * 1000)::bigint::text AS m FROM ${table}`);
-      const from = m == null ? -Infinity : Number(m) - 86400000;
+      const from = m == null || kind === 'settings' ? -Infinity : Number(m) - 86400000;   // Einstellungen können rückwirkend eingetragen werden
       const rows = sources[kind]().filter((e) => e[tsKey] >= from);
       const c = async () => Number((await pool.query(`SELECT count(*) AS c FROM ${table}`)).rows[0].c);
       const before = await c();
@@ -205,6 +205,7 @@ function createDb({ env, history, sources, spillFile, log, fs, path }) {
     try {
       if (!online) {
         await pool.query(SCHEMA);
+        await pool.query("DELETE FROM einstellungen WHERE key LIKE 'app.%'");   // nur Version 2.2.0
         await fullSync();
         online = true; syncing = false; since = Date.now(); wait = 2000;
         log('Datenbank: verbunden, alle Daten sind abgeglichen.');

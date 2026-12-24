@@ -118,7 +118,7 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     return out;
   }
   async function compare(limit = 20) {
-    const now = Date.now(), all = settings.all().filter((c) => !c.key.startsWith('app.')), lasting = lastingRooms(all, now), groups = [];
+    const now = Date.now(), all = settings.all(), lasting = lastingRooms(all, now), groups = [];
     const lead = leadRooms(null), leadIds = new Set(lead.map((x) => x.id)), rid = (k) => { const m = ROOM_SET.exec(k); return m && m[1]; };
     // art: ww = Warmwasser, heizen = Heizung und Führungsräume, raum:<id> = Soll eines anderen Raums (begrenzt die Heizungsvergleiche nicht)
     for (const c of all) {

@@ -388,13 +388,14 @@ async function writePackage(out, ctx, range, step) {
   const files = [
     ['README.md', 'Diese Beschreibung mit Datenwörterbuch'],
     ['anlage.json', 'Steckbrief, aktuelle Einstellungen, Heizkreise, Räume (ohne Zugangsdaten)'],
-    ['einstellungen_aenderungen.csv', 'Änderungen an Einstellungen mit altem und neuem Wert'],
+    ['einstellungen_aenderungen.csv', 'Änderungen an Einstellungen der Heizung und an den Soll-Temperaturen der Räume, mit altem und neuem Wert'],
     ['notizen.csv', 'Notizen mit Zeitstempel (z. B. „Auslegung 42 → 40“, „Kaminofen an“)'],
     ['tageswerte.csv', 'Kennzahlen je Tag'],
     ['verlauf.csv', `Anlage im Raster von ${step / 60} Minuten`],
     ['raeume.csv', 'Raumwerte im Langformat'],
     ['schaltprotokoll.csv', 'Schaltvorgänge mit abgeleiteter Ursache und Datengrundlage; auch Störungen und Start/Stopp der thermischen Desinfektion'],
     ['warmwasser.csv', 'Warmwasserladungen'],
+    ['meldungen.csv', 'Meldungen der App (Störungen, Heizstab, zu kalte Räume, Desinfektion, fehlende Daten)'],
     ...(kosten.length ? [['stromkosten.csv', 'Stromverbrauch der Wärmepumpe, Preis und Kosten je Tag']] : []),
   ];
 
@@ -462,7 +463,7 @@ async function writePackage(out, ctx, range, step) {
     '', '### tageswerte.csv', '',
     tbl(['Spalte', 'Bedeutung', 'Einheit'], dailyCols.map((c) => { const d = dailyDesc(c, roomsById, mapping); return [c, d[0], d[1]]; })),
     '', '### einstellungen_aenderungen.csv', '',
-    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Änderung (erkannt bei der Abfrage, entprellt über zwei Abfragen)'], ['schluessel', 'EMS-ESP-Schlüssel; `raum.<id>.soll` = Soll-Temperatur eines Raums (zählt, wenn sie 5 Minuten bei geschlossenem Fenster steht); `app.…` = Einstellung dieser App, ohne Einfluss auf die Heizung'],
+    tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Änderung (erkannt bei der Abfrage, entprellt über zwei Abfragen)'], ['schluessel', 'EMS-ESP-Schlüssel; `raum.<id>.soll` = Soll-Temperatur eines Raums (zählt, wenn sie 2 Minuten bei geschlossenem Fenster steht)'],
       ['bezeichnung', 'Bezeichnung'], ['alt', 'alter Wert'], ['neu', 'neuer Wert']]),
     '', '### notizen.csv', '', tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt, auf den sich die Notiz bezieht'], ['text', 'Notiz']]),
     '', '### schaltprotokoll.csv', '',
@@ -474,6 +475,7 @@ async function writePackage(out, ctx, range, step) {
       ['vorlauf_max_c', 'höchster Vorlauf während der Ladung', '°C'], ['waerme_kwh', 'Wärme (aus Leistung integriert, sonst Zähler)', 'kWh'],
       ['strom_kwh', 'Strom (aus Leistung integriert, sonst Zähler)', 'kWh'], ['arbeitszahl', 'Wärme / Strom', ''], ['heizstab_min', 'Minuten mit Heizstab', 'min'],
       ['starts', 'Starts des Erzeugers während der Ladung', 'Anzahl'], ['aussen_c', 'Außentemperatur zu Beginn', '°C']]),
+    '', '### meldungen.csv', '', tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Meldung'], ['art', 'stoerung | heizstab | raum_kalt | desinfektion | daten'], ['meldung', 'Überschrift'], ['text', 'Einzelheiten (bei „daten“ leer)'], ['wichtig', '1 = wichtig']]),
     ...(kosten.length ? ['', '### stromkosten.csv', '',
       tbl(['Spalte', 'Bedeutung', 'Einheit'], [['datum', 'Kalendertag', ''], ['strom_kwh', 'Strom der Wärmepumpe (wie tageswerte.csv), ohne Haushaltsstrom', 'kWh'], ['preis_ct_kwh', 'Arbeitspreis', 'ct/kWh'], ['kosten_eur', 'Kosten ohne Grundgebühr', '€'],
         ['preisquelle', 'rechnung = eingetragener Rechnungspreis, tibber = Monatsabrechnung laut Tibber, mittel = Mittel der Stundenpreise des Monats, mittel_korrigiert = dieses Mittel mit der Abweichung früherer Rechnungen, stunde/viertelstunde = Verbrauch × Preis je Stunde, tagesmittel, fest', ''],
@@ -558,6 +560,9 @@ async function writePackage(out, ctx, range, step) {
   await zip.addFile('warmwasser.csv', csvLine(['start', 'ende', 'dauer_s', 'temp_vorher_c', 'temp_nachher_c', 'soll_c', 'vorlauf_max_c', 'waerme_kwh', 'strom_kwh', 'arbeitszahl', 'heizstab_min', 'starts', 'aussen_c'])
     + ctx.dhwLog().filter((e) => inRange(e.start)).map((e) => csvLine([isoLocal(e.start), isoLocal(e.end), e.dur, e.tStart, e.tEnd, e.set, e.maxFlow, e.heat, e.elec, e.cop, e.auxMin, e.starts, e.outdoor])).join(''));
 
+  // Verbindungsfehler können Adressen enthalten: Text der Art „daten“ weglassen
+  await zip.addFile('meldungen.csv', csvLine(['zeit', 'art', 'meldung', 'text', 'wichtig'])
+    + (ctx.notices ? ctx.notices() : []).filter((e) => inRange(e.ts)).map((e) => csvLine([isoLocal(e.ts), e.art, e.titel, e.art === 'daten' ? '' : e.text, !!e.wichtig])).join(''));
   if (kosten.length) await zip.addFile('stromkosten.csv', csvLine(['datum', 'strom_kwh', 'preis_ct_kwh', 'kosten_eur', 'preisquelle', 'vorlaeufig'])
     + kosten.map(([d, k]) => csvLine([d.datum, d.strom_kwh, k.ct, k.eur, k.quelle, !!k.vorlaeufig])).join(''));
 

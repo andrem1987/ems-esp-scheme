@@ -35,7 +35,6 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const { createTracker, disinfectingOf } = require('./events');
 const { createHistory, dayOf, dayStart, nextDay } = require('./history');
 const { createSettings } = require('./settings');
-const { appState } = require('./appstate');
 const { createRooms } = require('./rooms');
 const { createProfile } = require('./profile');
 const { createAnalysis, writePackage, describe, DAILY_VERSION } = require('./analysis');
@@ -606,7 +605,7 @@ function publicState() {
     ...state,
     dhwCurrent: dhwCurrentPublic(),
     eventsRev: events.rev(),
-    settingsRev: settings.rev(),
+    settingsRev: settings.uiRev(),
     noticeRev: notify.rev(),
     dhwLogRev: dhwLog.length ? `${dhwLog.length + dhwArchive.count()}:${dhwLog[dhwLog.length - 1].end}` : '0',
     title: cfg.title,
@@ -647,7 +646,6 @@ async function tick() {
     try { 
       settings.track(r.raw, globRe(mapping.settingsInclude), globRe(mapping.settingsExclude), state.ts);
       settings.trackRooms(roomList, state.ts);
-      settings.trackApp(rooms.broken() ? null : appState({ config: config.get(), profile: profile.getProfile(), rooms: { demo: rooms.isDemo(), rooms: rooms.rooms(), sources: rooms.publicConfig().sources } }), state.ts);
     } catch (e) { log('Einstellungs-Protokoll: ' + e.message); }
     try { history.record(historySample(values, circuits, r.raw, roomSnap), state.ts); } catch (e) { log('Verlauf: ' + e.message); }
     checkRules(r.raw, roomList);
@@ -757,7 +755,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/logs/settings') {
     const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit')) || 1000));
     const lab = (e) => ({ ...e, label: settingLabel(e) });
-    return sendJson(res, 200, { entries: settings.changes(limit).map(lab), total: settings.total(),
+    return sendJson(res, 200, { entries: settings.changes(limit).map(lab), pending: settings.pending(), total: settings.total(),
       baseline: settings.baseline() ? { ts: settings.baseline().ts, count: Object.keys(settings.baseline().values).length } : null,
       current: Object.entries(settings.current()).map(([key, value]) => ({ key, value, label: settingLabel(key) })) });
   }
@@ -855,7 +853,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="heizung-analyse_${range.fromDay}_${range.toDay}.zip"` });
     const ctx = { history, analysis, settings, profile, rooms, events, mapping, state, version: APP_VERSION, demo: cfg.demo,
-      emsInfo, settingLabel, dhwLog: dhwAll, tariff, config };
+      emsInfo, settingLabel, dhwLog: dhwAll, tariff, config, notices: () => notify.all() };
     writePackage(res, ctx, range, step).then(() => res.end()).catch((e) => { log('Analyse-Paket: ' + e.message); res.destroy(e); });
     return;
   }
@@ -910,6 +908,7 @@ server.listen(cfg.port, () => {
   log(`EMS-ESP Heizungs-Schema ${APP_VERSION} läuft auf Port ${cfg.port}`);
   log(cfg.demo ? `DEMO-Modus aktiv (${cfg.demoType === 'heatpump' ? 'Erdwärmepumpe' : 'Gaskessel'})`
     : `Quelle: ${baseUrl} – Geräte: ${cfg.devices.join(', ')} – Intervall ${cfg.interval / 1000}s`);
+  settings.importRooms(history.enabled ? history.listDays() : [], history.readDay, Object.fromEntries(rooms.rooms().filter((r) => r.setpoint).map((r) => [r.id, r.name || r.id])));
   db.start();
   tariff.start();
   if (history.enabled) setTimeout(() => hours.backfill().catch((e) => log('Stundenwerte: ' + e.message)), 15000);

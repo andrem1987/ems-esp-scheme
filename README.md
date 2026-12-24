@@ -190,7 +190,8 @@ Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minute
 |---|---|
 | `README.md` | Zweck, Zeitraum, App- und EMS-ESP-Version, Geräte, Dateiliste, **Datenwörterbuch** (jede Spalte mit Bedeutung, Einheit, Quellschlüssel, Aggregation), bekannte Lücken, Auswertungshinweise |
 | `anlage.json` | Steckbrief, aktuelle Einstellungen und Ausgangsstand, Heizkreise, Räume (ohne Zugangsdaten), Zuordnung der Werte |
-| `einstellungen_aenderungen.csv` | Einstellungsänderungen der Heizung, Soll-Temperaturen der Räume (`raum.<id>.soll`), Einstellungen der App (`app.…`, Zugangsdaten nur als „eingetragen“) |
+| `einstellungen_aenderungen.csv` | Einstellungsänderungen der Heizung, Soll-Temperaturen der Räume (`raum.<id>.soll`) |
+| `meldungen.csv` | Meldungen der App |
 | `notizen.csv` | Notizen |
 | `tageswerte.csv` | Kennzahlen je Tag |
 | `verlauf.csv` | Anlage im gewählten Raster (Mittel, Min, Max) |
