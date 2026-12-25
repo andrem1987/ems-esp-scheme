@@ -152,20 +152,8 @@ function actors(v, circuits, raw) {
 }
 
 /* ------------------------------------------------------------ Störungen */
-// Bekannte Codes (Buderus/Bosch EMS plus); unbekannte werden mit Hinweis auf das Servicehandbuch protokolliert
-const FAULTS = {
-  'A11/1000': 'Systemkonfiguration nicht abgeschlossen/bestätigt',
-  'A11/1010': 'Keine Kommunikation über den EMS-Bus',
-  'A01/5350': 'Störung in der Steuereinheit des Verdichters im Kältekreis',
-  'A11/3061': 'Keine Kommunikation mit dem Mischermodul Heizkreis 1', 'A11/3062': 'Keine Kommunikation mit dem Mischermodul Heizkreis 2',
-  'A11/3063': 'Keine Kommunikation mit dem Mischermodul Heizkreis 3', 'A11/3064': 'Keine Kommunikation mit dem Mischermodul Heizkreis 4',
-};
-const FAULT_HINT = {
-  'A11/3061': 'Busleitung und Adresse (Kodierschalter) am Mischermodul prüfen; kurzzeitig z. B. nach Spannungseinbruch oder Neustart',
-  'A11/1010': 'Busleitung prüfen; tritt auch nach längerem Stromausfall auf',
-};
-for (const k of ['A11/3062', 'A11/3063', 'A11/3064']) FAULT_HINT[k] = FAULT_HINT['A11/3061'];
-FAULT_HINT['A01/5350'] = 'die Wärmepumpe startet selbst neu; bleibt die Störung danach bestehen, Fachbetrieb oder Kundendienst informieren';
+// Bedeutung der Codes: fehlercodes.js; unbekannte werden mit Hinweis auf das Servicehandbuch protokolliert
+const { lookup } = require('./fehlercodes');
 const DEVICE_NAME = { thermostat: 'Bedieneinheit', boiler: 'Wärmeerzeuger', mixer: 'Mischermodul', solar: 'Solarmodul', heatpump: 'Wärmepumpe' };
 
 /** „A11(3061) 17.12.2026 05:52-17.12.2026 05:59“ → { code, sub, from, to } */
@@ -177,17 +165,25 @@ function parseFault(s) {
   return { raw: t, code: m[1].toUpperCase(), sub: m[2], from: times[0] || null, to: times[1] || null };
 }
 const deDate = (s) => { const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : null; };
-function faultReason(p, device) {
-  const key = `${p.code}/${p.sub}`;
-  const what = FAULTS[key] || 'Bedeutung siehe Servicehandbuch bzw. Anleitung des Geräts';
+/** Zeitraum der Störung als Text */
+function faultWhen(p) {
   const a = deDate(p.from), b = deDate(p.to);
-  let when = '';
   if (p.from && p.to && a && b) {
     const mins = Math.round((b - a) / 60000);
-    when = p.from === p.to ? ` · am ${p.from}` : ` · aktiv von ${p.from} bis ${p.to}${mins >= 0 ? ` (${mins} min), inzwischen behoben` : ''}`;
-  } else if (p.from) when = ` · seit ${p.from}`;
-  const hint = FAULT_HINT[key] ? ` – ${FAULT_HINT[key]}` : '';
-  return `${DEVICE_NAME[device] || device} meldet ${p.code}${p.sub ? ` (${p.sub})` : ''}: ${what}${when}${hint}`;
+    return p.from === p.to ? `am ${p.from}, unter 1 Minute` : `aktiv von ${p.from} bis ${p.to}${mins >= 0 ? ` (${mins} min), inzwischen behoben` : ''}`;
+  }
+  return p.from ? `seit ${p.from}` : '';
+}
+function faultReason(p, device) {
+  const c = lookup(p.code, p.sub), when = faultWhen(p);
+  return `${DEVICE_NAME[device] || device} meldet ${p.code}${p.sub ? ` (${p.sub})` : ''}: ${c ? c.bedeutung : 'Bedeutung siehe Servicehandbuch bzw. Anleitung des Geräts'}${when ? ` · ${when}` : ''}`
+    + (c ? `${c.stufe ? ` – ${c.stufe}` : ''}${c.selbst ? ` – Selbst prüfen: ${c.selbst}` : ''}${c.fach ? ` – Fachbetrieb: ${c.fach}` : ''}` : '');
+}
+/** Störungseinträge immer mit den aktuellen Texten ausgeben, auch ältere (die Datei bleibt unverändert) */
+function withFault(e) {
+  if (e.group !== 'fault' || !e.value) return e;
+  const p = parseFault(e.value), device = String(e.id).replace(/^fault\./, ''), c = lookup(p.code, p.sub);
+  return { ...e, reason: faultReason(p, device), ...(c ? { fault: { ...c, zeitraum: faultWhen(p) } } : {}) };
 }
 
 /* ------------------------------------------------------------- Ursachen */
@@ -360,15 +356,15 @@ function createTracker({ file, max, onAdd, log, fs, path }) {
   }
   return {
     track,
-    list: (limit) => entries.slice(-limit).reverse(),
-    all: () => archive.all(entries),                    // einschließlich Archiv
+    list: (limit) => entries.slice(-limit).reverse().map(withFault),
+    all: () => archive.all(entries).map(withFault),                    // einschließlich Archiv
     total: () => entries.length + archive.count(),
     rev: () => (entries.length ? `${entries.length + archive.count()}:${entries[entries.length - 1].ts}` : '0'),
     clear: () => { entries = []; archive.clear(); save(); },
     csv: () => {
       const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
       return '\ufeff' + ['Zeit;Komponente;Aktion;Ursache (abgeleitet);Datengrundlage',
-        ...archive.all(entries).map((e) => [new Date(e.ts).toISOString(), q(e.name), q(e.action), q(e.reason),
+        ...archive.all(entries).map(withFault).map((e) => [new Date(e.ts).toISOString(), q(e.name), q(e.action), q(e.reason),
           q((e.basis || []).map((b) => `${b.l}: ${b.v}`).join(' | '))].join(';'))].join('\r\n');
     },
   };

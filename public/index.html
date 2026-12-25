@@ -370,6 +370,7 @@ body[data-view=log] .logwrap{max-height:none}
 .evtable td.wrap{white-space:normal;text-align:left;min-width:260px;line-height:1.4}
 .evtable th.l,.evtable td.l{text-align:left}
 .evact{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border)}
+.evact.hin{color:var(--warn);border-color:var(--chip-b)}
 .evact.err{color:var(--err);border-color:rgba(239,68,68,.4)}
 .evact.on{color:#22c55e;border-color:rgba(34,197,94,.35)}.evact.off{color:var(--muted)}
 .evlist{border-top:1px solid var(--border)}
@@ -2035,7 +2036,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.2.4';
+const UI_VERSION = '2.3.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3654,8 +3655,8 @@ function renderEvents() {
   const foc = document.activeElement && document.activeElement.closest('#evBody .evrow'), fk = foc && foc.dataset.k;
   $('evBody').innerHTML = pageSlice(key, list).map((e) => { const k = `${e.ts}|${e.id || e.name}|${e.action}`;
     return `<details class="evrow" data-k="${esc(k)}"${all !== evTog.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="t num">${tFmt.format(e.ts)}</span><span class="n">${esc(e.name)}</span>`
-    + `<span class="evact ${e.group === 'fault' ? 'err' : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></summary>`
-    + `<div class="evmore"><div class="evl">Ursache (abgeleitet)</div><div>${esc(e.reason)}</div>`
+    + `<span class="evact ${e.group === 'fault' ? (e.fault && e.fault.art !== 'alarm' ? 'hin' : 'err') : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></summary>`
+    + `<div class="evmore">${e.fault ? [['Bedeutung', e.fault.bedeutung + (e.fault.zeitraum ? ` (${e.fault.zeitraum})` : '')], ['Wie ernst ist das?', e.fault.stufe], ['Das kannst du tun', e.fault.selbst], ['Für den Fachbetrieb', e.fault.fach], ['Quelle', e.fault.quelle]].filter((x) => x[1]).map(([l, t]) => `<div class="evl">${l}</div><div>${esc(t)}</div>`).join('') : `<div class="evl">Ursache (abgeleitet)</div><div>${esc(e.reason)}</div>`}`
     + ((e.basis || []).length ? `<div class="evl">Datengrundlage zum Schaltzeitpunkt</div><div class="evbasis">${e.basis.map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div>` : '') + '</div></details>'; }).join('');
   if (fk) { const n = [...$('evBody').children].find((x) => x.dataset.k === fk); if (n) n.querySelector('summary').focus({ preventScroll: true }); }
   renderPager('evPager', key, list.length, renderEvents);
