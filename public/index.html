@@ -153,7 +153,7 @@ body[data-view=log] .logwrap{max-height:none}
 .hbpar .fld span{text-align:left}
 .coldtxt{color:#3b82f6}.oktxt{color:var(--ok)}
 .fccard{padding:14px 18px}
-.fcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:10px}
+.fcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;margin-top:10px}
 .fctile{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--panel-2);display:flex;flex-direction:column;gap:9px;min-width:0}
 .fchead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .fchead b{font-size:14.5px}
@@ -231,6 +231,14 @@ body[data-view=log] .logwrap{max-height:none}
 .thsrc th{text-align:left;font-weight:500;color:var(--muted);padding:3px 4px;border-bottom:1px solid var(--border)}
 .thsrc td{padding:3px 4px;border-bottom:1px solid var(--border);vertical-align:top}
 .thsrc td{font-family:inherit}.thsrc td:first-child{white-space:nowrap;word-break:normal;font-family:inherit;color:var(--muted)}.thsrc td.src{overflow-wrap:anywhere}
+@media (max-width:900px){
+  .thsrc,.thsrc tbody{display:block}.thsrc thead{display:none}
+  .thsrc tr{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:1px 8px;padding:5px 0;border-bottom:1px solid var(--border)}
+  .thsrc td,.thsrc td:first-child{border:0;padding:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .thsrc td:nth-child(1){grid-area:1/1}.thsrc td:nth-child(2){grid-area:1/2}.thsrc td:nth-child(2)[colspan]{grid-area:1/2/auto/4}
+  .thsrc td:nth-child(3){grid-area:2/2}.thsrc td:nth-child(3)::before{content:"Rohwert: "}
+  .thsrc td:nth-child(4){grid-area:1/3;text-align:right;white-space:nowrap}.thsrc td:nth-child(5){grid-area:2/3;text-align:right;white-space:nowrap}
+}
 .thdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
 .thdot.ok{background:var(--ok)}.thdot.warn{background:var(--warn)}.thdot.bad{background:var(--err)}
 @media (max-width:760px){.ancharts{grid-template-columns:1fr}.annote{grid-template-columns:1fr}.anform .fld{grid-template-columns:110px 1fr}}
@@ -293,11 +301,16 @@ body[data-view=log] .logwrap{max-height:none}
   .hbrow>summary{flex-wrap:nowrap;align-items:flex-start}
   #anHbBody .sub,#anRoomBody .sub{display:block!important}
   .rmcard>summary{flex-wrap:wrap}.rmlive{width:100%;padding-left:28px;text-align:left;gap:20px}
+  .vgt{font-size:13px}.vgt td{padding:7px 3px}.vgt th{padding:4px 3px}.vgt td:first-child{padding-left:0;overflow-wrap:break-word}.vgt td:last-child,.vgt th:last-child{padding-right:0}.vgt .vgdelta{min-width:0}.vgt .vgu{display:block;font-size:11.5px;font-weight:400;color:var(--muted);line-height:1.2}
   .hbpar .fld{width:100%}.hbpar select.inp,.hbpar input.inp{min-width:0;width:100%}
   .foldable>.loghead h3{flex:1 1 calc(100% - 40px);min-width:0}.foldable>.loghead .spacer{display:none}
   .rmform,.rmform.src{grid-template-columns:repeat(2,minmax(0,1fr))}.rmform.src .vf:last-child,.rmform:not(.src) .vf:last-child{grid-column:1/-1}
   #noCh .rmform.src .vf:last-child:not(:only-child){grid-column:auto}
   .flhead{flex-wrap:wrap}.flhead .sub{margin-left:0;text-align:left}
+}
+@media (max-width:380px){
+  .vgt,.vgt thead,.vgt tbody{display:block}.vgt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border);padding:5px 0}
+  .vgt td,.vgt th{border:0;padding:1px 0}.vgt td:first-child{grid-column:1/-1}.vgt th:first-child{display:none}.vgt .vgu{display:inline}
 }
 /* Diagramme */
 :root{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}
@@ -383,7 +396,7 @@ body[data-view=log] .logwrap{max-height:none}
 .evmore{padding:0 6px 12px 32px;line-height:1.45}
 .evl{font-size:12px;color:var(--muted);margin:6px 0 3px}.evmore .evl:first-child{margin-top:0}
 .evbasis{display:flex;flex-wrap:wrap;gap:4px 6px}
-.evbasis span{font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;padding:1px 7px;white-space:nowrap}
+.evbasis span{font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;padding:1px 7px;overflow-wrap:anywhere;min-width:0}
 .evbasis b{font-weight:500;color:var(--muted)}
 .evnote{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 @media (max-width:760px){
@@ -2036,7 +2049,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.3.0';
+const UI_VERSION = '2.3.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -4597,7 +4610,7 @@ function vgRender() {
     const key = A && B && e.art !== 'raum' ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je K']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
     const rows = A && B ? (e.art === 'ww' ? VGW : VGR).filter(([k]) => A[k] != null || B[k] != null).map(([k, l, u, dec, dir]) => {
       const x = A[k] != null && B[k] != null ? B[k] - A[k] : null, z = x != null && Math.abs(x) < 0.5 / 10 ** dec, cls = !dir || x == null || z ? '' : Math.sign(x) === dir ? 'good' : 'bad';
-      return `<tr><td>${l}</td><td>${nf(A[k], dec)}</td><td>${nf(B[k], dec)}</td><td><span class="vgdelta ${cls}">${x == null ? '–' : z ? '±0' : (x > 0 ? '+' : '−') + fmt(Math.abs(x), dec)}</span> ${u}</td></tr>`; }).join('') : '';
+      return `<tr><td>${l}</td><td>${nf(A[k], dec)}</td><td>${nf(B[k], dec)}</td><td><span class="vgdelta ${cls}">${x == null ? '–' : z ? '±0' : (x > 0 ? '+' : '−') + fmt(Math.abs(x), dec)}</span> <span class="vgu">${u}</span></td></tr>`; }).join('') : '';
     return `<details class="rmcard vgc" data-ts="${e.ts}"${open.has(String(e.ts)) || (!open.size && !i && A) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(e.aenderungen.map((c) => c.label).join(', '))}">${esc(e.aenderungen[0].label.replace(/^HC\d+ · Heizkurve: /, ''))}</b><span class="vgv">${esc(e.aenderungen[0].alt)} → ${esc(e.aenderungen[0].neu)}</span></span><span class="sub">${dFmt.format(e.ts)}${e.aenderungen.length > 1 ? ` · und ${e.aenderungen.length - 1} weitere` : ''}${e.laeuft ? ' · Messung läuft noch' : ''}</span></span>`
       + `<span class="rmlive num">${pct != null ? `<span><b class="${Math.abs(pct) < 1 ? '' : pct < 0 ? 'oktxt' : 'warmtxt'}">${pct > 0 ? '+' : ''}${fmt(pct, 0)} %</b>${key[1]}</span>` : ''}${A && B && A.raum && B.raum && e.art !== 'ww' ? `<span><b>${B.raum - A.raum >= 0 ? '+' : ''}${fmt(B.raum - A.raum, 1)} K</b>Raum</span>` : ''}</span></summary>`
       + `<div class="rmbody">${e.aenderungen.length > 1 ? `<p class="evnote">${e.aenderungen.map((c) => `${esc(c.label)}: ${esc(c.alt)} → ${esc(c.neu)}`).join('<br>')}</p>` : ''}`
