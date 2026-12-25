@@ -372,11 +372,21 @@ body[data-view=log] .logwrap{max-height:none}
 .evact{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border)}
 .evact.err{color:var(--err);border-color:rgba(239,68,68,.4)}
 .evact.on{color:#22c55e;border-color:rgba(34,197,94,.35)}.evact.off{color:var(--muted)}
+.evlist{border-top:1px solid var(--border)}
+.evrow{border-bottom:1px solid var(--border);font-size:13.5px}
+.evrow>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:14px 118px minmax(0,230px) auto;justify-content:start;align-items:center;gap:0 12px;padding:8px 6px}
+.evrow>summary::-webkit-details-marker{display:none}
+.evrow>summary:hover{background:var(--panel-2)}
+.evrow .chev{display:flex;color:var(--muted);transition:transform .18s;transform:rotate(-90deg)}.evrow[open] .chev{transform:none}
+.evrow .t{color:var(--muted);font-size:12.5px;white-space:nowrap}.evrow .n{font-weight:600;overflow-wrap:anywhere}.evrow .evact{justify-self:start}
+.evmore{padding:0 6px 12px 32px;line-height:1.45}
+.evl{font-size:12px;color:var(--muted);margin:6px 0 3px}.evmore .evl:first-child{margin-top:0}
 .evbasis{display:flex;flex-wrap:wrap;gap:4px 6px}
 .evbasis span{font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;padding:1px 7px;white-space:nowrap}
 .evbasis b{font-weight:500;color:var(--muted)}
 .evnote{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 @media (max-width:760px){
+  .evrow>summary{grid-template-columns:14px minmax(0,1fr) auto;justify-content:stretch;gap:0 8px;padding:6px 0}.evrow .chev,.evrow .evact{grid-row:1/3}.evrow .evact{grid-column:3}.evrow .n{grid-area:1/2;line-height:1.3}.evrow .t{grid-area:2/2;font-size:12px;line-height:1.3}.evmore{padding:0 0 12px 22px}
   .evtable thead{display:none}
   .evtable,.evtable tbody,.evtable tr,.evtable td{display:block;width:auto}
   .evtable tr{padding:10px 0;border-bottom:1px solid var(--border)}
@@ -737,14 +747,13 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <h3>Schaltprotokoll</h3>
       <span class="sub" id="evInfo"></span>
       <span class="spacer"></span>
+      <button class="iconbtn" id="evAll" type="button" hidden>Alle ausklappen</button>
       <a class="iconbtn" id="evCsv" href="api/logs/events.csv" download>CSV</a>
       <button class="iconbtn danger" id="evClear" type="button">Leeren</button>
     </div>
-    <p class="evnote">Jeder Schaltvorgang mit der Ursache, die sich aus den Messwerten ableiten lässt, und den Werten zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung – die Ursache ist eine Auswertung dieser Daten.</p>
+    <p class="evnote">Ein Klick auf einen Eintrag zeigt die Ursache und die Messwerte zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung, die Ursache ist aus den Messwerten abgeleitet.</p>
     <div class="evfilter" id="evFilter"></div>
-    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
-      <th>Zeit</th><th class="l">Komponente</th><th class="l">Aktion</th><th class="l">Ursache (abgeleitet)</th><th class="l">Datengrundlage zum Schaltzeitpunkt</th>
-    </tr></thead><tbody id="evBody"></tbody></table></div>
+    <div class="evlist" id="evBody"></div>
     <div class="pager" id="evPager"></div>
     <div class="sub" id="evEmpty" style="padding:8px 2px"></div>
   </section>
@@ -2026,7 +2035,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.2.3';
+const UI_VERSION = '2.2.4';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3630,6 +3639,7 @@ async function loadDhwLog() {
 }
 /* ---------------------------------------------------------------- Schaltprotokoll */
 let evEntries = [], evRev = null, evFilter = 'all';
+const evTog = new Set();   // Einträge, die von „alle auf/zu“ abweichen
 const EV_GROUPS = [['all', 'Alle'], ['gen', 'Kompressor / Brenner'], ['aux', 'Heizstab'], ['pump', 'Pumpen'], ['valve', 'Ventile / Mischer'], ['mode', 'Betriebsart'], ['fault', 'Störungen']];
 const tFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function renderEvents() {
@@ -3639,9 +3649,15 @@ function renderEvents() {
   }).join('');
   const list = evFilter === 'all' ? evEntries : evEntries.filter((e) => e.group === evFilter);
   const key = 'ev:' + evFilter;
-  $('evBody').innerHTML = pageSlice(key, list).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.name)}</td>`
-    + `<td class="l"><span class="evact ${e.group === 'fault' ? 'err' : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></td><td class="wrap">${esc(e.reason)}</td>`
-    + `<td class="wrap"><div class="evbasis">${(e.basis || []).map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div></td></tr>`).join('');
+  const all = UI['view.evOffen'] === true;
+  $('evAll').hidden = !list.length; $('evAll').textContent = all ? 'Alle einklappen' : 'Alle ausklappen';
+  const foc = document.activeElement && document.activeElement.closest('#evBody .evrow'), fk = foc && foc.dataset.k;
+  $('evBody').innerHTML = pageSlice(key, list).map((e) => { const k = `${e.ts}|${e.id || e.name}|${e.action}`;
+    return `<details class="evrow" data-k="${esc(k)}"${all !== evTog.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="t num">${tFmt.format(e.ts)}</span><span class="n">${esc(e.name)}</span>`
+    + `<span class="evact ${e.group === 'fault' ? 'err' : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></summary>`
+    + `<div class="evmore"><div class="evl">Ursache (abgeleitet)</div><div>${esc(e.reason)}</div>`
+    + ((e.basis || []).length ? `<div class="evl">Datengrundlage zum Schaltzeitpunkt</div><div class="evbasis">${e.basis.map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div>` : '') + '</div></details>'; }).join('');
+  if (fk) { const n = [...$('evBody').children].find((x) => x.dataset.k === fk); if (n) n.querySelector('summary').focus({ preventScroll: true }); }
   renderPager('evPager', key, list.length, renderEvents);
   $('evInfo').textContent = evEntries.length ? `· ${evEntries.length} Einträge` : '';
   $('evEmpty').textContent = evEntries.length ? (list.length ? '' : 'Keine Einträge in dieser Kategorie.')
@@ -3649,6 +3665,11 @@ function renderEvents() {
       : 'Noch keine Schaltvorgänge erfasst. Einträge erscheinen, sobald eine Pumpe, ein Ventil oder der Verdichter schaltet.');
 }
 $('evFilter').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { evFilter = b.dataset.g; renderEvents(); } });
+$('evBody').addEventListener('click', (ev) => {
+  const m = ev.target.closest('.evrow > summary'); if (!m) return;
+  const k = m.parentElement.dataset.k; if (evTog.has(k)) evTog.delete(k); else evTog.add(k);
+});
+$('evAll').addEventListener('click', () => { evTog.clear(); uiSet('view.evOffen', UI['view.evOffen'] === true ? null : true); renderEvents(); });
 async function loadEvents() {
   if (dhwLocal) return renderEvents();
   try {

@@ -151,7 +151,7 @@ Gespeichert wird in `config/logs/dhw.json` (die neuesten 3000 Einträge, `DHW_LO
 
 ## Schaltprotokoll
 
-Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Zu jedem Eintrag gehören:
+Unter *Protokoll* steht zusätzlich das Schaltprotokoll. Es erfasst jeden Schaltvorgang von Kompressor bzw. Brenner, Heizstab (mit Stufe), Heizungs-, Sole-, Zirkulations-, Solar- und Heizkreispumpen, Umschaltventil Warmwasser, Mischern sowie Wechsel der Betriebsart. Die Liste zeigt je Eintrag Zeit, Komponente und Aktion; ein Klick klappt Ursache und Datengrundlage aus, *Alle ausklappen* öffnet alle Einträge (die Wahl merkt sich der Server). Zu jedem Eintrag gehören:
 
 - **Ursache (abgeleitet)** – z. B. *„Warmwasserbereitung: Speicher 44,0 °C liegt 6,0 K unter dem Warmwasser-Soll 50,0 °C“* oder *„Heizanforderung: Vorlauf 32,4 °C unter Vorlauf-Soll 34,0 °C; Heizkreis 1: Raum 20,8 °C unter Soll 21,0 °C“*
 - **Datengrundlage** – die Messwerte zum Schaltzeitpunkt, auf denen die Ableitung beruht (Temperaturen, Sollwerte, Betriebsart, Leistung, Raumwerte …)
