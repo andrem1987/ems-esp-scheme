@@ -265,22 +265,22 @@ Meldet EMS-ESP über `boiler.dhw.disinfecting`, dass gerade desinfiziert wird, s
 
 Protokolle und Tageswerte sind in Seiten aufgeteilt, die Anzahl der Einträge pro Seite (10 bis 250) ist je Liste wählbar. Alle Karten außer Schema und Protokollen lassen sich über den Pfeil oder die Überschrift einklappen. Seitengröße, eingeklappte Karten und die Berechnungsgrundlage des Abgleichs merkt sich der Server in `config/ui.json` und in der Tabelle `oberflaeche` der Datenbank. Sie gelten damit auf allen Geräten.
 
-### Hydraulischer Abgleich – Richtwerte (Reiter „Räume“)
+### Hydraulischer Abgleich (Reiter „Räume“)
 
 Die Karte berechnet je Raum den Soll-Durchfluss: `Durchfluss [l/h] = Raumheizlast [W] ÷ (1,163 × Spreizung [K])`.
 
-- **Gebäudeheizlast** – wählbar: aus dem Steckbrief, aus den Messdaten (Wärme fürs Heizen je Tag über der Außentemperatur, linear bis zur Norm-Außentemperatur; ab 5 vollständigen Heiztagen mit mind. 3 K Temperaturspanne) oder geschätzt über Dämmstand × Wohnfläche.
+- **Wärmebedarf des Hauses (Gebäudeheizlast)** – wählbar: aus dem Steckbrief, aus den Messdaten (Wärme fürs Heizen je Tag über der Außentemperatur, linear bis zur Norm-Außentemperatur; ab 5 vollständigen Heiztagen mit mind. 3 K Temperaturspanne) oder geschätzt über Dämmstand × Wohnfläche.
 - **Raumheizlast** – eigener Wert (z. B. aus einer Heizlastberechnung) oder anteilig nach Fläche, korrigiert um die Norm-Innentemperatur (Standard 20 °C, Bad 24 °C).
-- **Spreizung** – je Heizkreis einstellbar; Vorgabe 5 K bei Fußbodenheizung, sonst 7 K (Wärmepumpe) bzw. 15 K (Kessel).
+- **Abkühlung des Wassers (Spreizung)** – je Heizkreis einstellbar; Vorgabe 5 K bei Fußbodenheizung, sonst 7 K (Wärmepumpe) bzw. 15 K (Kessel).
 - **Norm-Außentemperatur** – aus `thermostat.minexttemp`, sonst −12 °C.
-- **Kreise** – Anzahl der Heizkreise (Schleifen) im Raum; der Durchfluss wird dann je Kreis angezeigt.
-- **Bewertung** – aus den gemessenen Raumtemperaturen und Ventilöffnungen im gewählten Zeitraum (über-/unterversorgt).
+- **Kreise** – Anzahl der Heizkreise (Schleifen) im Raum; angezeigt wird dann der Wert je Kreis, so wie er am Verteiler einzustellen ist.
+- **Empfehlung** – aus Raumtemperatur und Ventilöffnung der letzten 48 Stunden. Führungsräume werden mit der Zieltemperatur aus dem Heizkurven-Assistenten verglichen (±0,2 K), alle anderen mit dem Soll des Thermostats (±0,5 K). „Mehr Durchfluss“ nur bei weit offenem Ventil (ab 70 %), „Weniger Durchfluss“ nur, wenn das Ventil mindestens 40 % offen ist; sonst liegt die Ursache nicht am Durchfluss.
 
 Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Felder `heizlast_w`, `norm_innen_c` und `kreise` in `config/rooms.json` gespeichert. Die übrigen Parameter merkt sich der Server (`config/ui.json`). Das Ergebnis ist ein Richtwert und ersetzt keine Heizlastberechnung nach DIN EN 12831.
 
 ### Räume ohne eigenen Thermostat
 
-Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Karte „Räume“ unter **Ventil gesteuert über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Kachel, mit eigenem Durchfluss und der Summe je Thermostat. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
+Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Karte „Räume“ unter **Ventil gesteuert über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Zeile mit eigenem Durchfluss. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
 
 ### Thermostate im Reiter „Räume“
 
