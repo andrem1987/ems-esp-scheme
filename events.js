@@ -19,7 +19,7 @@ const actName = (a) => (a == null || a === '' ? null : ACT[String(a).toLowerCase
 const LABEL = {
   outdoorTemp: ['Außen', '°C'], flowTemp: ['Vorlauf', '°C'], flowSet: ['Vorlauf-Soll', '°C'], returnTemp: ['Rücklauf', '°C'],
   dhwTemp: ['Speicher', '°C'], dhwSet: ['Warmwasser-Soll', '°C'], tankBottomTemp: ['Speicher unten', '°C'],
-  collectorTemp: ['Kollektor', '°C'], hpActivity: ['Betriebsart', ''], hpCompSpeed: ['Verdichter', '%'],
+  collectorTemp: ['Kollektor', '°C'], hpActivity: ['Betriebsart', ''], hpCompSpeed: ['Kompressor', '%'],
   brineIn: ['Sole ein', '°C'], brineOut: ['Sole aus', '°C'], hpPower: ['Wärmeleistung', 'kW'], hpElecPower: ['el. Leistung', 'W'],
   hpCircSpeed: ['Heizungspumpe', '%'], pumpMod: ['Heizungspumpe', '%'], brinePumpSpeed: ['Solepumpe', '%'],
   boilerTemp: ['Kesseltemperatur', '°C'], burnerPower: ['Brennerleistung', '%'], solarPumpMod: ['Solarpumpe', '%'],

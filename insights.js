@@ -79,9 +79,9 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
     if (neu < K.fuss + 5) neu = Math.max(K.fuss + 5, Math.min(neu, K.auslegung));
     if (K.max && neu > K.max) { neu = Math.min(K.max, Math.max(neu, K.auslegung)); }
     out.vorschlag = { auslegung: neu, aenderung: neu - K.auslegung, gesamt: r1(voll), vorlauf_aenderung: r1((neu - K.auslegung) * f), faktor: r2(faktor), grund, schluessel: p + 'designtemp' };
-    if (Math.abs(voll) > 3.5) out.hinweise.push(`Rechnerisch wären es ${de(Math.abs(voll))} K. In Schritten von höchstens 3 K vorgehen und jeweils zwei bis drei Tage warten.`);
+    if (Math.abs(voll) > 3.5) out.hinweise.push(`Rechnerisch wären es ${de(Math.abs(voll))} °C. In Schritten von höchstens 3 °C vorgehen und jeweils zwei bis drei Tage warten.`);
     if (!out.messung.sicher) out.hinweise.push(`Erst ${de(tage)} ${de(tage) === '1' ? 'Tag' : 'Tage'} seit der letzten Änderung ausgewertet, der Vorschlag ist noch unsicher. Besser wird er ab zwei vollen Tagen.`);
-    if (VLi != null && VLs != null && VLi - VLs > 1.2) out.hinweise.push(`Der Vorlauf liegt im Betrieb ${de(VLi - VLs)} K über dem Soll. Der Verdichter läuft dann schon auf kleinster Stufe; eine niedrigere Kurve verkürzt vor allem die Laufzeiten, statt den Vorlauf zu senken.`);
+    if (VLi != null && VLs != null && VLi - VLs > 1.2) out.hinweise.push(`Der Vorlauf liegt im Betrieb ${de(VLi - VLs)} °C über dem Soll. Der Kompressor läuft dann schon auf kleinster Stufe; eine niedrigere Kurve verkürzt vor allem die Laufzeiten, statt den Vorlauf zu senken.`);
     if (zu === false && ventil != null && Ti < ziel.min && VLi != null && VLs != null && VLi < VLs - 2) out.hinweise.push('Der Vorlauf erreicht das Soll nicht. Vor einer Änderung der Kurve prüfen, ob Mischer, Pumpe oder Verdichterleistung begrenzen.');
     const other = rooms().filter((x) => x.temp && !lead.includes(x));
     for (const x of other) {
@@ -95,7 +95,7 @@ function createInsights({ hours, settings, rooms, config, settingLabel }) {
       if (b > 0.06) out.hinweise.push('Bei Kälte wird es kühler als bei mildem Wetter: Die Kurve ist zu flach. Auslegungstemperatur erhöhen und Fußpunkt etwas senken.');
       if (b < -0.06) out.hinweise.push('Bei Kälte wird es wärmer als bei mildem Wetter: Die Kurve ist zu steil. Auslegungstemperatur senken und Fußpunkt etwas anheben.');
     } else out.hinweise.push(`Geprüft nur zwischen ${de(Math.min(...xs))} und ${de(Math.max(...xs))} °C außen. Ob die Steigung stimmt, zeigt erst ein größerer Temperaturbereich.`);
-    if (K.offset) out.hinweise.push(`Parallelverschiebung ${de(K.offset)} K ist eingestellt und in der gezeichneten Kurve nicht enthalten.`);
+    if (K.offset) out.hinweise.push(`Parallelverschiebung ${de(K.offset)} °C ist eingestellt und in der gezeichneten Kurve nicht enthalten.`);
     return out;
   }
 

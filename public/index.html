@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f17">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23888%22 stroke-width=%222%22%3E%3Cpath d=%22M12 3c1 3.5-3 5-3 8.5a3 3 0 0 0 6 0c0-1-.4-1.9-1-2.6 2.3.9 4 3 4 5.6a6 6 0 0 1-12 0C6 9.5 11 8 12 3z%22/%3E%3C/svg%3E">
 <title>Heizungsanlage</title>
@@ -73,6 +73,7 @@ body.editing #svg.zoomed{cursor:default}
 #svg.panning,#svg.panready{cursor:grabbing!important}
 #svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:6px 12px;font-size:12.5px;color:var(--muted)}
+.schemafoot{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;padding:4px 8px 6px}.legbox{flex:1 1 300px;min-width:0}.legbox>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 4px}
 .scale{display:flex;align-items:center;gap:8px}
 .scale span.sb{display:block;width:140px;height:6px;border-radius:99px}
 .leg{display:inline-flex;align-items:center;gap:7px}
@@ -82,14 +83,14 @@ body.editing #svg.zoomed{cursor:default}
 .dotpump{width:12px;height:12px;border-radius:50%;border:2px solid var(--text)}
 .pill-btn{font-size:12.5px;font-weight:600;color:var(--text);background:var(--panel-2);border:1px solid var(--border);border-radius:99px;padding:5px 12px;cursor:pointer}
 .zoombtn{display:none;margin-left:auto}
-.details{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.details{columns:290px;column-gap:16px}.details>.panel{break-inside:avoid;margin:0 0 16px}
 .panel{padding:16px 18px}
 .panel h3{margin:0 0 10px;font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .panel h3 .tag{margin-left:auto;text-transform:none;letter-spacing:0;white-space:nowrap}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid var(--border);font-size:14.5px}
 .row:first-of-type{border-top:0}
 .row .k{color:var(--muted)}
-.row .x{font-weight:600;text-align:right}
+.row .x{font-weight:600;text-align:right;white-space:nowrap}
 .tag{display:inline-block;font-size:12px;font-weight:650;padding:2px 9px;border-radius:99px;background:var(--panel-2);color:var(--muted);border:1px solid var(--border)}
 .tag.on{color:var(--text);border-color:color-mix(in srgb,var(--text) 30%,transparent)}
 details.raw{padding:12px 18px}
@@ -118,11 +119,6 @@ body[data-view=log] .logwrap{max-height:none}
 .iconbtn.primary{background:var(--text);color:var(--bg);border-color:var(--text);text-decoration:none;height:34px}
 .logsum .warn{color:var(--warn)}
 .ancharts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
-.ancharts svg{width:100%;height:auto;display:block}
-.ancharts .ax{stroke:var(--border);stroke-width:1}
-.ancharts .tk{fill:var(--muted);font-size:10px}
-.ancharts .pt{fill:var(--sel);opacity:.85}
-.ancharts .pt2{fill:var(--warn);opacity:.85}
 .annote{display:grid;grid-template-columns:200px 1fr auto;gap:8px;margin:10px 0}
 .annote .inp{padding:6px 9px;font-size:13px}
 .nrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}
@@ -183,6 +179,7 @@ body[data-view=log] .logwrap{max-height:none}
 .fcrules .rk.on{background:rgba(59,130,246,.15);color:#3b82f6}.fcrules .rk.off{background:rgba(249,115,22,.15);color:#f97316}
 .fcrules .src{display:inline-block;margin-left:4px;font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 5px}
 .fcrules .src.warn{color:var(--warn);border-color:var(--warn)}
+.fcmore>summary{cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:550}.fcmore>summary:hover{color:var(--text)}.fcmore .fcrules{margin:8px 0}
 .fcnote{font-size:12px;color:var(--muted)}
 .fcleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:6px}
 .fcleg i{display:inline-block;width:18px;height:8px;border-radius:3px;margin-right:5px;vertical-align:middle}
@@ -208,6 +205,7 @@ body[data-view=log] .logwrap{max-height:none}
 .thnow{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap}
 .thnow .big{font-size:24px;font-weight:700;line-height:1}
 .thnow .sub{display:block!important}
+.rmlist.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));align-items:start}.throw .thnow .big{font-size:21px}.throw .thdev:not(.warm):not(.cold):not(.ok){color:var(--muted);background:var(--border)}
 .thdev{font-size:12px;font-weight:650;padding:1px 7px;border-radius:999px;margin-top:3px}
 .thdev.warm{color:#f97316;background:rgba(249,115,22,.12)}.thdev.cold{color:#3b82f6;background:rgba(59,130,246,.12)}.thdev.ok{color:var(--ok);background:rgba(34,197,94,.12)}
 .warmtxt{color:#f97316}
@@ -266,6 +264,7 @@ body[data-view=log] .logwrap{max-height:none}
 .soft>summary:hover{color:var(--text)}
 .soft>summary .sub{font-weight:400;margin-left:6px}
 .soft>.in{padding:2px 13px 12px}
+.covs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:4px 24px;margin:4px 0 8px;font-size:12.5px}.covs div{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:10px;align-items:center}.covs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}.covs i{height:6px;border-radius:3px;background:var(--border);overflow:hidden}.covs b{display:block;height:100%;background:var(--ok)}.covs b.low{background:var(--warn)}.covs em{font-style:normal;text-align:right;font-weight:600}
 .hbintro{margin:4px 0 10px;font-size:13.5px;line-height:1.5;max-width:78ch}
 .hbtodo{display:flex;flex-direction:column;gap:6px;font-size:13.5px;margin:0 0 10px}.hbtodo .hbdo{display:inline;margin-right:4px}.hbmiss{color:var(--muted);font-size:12.5px;margin-top:2px}
 .hbhow{margin:4px 0 0;padding-left:20px;font-size:13px;line-height:1.5;max-width:78ch}.hbhow li{margin:4px 0}
@@ -300,13 +299,27 @@ body[data-view=log] .logwrap{max-height:none}
 @media (max-width:640px){
   .hbrow>summary{flex-wrap:nowrap;align-items:flex-start}
   #anHbBody .sub,#anRoomBody .sub{display:block!important}
-  .rmcard>summary{flex-wrap:wrap}.rmlive{width:100%;padding-left:28px;text-align:left;gap:20px}
+  .vgc>summary{flex-wrap:wrap}.vgc .rmlive{width:100%;padding-left:28px;text-align:left;gap:20px}
   .vgt{font-size:13px}.vgt td{padding:7px 3px}.vgt th{padding:4px 3px}.vgt td:first-child{padding-left:0;overflow-wrap:break-word}.vgt td:last-child,.vgt th:last-child{padding-right:0}.vgt .vgdelta{min-width:0}.vgt .vgu{display:block;font-size:11.5px;font-weight:400;color:var(--muted);line-height:1.2}
   .hbpar .fld{width:100%}.hbpar select.inp,.hbpar input.inp{min-width:0;width:100%}
   .foldable>.loghead h3{flex:1 1 calc(100% - 40px);min-width:0}.foldable>.loghead .spacer{display:none}
   .rmform,.rmform.src{grid-template-columns:repeat(2,minmax(0,1fr))}.rmform.src .vf:last-child,.rmform:not(.src) .vf:last-child{grid-column:1/-1}
   #noCh .rmform.src .vf:last-child:not(:only-child){grid-column:auto}
   .flhead{flex-wrap:wrap}.flhead .sub{margin-left:0;text-align:left}
+}
+@media (max-width:760px){
+  /* 16 px: sonst vergrößert iOS die Seite beim Antippen eines Feldes */
+  .inp,input:not([type=checkbox]),select,textarea{font-size:16px!important}
+  .bar{padding:10px 14px;gap:8px 10px}.logo,.bar .spacer{display:none}.bar h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar>div:nth-child(2){flex:1 1 0;min-width:0}.bar .status{padding-left:10px;padding-right:10px}.bar .iconbtn{padding:0;width:34px;height:34px;justify-content:center}.bar .lbltxt{display:none}
+  .norule{align-items:flex-start}.norule .tgl{min-width:0;width:100%}
+  .chbar{gap:8px}
+  .nrow{flex-wrap:wrap}.nrow .nx{flex:1 1 180px}
+  .loghead h3+.sub:not(:empty)::before{content:none!important}
+  .throw .hkfacts{grid-template-columns:minmax(0,1fr)}.chtip{max-width:240px;padding:7px 9px}
+  .anbar label:has([type=date]){flex:1 1 130px;min-width:0}.anbar [type=date]{width:100%;min-width:0}
+  #hkZielL{flex-basis:100%}
+  .rmcard .thlead{display:none}
+  .prtbl th,.prtbl td{padding:5px 4px;white-space:normal}.prtbl .inp{width:84px}
 }
 @media (max-width:380px){
   .vgt,.vgt thead,.vgt tbody{display:block}.vgt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border);padding:5px 0}
@@ -324,6 +337,15 @@ body[data-view=log] .logwrap{max-height:none}
 .chlegend i{width:14px;height:3px;border-radius:2px;flex:none}.chlegend i.box{height:10px;width:10px;border-radius:3px}.chlegend i.ring{height:9px;width:9px;box-sizing:border-box;border-radius:50%;border:2px solid var(--c1);background:none!important}.chlegend i.dot{height:8px;width:8px;border-radius:50%}
 .chlegend button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:0 2px;line-height:1}
 .chart{position:relative;min-height:40px}
+.chhit{position:absolute;inset:0;z-index:4;touch-action:pan-y;cursor:crosshair;outline:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.chhit:focus-visible{outline:2px solid var(--sel);outline-offset:2px;border-radius:8px}
+.chreset{position:absolute;right:0;top:-4px;z-index:6;font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--chip-b);background:var(--panel-2);color:var(--text);cursor:pointer}
+.chtitle{font-size:13px;font-weight:600;margin:6px 0 2px}
+.chhint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:60;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--chip-b);box-shadow:var(--shadow);font-size:13px;font-weight:600;opacity:0;transform:translate(-50%,-48px);pointer-events:none;white-space:nowrap}
+.ptr svg{transition:transform .2s}.ptr.ready svg{transform:rotate(180deg)}.ptr.busy svg{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+html{touch-action:pan-x pan-y;overscroll-behavior-y:contain}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart text{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
 .chart .g{stroke:var(--border);stroke-width:1}.chart .ax{stroke:var(--chip-b);stroke-width:1}
@@ -331,7 +353,7 @@ body[data-view=log] .logwrap{max-height:none}
 .chart .un{font-weight:650}
 .chart .mk{stroke:var(--faint);stroke-width:1;stroke-dasharray:2 3}
 .chart .hair{stroke:var(--muted);stroke-width:1;opacity:0}
-.chart .hd{stroke:var(--panel);stroke-width:2;opacity:0}
+.chart .hd{stroke:var(--panel);stroke-width:2}
 .chart .empty{padding:34px 0;text-align:center;color:var(--muted);font-size:13px}
 .chtip{position:absolute;top:0;left:0;pointer-events:none;background:var(--panel);border:1px solid var(--chip-b);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12.5px;opacity:0;z-index:5;max-width:280px}
 .chtip b{display:block;margin-bottom:3px}.chtip div{display:flex;align-items:center;gap:7px;white-space:nowrap}.chtip div span{overflow:hidden;text-overflow:ellipsis;color:var(--muted)}.chtip div em{font-style:normal;font-weight:650;margin-left:auto;padding-left:10px}
@@ -360,7 +382,8 @@ body[data-view=log] .logwrap{max-height:none}
 .info a{color:var(--sel)}
 .prtbl .inp{width:92px;padding:5px 8px;font-size:13px;text-align:right}
 .logcard{padding:14px 18px}
-@media (max-width:900px){.hkgrid{grid-template-columns:minmax(0,1fr)}}
+.loghead h3+.sub:not(:empty)::before,.soft>summary .sub:not(:empty)::before{content:"· "}
+@media (max-width:900px){.hkgrid{grid-template-columns:minmax(0,1fr)}.hkside{order:-1}}
 @media (max-width:1100px){.bar .tabs{order:10;width:100%;margin-left:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.bar .tabs::-webkit-scrollbar{display:none}.bar .tabs a{flex:1 0 auto;text-align:center;white-space:nowrap}}
 .loghead{display:flex;align-items:center;gap:8px}
 .loghead h3{margin:0;font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
@@ -368,6 +391,8 @@ body[data-view=log] .logwrap{max-height:none}
 .logsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
 .logsum > div{background:var(--panel-2);border:1px solid var(--border);border-radius:12px;padding:9px 12px}
 .logsum .l{font-size:12px;color:var(--muted)}
+.logsum .v small{font-size:12.5px;font-weight:500;color:var(--muted);margin-left:4px}
+.evday{font-size:12px;font-weight:650;color:var(--muted);padding:12px 6px 5px;border-bottom:1px solid var(--border)}
 .logsum .v{font-size:18px;font-weight:650}
 .logwrap{overflow-x:auto;max-height:440px;overflow-y:auto}
 .logtable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap}
@@ -398,6 +423,7 @@ body[data-view=log] .logwrap{max-height:none}
 .evbasis{display:flex;flex-wrap:wrap;gap:4px 6px}
 .evbasis span{font-size:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;padding:1px 7px;overflow-wrap:anywhere;min-width:0}
 .evbasis b{font-weight:500;color:var(--muted)}
+.evnote code{overflow-wrap:anywhere}
 .evnote{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 @media (max-width:760px){
   .evrow>summary{grid-template-columns:14px minmax(0,1fr) auto;justify-content:stretch;gap:0 8px;padding:6px 0}.evrow .chev,.evrow .evact{grid-row:1/3}.evrow .evact{grid-column:3}.evrow .n{grid-area:1/2;line-height:1.3}.evrow .t{grid-area:2/2;font-size:12px;line-height:1.3}.evmore{padding:0 0 12px 22px}
@@ -591,14 +617,17 @@ body.editing main > :not(#schema):not(#err){display:none!important}
         <button type="button" id="zoomReset" title="Ganze Anlage (0)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
     </div>
+    <div class="schemafoot">
+    <details class="legbox" id="legBox"><summary>Legende</summary>
     <div class="legend">
       <span class="scale" id="legTemp">Temperatur <span>15°</span><span class="sb" id="scaleBar"></span><span>70°</span></span>
       <span class="legroles" id="legRoles"></span>
       <span class="leg"><svg class="legarrow" viewBox="0 0 14 10"><path d="M4,1.5 L9,5 L4,8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Flussrichtung</span>
-      <span class="leg"><span class="dotflow"></span>Strömt gerade</span>
+      <span class="leg"><span class="dotflow"></span>Wasser fließt gerade</span>
       <span class="leg"><span class="dotpump"></span>Pumpe läuft</span>
       <span class="leg"><svg class="legvalve" viewBox="0 0 26 16"><path d="M2,2 L13,8 L2,14 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M24,2 L13,8 L24,14 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Ventil offen</span>
       <span class="leg"><svg class="legvalve" viewBox="0 0 26 16"><path d="M2,2 L13,8 L2,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M24,2 L13,8 L24,14 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Ventil geschlossen</span>
+    </div></details>
       <button class="pill-btn" id="colorBtn" type="button" title="Leitungsfarben umschalten"></button>
       <button class="pill-btn" id="demoSwitch" type="button" hidden></button>
     </div>
@@ -607,19 +636,17 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   <section class="details" id="details" data-v="plant"></section>
 
   <section class="card fccard" id="fcCard" data-v="plant" hidden>
-    <div class="loghead"><h3>Schaltprognose</h3><span class="sub" id="fcInfo"></span></div>
+    <div class="loghead"><h3>Was schaltet als Nächstes?</h3><span class="sub" id="fcInfo"></span></div>
     <div class="fcleg">
-      <span><i style="background:rgba(59,130,246,.35)"></i>schaltet hier ein</span>
-      <span><i style="background:var(--border)"></i>Hysterese – keine Änderung</span>
-      <span><i style="background:rgba(249,115,22,.35)"></i>schaltet hier aus</span>
-      <span>● aktueller Wert mit Trend (↗ ↘ →)</span>
-      <span>Zeiten gelten bei gleichbleibendem Trend</span>
+      <span><i style="background:rgba(59,130,246,.35)"></i>schaltet ein</span>
+      <span><i style="background:rgba(249,115,22,.35)"></i>schaltet aus</span>
+      <span>● aktueller Wert, Pfeil = Trend</span>
     </div>
     <div class="fcgrid" id="fcGrid"></div>
   </section>
 
   <details class="card raw" id="rawBox" data-v="plant">
-    <summary>Rohdaten von EMS-ESP <span id="rawCount"></span></summary>
+    <summary>Alle Werte von EMS-ESP <span id="rawCount"></span></summary>
     <input id="rawFilter" class="inp" placeholder="Filtern, z. B. flowtemp oder hc1" autocomplete="off">
     <div class="rawwrap"><table class="num"><tbody id="rawBody"></tbody></table></div>
   </details>
@@ -629,18 +656,19 @@ body.editing main > :not(#schema):not(#err){display:none!important}
     <div class="chbar">
       <div class="anquick" id="chLen"><button type="button" data-d="1">24 h</button><button type="button" data-d="7">7 Tage</button><button type="button" data-d="30">30 Tage</button><button type="button" data-d="365">1 Jahr</button><button type="button" data-d="all">Alles</button></div>
       <div class="chmove"><button class="iconbtn" type="button" id="chPrev" title="Früher" aria-label="Früher">‹</button><button class="iconbtn" type="button" id="chNext" title="Später" aria-label="Später">›</button></div>
-      <label class="chsel">Vorlage <select class="inp" id="chPreset"></select></label>
+      <label class="chsel">Anzeigen <select class="inp" id="chPreset"></select></label>
     </div>
-    <details class="soft" id="chPick"><summary>Werte wählen<span class="sub" id="chPickInfo"></span></summary><div class="in">
+    <details class="soft" id="chPick"><summary>Werte einzeln auswählen<span class="sub" id="chPickInfo"></span></summary><div class="in">
       <input class="inp" id="chFilter" placeholder="Suchen, z. B. Vorlauf oder Esszimmer" autocomplete="off"><div id="chKeys"></div></div></details>
     <div class="chlegend" id="chLegend"></div>
     <div class="chart" id="chPlot"></div>
-    <label class="sub chmark"><input type="checkbox" id="chMarks" checked> Einstellungsänderungen und Notizen einblenden</label>
+    <p class="chhint">Antippen zeigt die Werte. Mit zwei Fingern oder Doppeltippen vergrößern, dann seitlich verschieben.</p>
+    <label class="sub chmark"><input type="checkbox" id="chMarks" checked> Änderungen und Notizen als Linien zeigen</label>
   </section>
 
   <section class="card ancard" id="anHead" data-v="verlauf">
-    <div class="loghead"><h3>Analyse-Paket</h3><span class="sub" id="anInfo"></span></div>
-    <p class="evnote">Alle Daten eines Zeitraums als ZIP, zum Auswerten in einer Tabelle oder mit einem KI-Assistenten.</p>
+    <div class="loghead"><h3>Daten herunterladen (Analyse-Paket)</h3><span class="sub" id="anInfo"></span></div>
+    <p class="evnote">Alle Messwerte, Einstellungen und Protokolle eines Zeitraums als ZIP-Datei, zum Auswerten in einer Tabelle oder mit einem KI-Assistenten.</p>
     <div data-slot="verlauf">
     <div class="anbar" id="anBar">
       <label>Von <input class="inp" type="date" id="anFrom"></label>
@@ -648,57 +676,36 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <div class="anquick" id="anQuick"><button type="button" data-d="7">7 Tage</button><button type="button" data-d="30">30 Tage</button><button type="button" data-d="90">90 Tage</button></div>
     </div>
     </div>
-    <div class="anbar"><label>Raster <select class="inp" id="anStep"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select></label>
-      <a class="iconbtn primary" id="anDl" href="#" download>Analyse-Paket herunterladen</a></div>
+    <div class="anbar"><label>Ein Messwert alle <select class="inp" id="anStep"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select></label>
+      <a class="iconbtn primary" id="anDl" href="#" download>Herunterladen</a></div>
     <div class="sub" id="anStepHint"></div>
-  </section>
-
-  <section class="card ancard" id="anCov" data-v="verlauf">
-    <div class="loghead"><h3>Datenlage</h3></div>
-    <div class="logsum" id="anCovBox"></div>
-    <div class="sub" id="anCovWarn"></div>
-    <div class="sub" id="anDb" hidden></div>
+    <details class="soft" id="anCovDet"><summary>Vollständigkeit der Daten<span class="sub" id="anCovInfo"></span></summary><div class="in">
+      <div id="anCovBox"></div><div class="evnote" id="anDb" hidden></div></div></details>
   </section>
 
   <section class="card ancard" id="hkCard" data-v="heizkurve">
-    <div class="loghead"><h3>Heizkurven-Assistent</h3><span class="sub" id="hkInfo"></span></div>
-    <div class="hkgrid"><div><div class="chlegend" id="hkLegend"></div><div class="chart" id="hkPlot"></div></div>
-      <div class="hkside"><form class="hkziel" id="hkZiel"><span>Ziel im Führungsraum</span><input class="inp" id="hkMin" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur von"><span>bis</span><input class="inp" id="hkMax" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur bis"><span>°C</span><button class="iconbtn" type="submit" id="hkSave" hidden>Speichern</button></form>
+    <div class="loghead"><h3>Heizkurve</h3><span class="sub" id="hkInfo"></span></div>
+    <div class="hkgrid"><div><div class="chlegend" id="hkLegend"></div><div class="chart" id="hkPlot"></div><p class="chhint" id="hkNote"></p></div>
+      <div class="hkside"><form class="hkziel" id="hkZiel"><span id="hkZielL">Gewünschte Raumtemperatur</span><input class="inp" id="hkMin" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur von"><span>bis</span><input class="inp" id="hkMax" type="number" step="0.5" min="10" max="30" aria-label="Zieltemperatur bis"><span>°C</span><button class="iconbtn" type="submit" id="hkSave" hidden>Speichern</button></form>
         <div id="hkOut"></div></div></div>
   </section>
 
   <section class="card ancard" id="vgCard" data-v="heizkurve">
-    <div class="loghead"><h3>Vorher / Nachher</h3><span class="sub" id="vgInfo"></span></div>
-    <p class="evnote">Jede Einstellungsänderung mit bis zu 7 Tagen davor und danach. Verbrauch „je Kelvin“ ist um die Außentemperatur bereinigt (Tagesverbrauch geteilt durch 20 °C minus Außentemperatur) und deshalb am besten vergleichbar. Bei Heizungs- und Raumänderungen zählen die ersten 12 Stunden nicht mit. Soll-Änderungen der Räume erscheinen, wenn der alte und der neue Wert mindestens 20 Stunden galten; Zeitprogramme bleiben so außen vor.</p>
+    <div class="loghead"><h3>Was hat eine Änderung bewirkt?</h3><span class="sub" id="vgInfo"></span></div>
+    <details class="soft" id="vgHow" style="margin-bottom:10px"><summary>So wird verglichen</summary><div class="in"><p class="evnote">Verglichen werden bis zu 7 Tage vor und nach jeder Änderung. „Je Grad“ heißt: Tagesverbrauch geteilt durch den Abstand der Außentemperatur zu 20 °C. So lassen sich milde und kalte Tage vergleichen. Nach Änderungen an Heizung und Räumen zählen die ersten 12 Stunden nicht mit. Soll-Änderungen der Räume erscheinen erst, wenn alter und neuer Wert je 20 Stunden galten.</p></div></details>
     <div id="vgBody"></div><div class="pager" id="vgPager"></div>
   </section>
 
   <section class="card ancard" id="anTh" data-v="raeume" hidden>
-    <div class="loghead"><h3>Thermostate</h3><span class="sub" id="anThInfo"></span></div>
-    <div data-slot="raeume"></div>
-    <div class="thlegend">
-      <div class="lgrp"><span class="lt">Verlauf 24 h</span>
-        <span class="li"><svg width="22" height="10"><path d="M1 5h20" stroke="#f97316" stroke-width="2"/></svg>Ist</span>
-        <span class="li"><svg width="22" height="10"><path d="M1 5h20" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="4 3"/></svg>Soll</span>
-        <span class="li"><svg width="22" height="10"><rect x="1" y="2" width="20" height="7" rx="1.5" fill="var(--sel)" opacity=".25"/></svg>Ventil</span></div>
-      <div class="lgrp"><span class="lt">Abweichung</span>
-        <span class="li"><span class="thdev warm">+</span>über 0,5 K zu warm</span>
-        <span class="li"><span class="thdev ok">±</span>im Rahmen</span>
-        <span class="li"><span class="thdev cold">−</span>über 0,5 K zu kalt</span></div>
-      <div class="lgrp"><span class="lt">Empfang</span>
-        <span class="li"><span class="thdot ok"></span>Wert kommt an</span>
-        <span class="li"><span class="thdot warn"></span>kein gültiger Wert</span>
-        <span class="li"><span class="thdot bad"></span>Item fehlt / Quelle offline</span></div>
-      <div class="lgrp"><span class="lt">Zeitraum</span>
-        <span class="li dim">Ø Abweichung, Stunden zu kalt/warm, Anteil Ventil offen, Fenster offen, Datenvollständigkeit</span></div>
-    </div>
-    <div class="thgrid" id="anThGrid"></div>
+    <div class="loghead"><h3>Temperaturen</h3><span class="sub" id="anThInfo"></span></div>
+    <div id="anThGrid"></div>
+    <details class="soft" id="thPer"><summary>Zeitraum der Statistik<span class="sub" id="thPerInfo"></span></summary><div class="in"><div data-slot="raeume"></div></div></details>
   </section>
 
   <section class="card ancard" id="anHb" data-v="raeume" hidden>
     <div class="loghead"><h3>Hydraulischer Abgleich</h3><span class="spacer"></span>
       <button class="iconbtn" id="anHbSave" type="button" hidden>Raumangaben speichern</button></div>
-    <p class="hbintro">So viel Wasser soll am kältesten Tag durch die Fußbodenheizung jedes Raums fließen. Die Werte stellst du einmal am Heizkreisverteiler ein, sie bleiben das ganze Jahr.</p>
+    <p class="hbintro">Wie viel Wasser durch die Fußbodenheizung jedes Raums fließen soll. Das stellst du einmal am Heizkreisverteiler ein, es gilt das ganze Jahr.</p>
     <div id="anHbTodo"></div>
     <details class="soft" id="anHbHowBox"><summary>So stellst du es ein</summary><div class="in"><ol class="hbhow">
       <li>Alle Thermostate vorübergehend hochdrehen, bis die Ventile offen sind. Nur dann zeigen die Durchflussmesser am Verteiler etwas an.</li>
@@ -714,7 +721,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   </section>
 
   <section class="card ancard" id="enCard" data-v="energie">
-    <div class="loghead"><h3>Stromkosten und Arbeitszahl</h3><span class="sub" id="enInfo"></span></div>
+    <div class="loghead"><h3>Strom, Kosten und Arbeitszahl</h3><span class="sub" id="enInfo"></span></div>
     <div class="hbkpi" id="enKpi"></div>
     <div id="enWarn"></div>
     <div class="chbar"><div class="anquick" id="enUnit"><button type="button" data-u="kosten">Kosten</button><button type="button" data-u="strom">Strom</button><button type="button" data-u="az">Arbeitszahl</button></div>
@@ -725,17 +732,17 @@ body.editing main > :not(#schema):not(#err){display:none!important}
   </section>
 
   <section class="card ancard" id="soCard" data-v="energie" hidden>
-    <div class="loghead"><h3>Solekreis</h3><span class="sub" id="soInfo"></span></div>
+    <div class="loghead"><h3>Erdwärme (Solekreis)</h3><span class="sub" id="soInfo"></span></div>
     <div class="hbkpi" id="soKpi"></div>
     <div class="chlegend" id="soLegend"></div><div class="chart" id="soPlot"></div>
-    <p class="evnote">Tagesmittel, nur aus Zeiten mit laufendem Verdichter (ab 5 Minuten Laufzeit). Über den Winter sinkt die Soletemperatur, im Sommer sollte sie sich erholen. Wichtig ist der Vergleich gleicher Monate über mehrere Jahre: Fallen die Werte von Jahr zu Jahr, wird dem Erdreich mehr Wärme entzogen, als nachkommt.</p>
+    <p class="evnote">Tagesmittel bei laufendem Kompressor. Im Winter sinkt die Temperatur, im Sommer erholt sie sich. Fällt sie im selben Monat von Jahr zu Jahr, wird dem Erdreich zu viel Wärme entzogen.</p>
   </section>
 
   <section class="card ancard" id="anDaily" data-v="energie">
-    <div class="loghead"><h3>Tageswerte</h3><span class="sub" id="anDailyInfo"></span></div>
+    <div class="loghead"><h3>Kompressor und Betrieb je Tag</h3><span class="sub" id="anDailyInfo"></span></div>
     <div data-slot="energie"></div>
-    <div class="ancharts"><div><div class="sub">Arbeitszahl über Außentemperatur</div><svg id="anChartCop" viewBox="0 0 420 240"></svg></div>
-      <div><div class="sub">Starts je Tag über Außentemperatur</div><svg id="anChartStarts" viewBox="0 0 420 240"></svg></div></div>
+    <div class="ancharts"><div><div class="chtitle">Arbeitszahl beim Heizen, ein Punkt je Tag</div><div class="chart" id="anChartCop"></div></div>
+      <div><div class="chtitle">Kompressorstarts, ein Punkt je Tag</div><div class="chart" id="anChartStarts"></div></div></div>
     <div class="logwrap"><table class="num logtable"><thead id="anDailyHead"></thead><tbody id="anDailyBody"></tbody></table></div>
     <div class="pager" id="anDailyPager"></div>
   </section>
@@ -752,7 +759,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 
   <section class="card logcard" id="noLogCard" data-v="log">
     <div class="loghead"><h3>Meldungen</h3><span class="sub" id="noInfo"></span></div>
-    <div class="logwrap"><table class="num logtable evtable"><thead><tr><th>Zeit</th><th class="l">Meldung</th><th class="l">Text</th><th class="l">Gesendet über</th></tr></thead><tbody id="noBody"></tbody></table></div>
+    <div class="evlist" id="noBody"></div>
     <div class="pager" id="noPager"></div><div class="sub" id="noEmpty" style="padding:8px 2px"></div>
   </section>
 
@@ -765,7 +772,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <a class="iconbtn" id="evCsv" href="api/logs/events.csv" download>CSV</a>
       <button class="iconbtn danger" id="evClear" type="button">Leeren</button>
     </div>
-    <p class="evnote">Ein Klick auf einen Eintrag zeigt die Ursache und die Messwerte zum Schaltzeitpunkt. EMS-ESP liefert keine Begründungen der Regelung, die Ursache ist aus den Messwerten abgeleitet.</p>
+    <p class="evnote">Antippen zeigt die Ursache und die Messwerte zum Zeitpunkt des Schaltens. Die Ursache leitet die App aus den Messwerten ab.</p>
     <div class="evfilter" id="evFilter"></div>
     <div class="evlist" id="evBody"></div>
     <div class="pager" id="evPager"></div>
@@ -777,34 +784,30 @@ body.editing main > :not(#schema):not(#err){display:none!important}
       <h3>Einstellungsänderungen</h3>
       <span class="sub" id="setInfo"></span>
     </div>
-    <p class="evnote">Jede Änderung mit altem und neuem Wert: Einstellungen der Heizung (gültig nach zwei gleichen Abfragen) und Soll-Temperaturen der Räume (wenn sie 2 Minuten stehen und das Fenster zu ist). Das Protokoll ist im Analyse-Paket enthalten.</p>
+    <p class="evnote">Änderungen an der Heizung und an den Soll-Temperaturen der Räume. Neue Werte erscheinen nach etwa 2 Minuten, bei offenem Fenster erst nach dem Schließen.</p>
     <div id="setPending"></div>
     <div class="anquick" id="setFilter" style="margin:0 0 8px"><button type="button" data-f="">Alle</button><button type="button" data-f="heizung">Heizung</button><button type="button" data-f="raum">Räume</button></div>
-    <div class="logwrap"><table class="num logtable evtable"><thead><tr>
-      <th>Zeit</th><th class="l">Einstellung</th><th class="l">Alt</th><th class="l">Neu</th><th class="l">Schlüssel</th>
-    </tr></thead><tbody id="setBody"></tbody></table></div>
+    <div class="evlist" id="setBody"></div>
     <div class="pager" id="setPager"></div>
     <div class="sub" id="setEmpty" style="padding:8px 2px"></div>
   </section>
 
   <section class="card logcard" id="dhwLogCard" data-v="log">
     <div class="loghead">
-      <h3>Warmwasser-Protokoll</h3>
+      <h3>Warmwasserladungen</h3>
       <span class="sub" id="dhwInfo"></span>
       <span class="spacer"></span>
       <a class="iconbtn" id="dhwCsv" href="api/logs/dhw.csv" download>CSV</a>
       <button class="iconbtn danger" id="dhwClear" type="button">Leeren</button>
     </div>
     <div class="logsum" id="dhwSum"></div>
-    <div class="logwrap"><table class="num logtable"><thead><tr>
-      <th>Start</th><th>Dauer</th><th>Speicher</th><th>Soll</th><th>VL max</th><th>Wärme</th><th>Strom</th><th>AZ</th><th>Heizstab</th><th>Starts</th><th>Außen</th>
-    </tr></thead><tbody id="dhwBody"></tbody></table></div>
+    <div class="evlist" id="dhwBody"></div>
     <div class="pager" id="dhwPager"></div>
     <div class="sub" id="dhwEmpty" style="padding:8px 2px"></div>
   </section>
 
   <section class="card ancard" id="anRooms" data-v="einst">
-    <div class="loghead"><h3>Räume</h3><span class="sub" id="anRoomsInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="anRoomAdd">Raum hinzufügen</button><button class="iconbtn" type="button" id="anRoomsSave">Speichern</button></div>
+    <div class="loghead"><h3>Räume und Fühler</h3><span class="sub" id="anRoomsInfo"></span><span class="spacer"></span><button class="iconbtn" type="button" id="anRoomAdd">Raum hinzufügen</button><button class="iconbtn" type="button" id="anRoomsSave">Speichern</button></div>
     <details class="soft" id="anOhBox"><summary>Verbindung zu openHAB<span class="sub" id="anOhInfo"></span></summary><div class="in">
       <div class="rmform src">
         <label class="vf">openHAB-URL<input class="inp" id="anOhUrl" placeholder="http://openhab:8080"></label>
@@ -816,7 +819,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
         <label class="vf">Langzeit-Zugangstoken<input class="inp" id="anHaToken" type="password" autocomplete="off" placeholder="Token aus Home Assistant → Profil → Sicherheit"></label>
       </div>
       <p class="evnote" style="margin-top:10px">Beide Systeme lassen sich gleichzeitig nutzen, auch gemischt in einem Raum.</p></div></details>
-    <p class="evnote" style="margin-top:10px">Schreibweise der Quellen: openHAB-Item <code>egWz_temp</code>, Home-Assistant-Entität <code>sensor.wohnzimmer_temperatur</code> oder <code>climate.wohnzimmer</code> (Ist, Soll und Ventil werden automatisch erkannt), einzelnes Attribut <code>climate.wohnzimmer.valve_position</code>. Außerdem <code>ems:thermostat.hc1.currtemp</code> und <code>push:Name</code>.</p>
+    <details class="soft" id="anSrcBox"><summary>So trägst du Fühler ein</summary><div class="in"><p class="evnote">openHAB-Item <code>egWz_temp</code>, Home-Assistant-Entität <code>sensor.wohnzimmer_temperatur</code> oder <code>climate.wohnzimmer</code> (Ist, Soll und Ventil werden automatisch erkannt), einzelnes Attribut <code>climate.wohnzimmer.valve_position</code>. Außerdem <code>ems:thermostat.hc1.currtemp</code> (Wert aus EMS-ESP) und <code>push:Name</code> (von außen gesendet).</p></div></details>
     <datalist id="rmItems"></datalist>
     <div id="anRoomBody"></div>
   </section>
@@ -841,6 +844,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 <aside class="card props" id="props"></aside>
 <datalist id="bindList"></datalist>
 <div class="toast" id="toast"></div>
+<div class="ptr" id="ptr" aria-live="polite"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg><span></span></div>
 <footer>Datenquelle: EMS-ESP REST-API · Zuordnung der Werte in <code>config/mapping.json</code> · <span id="ver"></span></footer>
 
 <script>
@@ -886,6 +890,9 @@ function toNum(v) {
   const n = parseFloat(String(v).replace(',', '.'));
   return isFinite(n) ? n : null;
 }
+/** Zahlen aus Rohtexten deutsch schreiben: 21.5 → 21,5 */
+const dez = (x) => String(x ?? '').replace(/^(-?\d+)\.(\d+)$/, '$1,$2');
+const n0 = (x, d = 1) => fmt(x, d).replace(/,0+$/, '');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r1 = (x) => Math.round(x * 10) / 10;
 /* Zustand der Oberfläche: liegt auf dem Server (config/ui.json und Datenbank), localStorage nur als Zwischenspeicher */
@@ -938,7 +945,7 @@ function applyFolds() {
     if (!c.classList.contains('foldable')) { c.classList.add('foldable'); c.dataset.fold = c.id; c.querySelector('.loghead').insertAdjacentHTML('afterbegin', foldBtn(false)); }
     setFold(c, isFolded(c.id));
   }
-  for (const [id, open] of [['rawBox', false], ['anHbParBox', false], ['anHbHowBox', false], ['anOhBox', false], ['anHaBox', false]]) $(id).open = 'fold.' + id in UI ? !UI['fold.' + id] : open;
+  for (const [id, open] of [['legBox', innerWidth > 760], ['anSrcBox', false], ['vgHow', false], ['anCovDet', false], ['thPer', false], ['rawBox', false], ['anHbParBox', false], ['anHbHowBox', false], ['anOhBox', false], ['anHaBox', false]]) $(id).open = 'fold.' + id in UI ? !UI['fold.' + id] : open;
 }
 document.addEventListener('click', (ev) => {
   const h = ev.target.closest('.foldbtn, .foldable > .loghead h3, .panel.foldable > h3'); if (!h) return;
@@ -946,7 +953,7 @@ document.addEventListener('click', (ev) => {
   setFold(card, closed); uiSet('fold.' + card.dataset.fold, closed);
   const nb = card.querySelector('.foldbtn'); if (nb && ev.detail === 0) nb.focus();
 });
-for (const id of ['rawBox', 'anHbParBox', 'anHbHowBox', 'anOhBox', 'anHaBox']) $(id).querySelector('summary').addEventListener('click', () => uiSet('fold.' + id, $(id).open));
+for (const id of ['legBox', 'anSrcBox', 'vgHow', 'anCovDet', 'thPer', 'rawBox', 'anHbParBox', 'anHbHowBox', 'anOhBox', 'anHaBox']) $(id).querySelector('summary').addEventListener('click', () => uiSet('fold.' + id, $(id).open));
 let toastT;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -1291,8 +1298,8 @@ function hpDraw2(g, e, style) {
   // dezente Fühlerwerte im Kältekreis (nur sichtbar, wenn EMS-ESP sie liefert)
   const tl = (x, y, anchor, tip) => { const t = txt(g, x, y, 'tlab', '', anchor); const ti = el('title', null, t); ti.textContent = tip; const sp = el('tspan', null, t); sp._tip = ti; sp._tip0 = tip; return sp; };
   r.tl = {
-    tCompIn: tl((cx1 + w / 2 - 22) / 2 + 2, yT - 7, 'middle', 'Verdichter Eintritt (Sauggas, TR5)'),
-    tCompOut: tl((w / 2 + 22 + cx2) / 2 - 2, yT - 7, 'middle', 'Verdichter Austritt (Heißgas, TR6)'),
+    tCompIn: tl((cx1 + w / 2 - 22) / 2 + 2, yT - 7, 'middle', 'Kompressor Eintritt (Sauggas, TR5)'),
+    tCompOut: tl((w / 2 + 22 + cx2) / 2 - 2, yT - 7, 'middle', 'Kompressor Austritt (Heißgas, TR6)'),
     tCondIn: tl(cx2 + 8, (yT + vt) / 2 + 4, 'start', 'Verflüssiger Eintritt (Gasseite, TR7)'),
     tCondOut: tl(cx2 + 8, (vb + yB) / 2 + 4, 'start', 'Verflüssiger Austritt (Flüssigseite, TR3)'),
     tEvapIn: tl(cx1 - 8, (vb + yB) / 2 + 4, 'end', 'Verdampfer Eintritt (nach Expansionsventil, TR4)'),
@@ -1323,9 +1330,9 @@ function hpGrad(G, t1, t2, role1, role2, active, dur) {
 function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
   const val = (k) => (e[k] ? toNum(resolve(e[k])) : null);
   // Ersatzwerte, wenn ein Fühler fehlt (gekennzeichnet mit ≈ und im Tooltip erklärt):
-  // Verdampfer Eintritt ≈ Verdampfungstemperatur (PL1), Verflüssiger Eintritt ≈ Verdichter Austritt (TR6)
+  // Verdampfer Eintritt ≈ Verdampfungstemperatur (PL1), Verflüssiger Eintritt ≈ Kompressor Austritt (TR6)
   const SUB = { tEvapIn: ['tLow', 'Ersatzwert: Verdampfungstemperatur (PL1) – Fühler TR4 nicht vorhanden'],
-    tCondIn: ['tCompOut', 'Ersatzwert: Verdichter Austritt (TR6) – Fühler TR7 nicht vorhanden'] };
+    tCondIn: ['tCompOut', 'Ersatzwert: Kompressor Austritt (TR6) – Fühler TR7 nicht vorhanden'] };
   for (const k in r.tl) {
     let v = val(k), pre = '', tip = r.tl[k]._tip0;
     if (v == null && SUB[k] && val(SUB[k][0]) != null) { v = val(SUB[k][0]); pre = '≈'; tip = SUB[k][1]; }
@@ -1335,7 +1342,7 @@ function hpUpdate2(r, e, on, ft, rt, bi, bo, hg, circ, brine, cd, bd) {
   r.flowLbl.textContent = val('flowRate') != null ? 'Durchfluss' : '';
   // Verdichtertemperatur (TR1) ersetzt die Beschriftung „Verdichten“, wenn vorhanden
   const tc = e.tComp ? toNum(resolve(e.tComp)) : null;
-  r.lblC.textContent = tc != null ? `Verdichter ${fmt(tc)}°` : 'Verdichten';
+  r.lblC.textContent = tc != null ? `Kompressor ${fmt(tc)}°` : 'Verdichten';
   r.lblC.style.fontSize = tc != null ? '10.5px' : '';
   if (r.gE) { hpGrad(r.gE, bi, bo, 'brineIn', 'brineOut', brine, bd); hpGrad(r.gC, rt, ft, 'ret', 'flow', circ, cd); }
   for (const c of r.coilE) paintPipe(c, c.half ? bo : bi, brine, bd, c.half ? 'brineOut' : 'brineIn');
@@ -1717,9 +1724,9 @@ const TYPES = {
       { k: 'circActive', label: 'Heizwasser strömt', t: 'bind' },
       { k: 'brineIn', label: 'Sole ein', t: 'bind' }, { k: 'brineOut', label: 'Sole aus', t: 'bind' },
       { k: 'brineActive', label: 'Sole strömt', t: 'bind' },
-      { k: 'tCompIn', label: 'Verdichter ein (TR5)', t: 'bind' }, { k: 'tCompOut', label: 'Verdichter aus (TR6)', t: 'bind' },
+      { k: 'tCompIn', label: 'Kompressor ein (TR5)', t: 'bind' }, { k: 'tCompOut', label: 'Kompressor aus (TR6)', t: 'bind' },
       { k: 'tCondIn', label: 'Verflüssiger ein (TR7)', t: 'bind' }, { k: 'tCondOut', label: 'Verflüssiger aus (TR3)', t: 'bind' },
-      { k: 'tEvapIn', label: 'Verdampfer ein (TR4)', t: 'bind' }, { k: 'tComp', label: 'Verdichter (TR1)', t: 'bind' },
+      { k: 'tEvapIn', label: 'Verdampfer ein (TR4)', t: 'bind' }, { k: 'tComp', label: 'Kompressor (TR1)', t: 'bind' },
       { k: 'tLow', label: 'Niederdruck-Temp. (PL1)', t: 'bind' }, { k: 'tHigh', label: 'Hochdruck-Temp. (PH1)', t: 'bind' },
       { k: 'expValve', label: 'Expansionsventil Öffnung', t: 'bind' }, { k: 'flowRate', label: 'Durchfluss Heizkreis', t: 'bind' },
       { k: 'row1', label: 'Zeile 1', t: 'text' }, { k: 'row2', label: 'Zeile 2', t: 'text' }, { k: 'row3', label: 'Zeile 3', t: 'text' },
@@ -2049,7 +2056,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.3.1';
+const UI_VERSION = '2.4.0';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -2574,55 +2581,48 @@ function panel(title, rows, head) {
 }
 const T2 = (x, d = 1, u = '°C') => (x == null ? null : `${fmt(x, d)} ${u}`);
 function renderDetails(v, circuits) {
-  const html = [];
-  // Anlage: Werte, die früher in den Kacheln oben standen
-  html.push(panel('Anlage', [
-    ['Außentemperatur', T2(v.outdoorTemp)],
+  const html = [], hp = kindOf(v) === 'hp';
+  const diff = (a, b) => (a != null && b != null ? T2(Math.abs(a - b)) : null);
+  const strom = [
     ['Vorlauf ist / soll', v.flowTemp != null ? `${fmt(v.flowTemp)}${v.flowSet != null ? ' / ' + fmt(v.flowSet, 0) : ''} °C` : null],
-    ['Rücklauf', T2(v.returnTemp)],
-    ['Spreizung', v.flowTemp != null && v.returnTemp != null ? T2(v.flowTemp - v.returnTemp, 1, 'K') : null],
-    ['Durchfluss', T2(v.flowRate, 1, 'l/min')],
-    ['Anlagendruck', T2(v.pressure, 1, 'bar')],
+    ['Rücklauf', T2(v.returnTemp)], ['Temperaturunterschied', diff(v.flowTemp, v.returnTemp)],
+    ['Durchfluss', T2(v.flowRate, 1, 'l/min')], ['Anlagendruck', T2(v.pressure, 1, 'bar')],
+  ];
+  const aussen = [['Außentemperatur', T2(v.outdoorTemp)], ['Außentemperatur, gedämpft', T2(v.outdoorTempDamped)]];
+  if (hp) {
+    html.push(panel('Wärmepumpe', [
+      ['Betriebsart', v.hpActivity != null ? esc(activityName(v.hpActivity)) : null],
+      ['Kompressor', v.hpCompressor != null ? (v.hpCompressor ? (v.hpCompSpeed != null ? `${fmt(v.hpCompSpeed, 0)} %` : tag(true)) : tag(false)) : null],
+      ['Wärmeleistung', T2(v.hpPower, 1, 'kW')], ['Stromaufnahme', T2(v.hpElecPower, 0, 'W')],
+      ['Arbeitszahl gerade', v.hpPower > 0 && v.hpElecPower > 0 ? fmt(v.hpPower * 1000 / v.hpElecPower, 1) : null],
+      ...strom,
+      ['Heizungspumpe', v.hpCircSpeed != null ? `${fmt(v.hpCircSpeed, 0)} %` : null],
+      ['Heizstab', ctx.auxText != null ? (ctx.auxOn ? `<span class="tag on">${esc(ctx.auxText)}</span>` : tag(false)) : null],
+    ]));
+    html.push(panel('Erdwärme und Kältekreis', [
+      ['Sole aus dem Erdreich', T2(v.brineIn)], ['Sole zurück ins Erdreich', T2(v.brineOut)], ['Abkühlung der Sole', diff(v.brineIn, v.brineOut)],
+      ['Solepumpe', v.brinePumpSpeed != null ? `${fmt(v.brinePumpSpeed, 0)} %` : null],
+      ['Heißgas am Kompressor', T2(v.hotGas)], ['Verflüssiger', T2(v.condenserTemp)],
+    ]));
+  } else html.push(panel('Wärmeerzeuger', [
+    ['Brenner', v.burner != null ? (v.burner ? `${fmt(v.burnerPower ?? 0, 0)} %` : tag(false)) : null], ['Kesseltemperatur', T2(v.boilerTemp)],
+    ...strom,
+    ['Kesselpumpe', ctx.pumpOn != null ? (ctx.pumpOn && v.pumpMod != null ? `${fmt(v.pumpMod, 0)} %` : tag(ctx.pumpOn)) : null],
+    ['Abgas', T2(v.exhaustTemp)], ['Flammenstrom', v.burner ? T2(v.flameCurrent, 1, 'µA') : null],
+    ['Servicecode', v.serviceCode != null ? esc(v.serviceCode) : null], ['Letzter Fehler', v.lastCode != null ? esc(v.lastCode) : null],
   ]));
-  if (kindOf(v) === 'hp') html.push(panel('Wärmepumpe', [
-    ['Verdichter', v.hpCompressor != null ? (v.hpCompressor ? (v.hpCompSpeed != null ? `${fmt(v.hpCompSpeed, 0)} %` : tag(true)) : tag(false)) : null],
-    ['Betriebsart', v.hpActivity != null ? esc(activityName(v.hpActivity)) : null],
-    ['Wärmeleistung', T2(v.hpPower, 1, 'kW')],
-    ['Elektrische Leistung', T2(v.hpElecPower, 0, 'W')],
-    ['Arbeitszahl aktuell', v.hpPower > 0 && v.hpElecPower > 0 ? fmt(v.hpPower * 1000 / v.hpElecPower, 1) : null],
-    ['Heißgas', T2(v.hotGas)],
-    ['Vorlauf (TC1)', T2(v.hpFlow)], ['Rücklauf (TC0)', T2(v.hpReturn)], ['Kondensator (TC3)', T2(v.condenserTemp)],
-    ['Sole ein / aus', v.brineIn != null ? `${fmt(v.brineIn)} / ${fmt(v.brineOut)} °C` : null],
-    ['Spreizung Sole', v.brineIn != null && v.brineOut != null ? T2(v.brineIn - v.brineOut, 1, 'K') : null],
-    ['Solepumpe', v.brinePumpSpeed != null ? `${fmt(v.brinePumpSpeed, 0)} %` : null],
-    ['Umwälzpumpe', v.hpCircSpeed != null ? `${fmt(v.hpCircSpeed, 0)} %` : null],
-    ['Heizstab', ctx.auxText != null ? (ctx.auxOn ? `<span class="tag on">${esc(ctx.auxText === 'an' ? 'an' : ctx.auxText)}</span>` : tag(false)) : null],
-    ['Heizstab Strom gesamt', T2(v.auxEnergy, 0, 'kWh')],
-    ['Wärme gesamt', T2(v.energyTotal, 0, 'kWh')], ['Strom gesamt', T2(v.energyConsTotal, 0, 'kWh')],
-    ['Arbeitszahl gesamt', v.energyTotal && v.energyConsTotal ? fmt(v.energyTotal / v.energyConsTotal, 2) : null],
-  ], v.hpCompressor != null ? ' ' + tag(v.hpCompressor, 'Verdichter an', 'Verdichter aus') : ''));
-  else html.push(panel('Wärmeerzeuger', [
-    ['Kesseltemperatur', T2(v.boilerTemp)],
-    ['Vorlauf ist / soll', v.flowTemp != null ? `${fmt(v.flowTemp)} / ${fmt(v.flowSet, 0)} °C` : null],
-    ['Rücklauf', T2(v.returnTemp)],
-    ['Spreizung', v.flowTemp != null && v.returnTemp != null ? T2(v.flowTemp - v.returnTemp, 1, 'K') : null],
-    ['Brennerleistung', v.burner != null ? (v.burner ? `${fmt(v.burnerPower ?? 0, 0)} %` : tag(false)) : null],
-    ['Flammenstrom', v.burner ? T2(v.flameCurrent, 1, 'µA') : null],
-    ['Abgas', T2(v.exhaustTemp)],
-    ['Heizungspumpe', ctx.pumpOn != null ? (ctx.pumpOn && v.pumpMod != null ? `${fmt(v.pumpMod, 0)} %` : tag(ctx.pumpOn)) : null],
-    ['Servicecode', v.serviceCode != null ? esc(v.serviceCode) : null],
-    ['Letzter Fehler', v.lastCode != null ? esc(v.lastCode) : null],
-  ], v.burner != null ? ' ' + tag(v.burner, 'Brenner an', 'Brenner aus') : ''));
+  if (!circuits.length) html.push(panel('Außen', aussen));
   html.push(panel('Warmwasser', [
-    ['Temperatur', T2(v.dhwTemp)], ['Sollwert', T2(v.dhwSet, 0)], ['Speicher unten', T2(v.tankBottomTemp)],
-    ['Ladung', tag(ctx.dhwOn, 'aktiv', 'inaktiv')], ['Zirkulation', v.dhwCirc != null ? tag(v.dhwCirc) : null],
+    ['Speicher', T2(v.dhwTemp)], ['Soll', T2(v.dhwSet, 0)], ['Speicher unten', T2(v.tankBottomTemp ?? fcNum('boiler.dhw.curtemp2'))],
+    ['Wird geladen', tag(ctx.dhwOn, 'ja', 'nein')], ['Zirkulation', v.dhwCirc != null ? tag(v.dhwCirc) : null],
   ]));
-  circuits.forEach((c) => {
+  circuits.forEach((c, i) => {
     html.push(panel(c.name || c.id, [
-      ['Raumtemperatur', T2(c.roomTemp)], ['Raum-Sollwert', T2(c.roomSet)],
-      ['Betriebsart', c.mode ? esc(modeName(c.mode)) : null], ['Vorlauf', c.mixed ? T2(c.flowTemp) : null],
-      ['Vorlauf-Soll', T2(c.flowSet, 0)], ['Mischer', c.valve != null ? `${fmt(c.valve, 0)} %` : null],
-      ['Pumpe', c.pump != null ? tag(c.pump) : null],
+      ...(i ? [] : aussen),
+      ['Vorlauf ist / soll', c.mixed && c.flowTemp != null ? `${fmt(c.flowTemp)}${c.flowSet != null ? ' / ' + fmt(c.flowSet, 0) : ''} °C` : c.flowSet != null ? `Soll ${fmt(c.flowSet, 0)} °C` : null],
+      ['Raum gemessen', T2(c.roomTemp)], ['Raum-Soll am Regler', T2(c.roomSet)],
+      ['Betriebsart', c.mode ? esc(modeName(c.mode)) : null], ['Mischer offen', c.valve != null ? `${fmt(c.valve, 0)} %` : null],
+      ['Heizkreispumpe', c.pump != null ? tag(c.pump) : null],
     ], ` <span class="tag">${c.type === 'floor' ? 'Fußboden' : 'Heizkörper'}${c.mixed ? ' · gemischt' : ''}</span>`));
   });
   if (v.collectorTemp != null) html.push(panel('Solar', [
@@ -2630,10 +2630,16 @@ function renderDetails(v, circuits) {
     ['Differenz', v.tankBottomTemp != null ? T2(v.collectorTemp - v.tankBottomTemp, 1, 'K') : null],
     ['Solarpumpe', v.solarPump != null ? (v.solarPump && v.solarPumpMod ? `${fmt(v.solarPumpMod, 0)} %` : tag(v.solarPump)) : null],
   ]));
-  html.push(panel('Statistik', [
+  const std = (a, b) => (a != null || b != null ? (a || 0) + (b || 0) : null), rt = std(v.compRuntimeHeat, v.compRuntimeDhw);
+  html.push(hp ? panel('Zähler gesamt', [
+    ['Wärme erzeugt', T2(v.energyTotal, 0, 'kWh')], ['Strom verbraucht', T2(v.energyConsTotal, 0, 'kWh')], ['davon Heizstab', T2(v.auxEnergy, 0, 'kWh')],
+    ['Arbeitszahl', v.energyTotal && v.energyConsTotal ? fmt(v.energyTotal / v.energyConsTotal, 2) : null],
+    ['Kompressorstarts', T2(v.hpStarts, 0, '')], ['Kompressorlaufzeit', rt ? `${fmt(rt / 60, 0)} h` : null],
+    ['Laufzeit je Start', rt && v.hpStarts ? `${fmt(rt / v.hpStarts, 0)} min` : null],
+  ]) : panel('Zähler gesamt', [
     ['Brennerstarts', v.burnerStarts != null ? fmt(v.burnerStarts, 0) : null],
     ['Brennerlaufzeit', v.burnerMinutes != null ? `${fmt(v.burnerMinutes / 60, 0)} h` : null],
-    ['Ø Laufzeit je Start', v.burnerMinutes && v.burnerStarts ? `${fmt(v.burnerMinutes / v.burnerStarts)} min` : null],
+    ['Laufzeit je Start', v.burnerMinutes && v.burnerStarts ? `${fmt(v.burnerMinutes / v.burnerStarts)} min` : null],
   ]));
   $('details').innerHTML = html.join('');
 }
@@ -2661,7 +2667,7 @@ function renderLegend() {
     for (const e of L.elements) { if (e.type === 'heatpump' || e.type === 'groundloop') { used.add('brineIn'); used.add('brineOut'); } if (e.type === 'tank') used.add('flow'); }
   }
   $('legRoles').innerHTML = LEGEND_ROLES.filter((k) => used.has(k)).map((k) => `<span class="leg"><span class="sw" style="background:${ROLES[k].c}"></span>${ROLES[k].n}</span>`).join('');
-  $('colorBtn').textContent = temp ? 'Farben: Medium' : 'Farben: Temperatur';
+  $('colorBtn').textContent = temp ? 'Leitungen nach Medium färben' : 'Leitungen nach Temperatur färben';
 }
 $('colorBtn').addEventListener('click', () => {
   colorMode = colorMode === 'temp' ? 'medium' : 'temp';
@@ -3235,7 +3241,7 @@ function fcDur(min) {
   min = Math.max(0, Math.round(min));
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60), m = min % 60;
-  return h >= 24 ? `${Math.round(h / 24 * 10) / 10} Tg` : m ? `${h} h ${m} min` : `${h} h`;
+  return h >= 24 ? `${n0(h / 24, 1)} Tagen` : m ? `${h} h ${m} min` : `${h} h`;
 }
 const fcClock = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 async function fcLoad() {
@@ -3342,12 +3348,14 @@ function fcGauge(o) {
   }
   if (o.on != null) zones.push(o.onBelow ? `<i class="z zon" style="left:0;width:${X(o.on)}%"></i>` : `<i class="z zon" style="left:${X(o.on)}%;right:0"></i>`);
   if (o.off != null) zones.push(o.onBelow ? `<i class="z zoff" style="left:${X(o.off)}%;right:0"></i>` : `<i class="z zoff" style="left:0;width:${X(o.off)}%"></i>`);
-  const mk = (v, cls, lbl) => `<span class="mk ${cls}${ed(v)}" style="left:${X(v)}%"><b>${lbl}</b><em>${f(v)}</em></span>`;
+  const mk = (v, cls, lbl) => `<span class="mk ${cls}${ed(v)}" style="left:${X(v)}%"><b>${lbl}</b>${o.value != null && Math.abs(X(v) - X(o.value)) < 26 ? '' : `<em>${f(v)}</em>`}</span>`;
   const arrow = o.slope == null || Math.abs(o.slope) < 0.002 ? '→' : o.slope > 0 ? '↗' : '↘';
   return `<div class="fcg"><div class="bar">${zones.join('')}`
     + `${o.on != null ? mk(o.on, 'mon', 'an') : ''}${o.off != null ? mk(o.off, 'moff', 'aus') : ''}`
     + `${o.value != null ? `<span class="now${ed(o.value)}" style="left:${X(o.value)}%"><b>${f(o.value)} ${arrow}</b></span>` : ''}</div></div>`;
 }
+const fcOpen = new Set();
+$('fcGrid').addEventListener('toggle', (ev) => { const n = ev.target.dataset && ev.target.dataset.n; if (n) fcOpen[ev.target.open ? 'add' : 'delete'](n); }, true);
 function fcTile(o) {
   const st = o.state == null ? '<span class="fcst">unbekannt</span>' : `<span class="fcst ${o.state ? 'on' : ''}">${o.state ? 'läuft' : 'aus'}${o.since != null ? ` seit ${o.sinceKnown ? '' : 'über '}${fcDur(o.since)}` : ''}</span>`;
   let nx = '';
@@ -3358,8 +3366,7 @@ function fcTile(o) {
       + `</div>`;
   }
   return `<div class="fctile"><div class="fchead"><b>${esc(o.name)}</b>${st}</div>${nx}${o.gauge || ''}`
-    + `<ul class="fcrules">${(o.rules || []).map((r) => `<li><span class="rk ${r.k || ''}">${esc(r.l)}</span><span>${r.h}</span></li>`).join('')}</ul>`
-    + `${o.note ? `<div class="fcnote">${o.note}</div>` : ''}</div>`;
+    + `<details class="fcmore" data-n="${esc(o.name)}"${fcOpen.has(o.name) ? ' open' : ''}><summary>Regeln und Schwellen</summary><ul class="fcrules">${(o.rules || []).map((r) => `<li><span class="rk ${r.k || ''}">${esc(r.l)}</span><span>${r.h}</span></li>`).join('')}</ul>${o.note ? `<div class="fcnote">${o.note}</div>` : ''}</details></div>`;
 }
 const fcSrc = (learned, n, cfg) => (learned ? `<span class="src">gelernt aus ${n} Schaltvorgang${n === 1 ? '' : 'en'}</span>` : cfg ? `<span class="src">Einstellung ${esc(cfg)}</span>` : '<span class="src warn">Annahme</span>');
 
@@ -3427,7 +3434,7 @@ function renderForecast(force) {
     if (isHp && sil0 != null && sil1 != null && sil0 !== sil1) { const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; rules.push({ l: 'leise', k: 'blk', h: `Silent-Betrieb ${hm(sil0)}–${hm(sil1)} Uhr (Drehzahl begrenzt)` }); }
     const runMed = fcMed(L.runs), pMed = fcMed(L.pauses);
     tiles.push({
-      name: isHp ? 'Kompressor (Heizen)' : 'Brenner', state: on, since: since.min, sinceKnown: since.known, next, rules,
+      name: isHp ? 'Kompressor' : 'Brenner', state: on, since: since.min, sinceKnown: since.known, next, rules,
       gauge: fcGauge({ value: set != null && d != null ? set + d : null, on: set != null ? set + dOn : null, off: set != null ? set + dOff : null, onBelow: true, unit: ' °C', slope: sl }),
       note: [`Vorlauf ${ctx.flowTemp != null ? fmt(ctx.flowTemp, 1) + ' °C' : '–'} · Soll ${set != null ? fmt(set, 1) + ' °C' : '–'}`,
         runMed != null ? `typisch ${fcDur(runMed)} Laufzeit` : null, pMed != null ? `${fcDur(pMed)} Pause` : null,
@@ -3460,11 +3467,11 @@ function renderForecast(force) {
       gauge: auxDelay != null ? fcGauge({ value: comp ? def : 0, on: auxDelay, lo: 0, onBelow: false, unit: ' K·min', dec: 0 }) : '',
       rules: [
         auxDelay != null ? { l: 'an', k: 'on', h: `wenn das Wärmedefizit seit Kompressorstart <b>${fmt(auxDelay, 0)} K·min</b> erreicht (jetzt ${fmt(comp ? def : 0, 0)}) <span class="src">Einstellung boiler.auxheaterdelay</span>` } : null,
-        lim != null ? { l: 'Grenze', k: 'blk', h: `zusätzlich mind. ${fmt(lim, 1)} K unter Soll <span class="src">boiler.auxlimitstart</span>` } : null,
+        lim != null ? { l: 'Grenze', k: 'blk', h: `zusätzlich mind. ${fmt(lim, 1)} °C unter Soll <span class="src">boiler.auxlimitstart</span>` } : null,
         { l: 'aus', k: 'off', h: 'wenn der Vorlauf das Soll wieder erreicht' },
         blocked != null ? { l: 'Sperre', k: 'blk', h: `Zuheizer ${blocked ? '<b>gesperrt</b>' : 'freigegeben'} <span class="src">boiler.auxheateroff</span>` } : null,
       ].filter(Boolean),
-      note: 'Wärmedefizit: 10 Minuten lang 3 K unter Soll ergeben 30 K·min.',
+      note: 'Wärmedefizit: 10 Minuten lang 3 °C unter Soll ergeben 30 K·min.',
     });
   }
 
@@ -3519,7 +3526,7 @@ function renderForecast(force) {
     tiles.push({
       name, state: on, since: since.min, sinceKnown: since.known, next,
       rules: cont ? [{ l: 'an', k: 'on', h: `läuft auch bei stehendem ${isHp ? 'Kompressor' : 'Brenner'} (${fmt(offWhileGen / nOff * 100, 0)} % der Zeit)` }]
-        : [{ l: 'an', k: 'on', h: isHp ? 'mit dem Kompressor (Vorlauf vor dem Verdichter)' : 'mit dem Brenner' },
+        : [{ l: 'an', k: 'on', h: isHp ? 'mit dem Kompressor (startet kurz vorher)' : 'mit dem Brenner' },
           { l: 'aus', k: 'off', h: `nach dem ${isHp ? 'Kompressor' : 'Brenner'}${lagMed != null ? `, Nachlauf ≈ <b>${fcDur(lagMed)}</b> <span class="src">gelernt</span>` : pd != null ? `, Nachlauf ${fmt(pd, 0)} min <span class="src">boiler.pumpdelay</span>` : ''}` }],
     });
   };
@@ -3556,7 +3563,7 @@ function renderForecast(force) {
 
   $('fcGrid').innerHTML = tiles.map(fcTile).join('');
   $('fcCard').hidden = !tiles.length;
-  $('fcInfo').textContent = dhwLocal ? '· nur Einstellungen (ohne Verlauf)' : FC.hist ? `· Schwellen aus ${fcDur((S.t[N] - S.t[0]) / 60000)} Verlauf gelernt` : '· Verlauf wird geladen…';
+  $('fcInfo').textContent = dhwLocal ? 'nur Einstellungen (ohne Verlauf)' : FC.hist ? `gelernt aus dem Verlauf der letzten ${fcDur((S.t[N] - S.t[0]) / 60000).replace(/Tagen$/, 'Tage')}` : 'Verlauf wird geladen…';
 }
 
 /* ---------------------------------------------------------------- Seitenumschaltung */
@@ -3604,24 +3611,27 @@ document.addEventListener('change', (ev) => {
   PAGER_RENDER[el.id]();
 });
 
+/* Aufklappbare Zeile der Protokolle; offene Zeilen bleiben beim Neuzeichnen offen */
+const evOpenSet = new Set();
+const evItem = (kind, key, time, name, act, body, cls = '') => { const k = `${kind}|${key}`; return `<details class="evrow" data-o="${esc(k)}"${evOpenSet.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="t num">${time}</span><span class="n">${esc(name)}</span>${act ? `<span class="evact ${cls}">${act}</span>` : ''}</summary><div class="evmore">${body}</div></details>`; };
+document.addEventListener('toggle', (ev) => { const k = ev.target.dataset && ev.target.dataset.o; if (k) evOpenSet[ev.target.open ? 'add' : 'delete'](k); }, true);
+const chips = (list) => `<div class="evbasis">${list.filter((x) => x && x[1] != null && x[1] !== '').map(([l, v]) => `<span><b>${esc(l)}</b> ${v}</span>`).join('')}</div>`;
+
 /* ================================================================ Warmwasser-Protokoll */
 let dhwEntries = [], dhwCurrent = null, dhwRev = null, dhwLocal = false;
 const dFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dur = (s) => (s == null ? '–' : s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 const nz = (x, d = 1, u = '') => (x == null ? '<span class="dim">–</span>' : `${fmt(x, d)}${u ? ' ' + u : ''}`);
 function renderDhwLog() {
-  const rows = [], page = pageSlice('dhw', dhwEntries);
-  if (dhwCurrent && pagerState('dhw').page === 1) {
-    const el_ = (Date.now() - dhwCurrent.start) / 1000;
-    rows.push(`<tr class="running"><td>${dFmt.format(dhwCurrent.start)} · läuft${dhwCurrent.disinfect ? '<span class="thlead">Desinfektion</span>' : ''}</td><td>${dur(el_)}</td><td>${nz(dhwCurrent.tStart)} → ${nz(ctx.dhwTemp)} °C</td><td>${nz(dhwCurrent.set, 0, '°C')}</td><td>–</td><td>${nz(dhwCurrent.heat, 2, 'kWh')}</td><td>${nz(dhwCurrent.elec, 2, 'kWh')}</td><td>–</td><td>${nz(dhwCurrent.auxMin, 1, 'min')}</td><td>${dhwCurrent.starts ?? '–'}</td><td>–</td></tr>`);
-  }
-  for (const e of page) {
-    const dT = e.tStart != null && e.tEnd != null ? e.tEnd - e.tStart : null;
-    rows.push(`<tr><td>${dFmt.format(e.start)}${e.disinfect ? '<span class="thlead" title="Thermische Desinfektion">Desinfektion</span>' : ''}</td><td>${dur(e.dur)}</td><td>${nz(e.tStart)} → ${nz(e.tEnd)} °C ${dT != null ? `<span class="dim">(${dT >= 0 ? '+' : ''}${fmt(dT)} K)</span>` : ''}</td><td>${nz(e.set, 0, '°C')}</td><td>${nz(e.maxFlow, 1, '°C')}</td><td>${nz(e.heat, 2, 'kWh')}</td><td>${nz(e.elec, 2, 'kWh')}</td><td>${nz(e.cop, 1)}</td><td>${e.auxMin ? fmt(e.auxMin, 1) + ' min' : '<span class="dim">–</span>'}</td><td>${e.starts ?? '–'}</td><td>${nz(e.outdoor, 1, '°C')}</td></tr>`);
-  }
+  const rows = [], page = pageSlice('dhw', dhwEntries), o = (x, d, u) => (x == null ? null : `${fmt(x, d)} ${u}`);
+  const item = (e, run) => evItem('dhw', e.start, dFmt.format(e.start), `${fmt(e.tStart)} → ${fmt(run ? ctx.dhwTemp : e.tEnd)} °C${e.disinfect ? ' · Desinfektion' : ''}`, run ? 'läuft' : dur(e.dur).replace(/ \d\d s$/, ''),
+    chips([['Dauer', dur(run ? (Date.now() - e.start) / 1000 : e.dur)], ['Soll', o(e.set, 0, '°C')], ['Vorlauf höchstens', o(e.maxFlow, 1, '°C')], ['Wärme', o(e.heat, 2, 'kWh')], ['Strom', o(e.elec, 2, 'kWh')], ['Arbeitszahl', e.cop != null ? fmt(e.cop, 1) : null],
+      ['Heizstab', e.auxMin ? o(e.auxMin, 0, 'min') : 'aus'], ['Kompressorstarts', e.starts ?? null], ['Außen', o(e.outdoor, 1, '°C')]]), run ? 'on' : '');
+  if (dhwCurrent && pagerState('dhw').page === 1) rows.push(item(dhwCurrent, true));
+  for (const e of page) rows.push(item(e));
   $('dhwBody').innerHTML = rows.join('');
   renderPager('dhwPager', 'dhw', dhwEntries.length, renderDhwLog);
-  $('dhwInfo').textContent = dhwLocal ? '· Vorschau, nur im Browser' : dhwEntries.length ? `· ${dhwEntries.length} Einträge` : '';
+  $('dhwInfo').textContent = dhwLocal ? 'Vorschau, nur im Browser' : dhwEntries.length ? `${dhwEntries.length} Einträge` : '';
   $('dhwEmpty').textContent = rows.length ? '' : 'Noch keine Warmwasserladung erfasst. Die erste Ladung erscheint hier, sobald sie abgeschlossen ist.';
   // Übersicht
   const now = Date.now(), day0 = new Date(); day0.setHours(0, 0, 0, 0);
@@ -3632,13 +3642,11 @@ function renderDhwLog() {
   const wH = sum(week, 'heat'), wE = sum(week, 'elec');
   const box = (l, v) => `<div><div class="l">${esc(l)}</div><div class="v num">${v}</div></div>`;
   $('dhwSum').innerHTML = [
-    box('Ladungen heute', String(today.length)),
-    box('Ladungen 7 Tage', String(week.length)),
-    box('Ø Dauer (7 Tage)', week.length ? dur(avg(week, 'dur')) : '–'),
-    box('Ø Temperaturhub', week.length ? `${fmt(avg(week.map((e) => ({ d: e.tEnd != null && e.tStart != null ? e.tEnd - e.tStart : null })), 'd'))} K` : '–'),
-    box('Wärme 7 Tage', week.some((e) => e.heat != null) ? `${fmt(wH, 1)} kWh` : '–'),
-    box('Arbeitszahl WW 7 Tage', wH > 0 && wE > 0 ? fmt(wH / wE, 2) : '–'),
-    box('Heizstab 7 Tage', week.length ? `${fmt(sum(week, 'auxMin'), 0)} min` : '–'),
+    box('Ladungen in 7 Tagen', `${week.length}${today.length ? ` <small>heute ${today.length}</small>` : ''}`),
+    box('Dauer im Mittel', week.length ? dur(avg(week, 'dur')).replace(/ \d\d s$/, '') : '–'),
+    box('Strom in 7 Tagen', week.some((e) => e.elec != null) ? `${fmt(wE, 1)} kWh` : '–'),
+    box('Arbeitszahl', wH > 0 && wE > 0 ? fmt(wH / wE, 2) : '–'),
+    sum(week, 'auxMin') ? box('Heizstab in 7 Tagen', `${fmt(sum(week, 'auxMin'), 0)} min`) : '',
   ].join('');
 }
 async function loadDhwLog() {
@@ -3654,29 +3662,31 @@ async function loadDhwLog() {
 /* ---------------------------------------------------------------- Schaltprotokoll */
 let evEntries = [], evRev = null, evFilter = 'all';
 const evTog = new Set();   // Einträge, die von „alle auf/zu“ abweichen
-const EV_GROUPS = [['all', 'Alle'], ['gen', 'Kompressor / Brenner'], ['aux', 'Heizstab'], ['pump', 'Pumpen'], ['valve', 'Ventile / Mischer'], ['mode', 'Betriebsart'], ['fault', 'Störungen']];
+const EV_GROUPS = [['all', 'Alle'], ['gen', 'Kompressor'], ['aux', 'Heizstab'], ['pump', 'Pumpen'], ['valve', 'Ventile'], ['mode', 'Betriebsart'], ['fault', 'Störungen']];
 const tFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function renderEvents() {
   $('evFilter').innerHTML = EV_GROUPS.map(([k, n]) => {
     const c = k === 'all' ? evEntries.length : evEntries.filter((e) => e.group === k).length;
-    return `<button type="button" data-g="${k}" class="${evFilter === k ? 'on' : ''}">${esc(n)} <span class="dim">${c}</span></button>`;
+    if (!c && k !== 'all' && k !== evFilter) return '';
+    return `<button type="button" data-g="${k}" class="${evFilter === k ? 'on' : ''}">${k === 'gen' && kindOf(cur && cur.values) !== 'hp' ? 'Brenner' : esc(n)} <span class="dim">${c}</span></button>`;
   }).join('');
   const list = evFilter === 'all' ? evEntries : evEntries.filter((e) => e.group === evFilter);
+  let day = '';
   const key = 'ev:' + evFilter;
   const all = UI['view.evOffen'] === true;
   $('evAll').hidden = !list.length; $('evAll').textContent = all ? 'Alle einklappen' : 'Alle ausklappen';
   const foc = document.activeElement && document.activeElement.closest('#evBody .evrow'), fk = foc && foc.dataset.k;
-  $('evBody').innerHTML = pageSlice(key, list).map((e) => { const k = `${e.ts}|${e.id || e.name}|${e.action}`;
-    return `<details class="evrow" data-k="${esc(k)}"${all !== evTog.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="t num">${tFmt.format(e.ts)}</span><span class="n">${esc(e.name)}</span>`
+  $('evBody').innerHTML = pageSlice(key, list).map((e) => { const k = `${e.ts}|${e.id || e.name}|${e.action}`, tag_ = new Date(e.ts).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' }), head = tag_ === day ? '' : `<div class="evday">${day = tag_}</div>`;
+    return `${head}<details class="evrow" data-k="${esc(k)}"${all !== evTog.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="t num">${new Date(e.ts).toLocaleTimeString('de-DE')}</span><span class="n">${esc(e.name)}</span>`
     + `<span class="evact ${e.group === 'fault' ? (e.fault && e.fault.art !== 'alarm' ? 'hin' : 'err') : e.on === true ? 'on' : e.on === false ? 'off' : ''}">${esc(e.action)}</span></summary>`
-    + `<div class="evmore">${e.fault ? [['Bedeutung', e.fault.bedeutung + (e.fault.zeitraum ? ` (${e.fault.zeitraum})` : '')], ['Wie ernst ist das?', e.fault.stufe], ['Das kannst du tun', e.fault.selbst], ['Für den Fachbetrieb', e.fault.fach], ['Quelle', e.fault.quelle]].filter((x) => x[1]).map(([l, t]) => `<div class="evl">${l}</div><div>${esc(t)}</div>`).join('') : `<div class="evl">Ursache (abgeleitet)</div><div>${esc(e.reason)}</div>`}`
-    + ((e.basis || []).length ? `<div class="evl">Datengrundlage zum Schaltzeitpunkt</div><div class="evbasis">${e.basis.map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div>` : '') + '</div></details>'; }).join('');
+    + `<div class="evmore">${e.fault ? [['Bedeutung', e.fault.bedeutung + (e.fault.zeitraum ? ` (${e.fault.zeitraum})` : '')], ['Wie ernst ist das?', e.fault.stufe], ['Das kannst du tun', e.fault.selbst], ['Für den Fachbetrieb', e.fault.fach], ['Quelle', e.fault.quelle]].filter((x) => x[1]).map(([l, t]) => `<div class="evl">${l}</div><div>${esc(t)}</div>`).join('') : `<div class="evl">Ursache</div><div>${esc(e.reason)}</div>`}`
+    + ((e.basis || []).length ? `<div class="evl">Messwerte beim Schalten</div><div class="evbasis">${e.basis.map((b) => `<span><b>${esc(b.l)}</b> ${esc(b.v)}</span>`).join('')}</div>` : '') + '</div></details>'; }).join('');
   if (fk) { const n = [...$('evBody').children].find((x) => x.dataset.k === fk); if (n) n.querySelector('summary').focus({ preventScroll: true }); }
   renderPager('evPager', key, list.length, renderEvents);
-  $('evInfo').textContent = evEntries.length ? `· ${evEntries.length} Einträge` : '';
+  $('evInfo').textContent = evEntries.length ? `${evEntries.length} Einträge` : '';
   $('evEmpty').textContent = evEntries.length ? (list.length ? '' : 'Keine Einträge in dieser Kategorie.')
     : (dhwLocal ? 'Das Schaltprotokoll wird vom Server geführt und ist in der Browser-Vorschau nicht verfügbar.'
-      : 'Noch keine Schaltvorgänge erfasst. Einträge erscheinen, sobald eine Pumpe, ein Ventil oder der Verdichter schaltet.');
+      : 'Noch keine Schaltvorgänge erfasst. Einträge erscheinen, sobald eine Pumpe, ein Ventil oder der Kompressor schaltet.');
 }
 $('evFilter').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { evFilter = b.dataset.g; renderEvents(); } });
 $('evBody').addEventListener('click', (ev) => {
@@ -3718,12 +3728,11 @@ $('setFilter').addEventListener('click', (ev) => { const b = ev.target.closest('
 function renderSettingsLog() {
   const d = setData; if (!d) return;
   const kind = (e) => (e.key.startsWith('raum.') ? 'raum' : 'heizung'), list = setKind ? d.entries.filter((e) => kind(e) === setKind) : d.entries;
-  $('setPending').innerHTML = (d.pending || []).map((p) => `<div class="info"><b>${esc(p.label)}: ${esc(p.old)} → ${esc(p.new)} °C</b> seit ${new Date(p.ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. ${p.fenster ? 'Wird eingetragen, sobald das Fenster 2 Minuten geschlossen ist.' : `Wird gegen ${new Date(p.ab).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} eingetragen, wenn der Wert so bleibt.`}</div>`).join('');
+  $('setPending').innerHTML = (d.pending || []).map((p) => `<div class="info"><b>${esc(p.label)}: ${esc(dez(p.old))} → ${esc(dez(p.new))} °C</b> seit ${new Date(p.ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. ${p.fenster ? 'Wird eingetragen, sobald das Fenster 2 Minuten geschlossen ist.' : `Wird gegen ${new Date(p.ab).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} eingetragen, wenn der Wert so bleibt.`}</div>`).join('');
   document.querySelectorAll('#setFilter button').forEach((b) => b.classList.toggle('on', b.dataset.f === setKind));
-  $('setBody').innerHTML = pageSlice('set', list).map((e) => `<tr><td>${tFmt.format(e.ts)}</td><td class="l">${esc(e.label)}</td>`
-    + `<td class="l"><span class="dim">${esc(e.old)}</span></td><td class="l"><b>${esc(e.new)}</b></td><td class="l dim">${esc(e.key)}</td></tr>`).join('');
+  $('setBody').innerHTML = pageSlice('set', list).map((e) => evItem('set', `${e.ts}|${e.key}`, dFmt.format(e.ts), e.label.replace(/^(.*) · Raum-Soll$/, '$1: Soll-Temperatur').replace(/^HC\d+ · Heizkurve: /, 'Heizkurve: '), `${esc(dez(e.old))} → ${esc(dez(e.new))}`, chips([['Zeitpunkt', tFmt.format(e.ts)], ['Schlüssel', esc(e.key)]]))).join('');
   renderPager('setPager', 'set', list.length, renderSettingsLog);
-  $('setInfo').textContent = d.total ? `· ${d.total} Änderungen` : '';
+  $('setInfo').textContent = d.total ? `${d.total} Änderungen` : '';
   $('setEmpty').textContent = list.length ? '' : d.total ? 'In dieser Auswahl gibt es noch keine Änderung.' : d.baseline
     ? `Noch keine Änderung. Ausgangsstand vom ${tFmt.format(d.baseline.ts)} mit ${d.baseline.count} Einstellungen gespeichert.`
     : 'Der Ausgangsstand wird bei der ersten Abfrage gespeichert.';
@@ -3816,14 +3825,15 @@ for (const id of ['anFrom', 'anTo', 'anStep']) $(id).addEventListener('change', 
 async function anOpen() {
   if (dhwLocal) {
     for (const id of ['anCovBox', 'anDailyBody']) $(id).innerHTML = '';
-    $('anInfo').textContent = '· nur mit laufendem Server verfügbar (nicht in der Browser-Vorschau)';
+    $('anInfo').textContent = 'nur mit laufendem Server verfügbar (nicht in der Browser-Vorschau)';
     return;
   }
-  if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadProfile(); loadRoomsCfg(); }
-  else loadAnalysis();
-  loadThermostats(true);
+  let job; if (!AN.loaded) { AN.loaded = true; anSetQuick(30); loadProfile(); loadRoomsCfg(); }
+  else job = loadAnalysis();
+  const th = loadThermostats(true);
   clearInterval(thTimer);
   thTimer = setInterval(() => { if (['raeume', 'einst'].includes(document.body.dataset.view)) loadThermostats(); else clearInterval(thTimer); }, 30000);
+  return Promise.all([job, th]);
 }
 
 let anReq = 0;
@@ -3834,12 +3844,12 @@ async function loadAnalysis() {
   try {
     const r = await fetch(`api/analysis/summary?from=${AN.from}&to=${AN.to}`, { cache: 'no-store' });
     d = await r.json();
-    if (!r.ok) { $('anInfo').textContent = '· ' + (d.error || 'Fehler'); return; }
+    if (!r.ok) { $('anInfo').textContent = '' + (d.error || 'Fehler'); return; }
   } catch (_) { return; }
   if (my !== anReq) return;
   AN.summary = d;
   renderThermostats();
-  $('anInfo').textContent = d.firstDay ? `· Verlauf seit ${new Date(d.firstDay).toLocaleDateString('de-DE')}` : '· noch kein Verlauf aufgezeichnet';
+  $('anInfo').textContent = d.firstDay ? `Aufzeichnung seit ${new Date(d.firstDay).toLocaleDateString('de-DE')}` : 'noch keine Aufzeichnung';
   renderCoverage(d); renderDaily(d.days); loadDbStatus();
 }
 async function loadDbStatus() {
@@ -3856,24 +3866,17 @@ async function loadDbStatus() {
   } catch (_) { el.hidden = true; }
 }
 function renderCoverage(d) {
-  const c = d.coverage, boxes = [], warn = [];
-  const box = (l, pct, sub) => {
-    const low = pct != null && pct < 90;
-    if (low) warn.push(`${l}: nur ${fmt(pct, pct < 10 ? 1 : 0)} %`);
-    boxes.push(`<div><div class="l">${esc(l)}</div><div class="v ${low ? 'warn' : ''}">${pct == null ? '–' : fmt(pct, pct < 10 ? 1 : 0) + ' %'}</div>${sub ? `<div class="l">${esc(sub)}</div>` : ''}</div>`);
-  };
-  box('EMS-ESP', c.ems, `${c.daysWithData} von ${c.daysTotal} Tagen mit Daten`);
-  for (const [id, r] of Object.entries(c.rooms || {})) box(r.name || id, r.pct, 'Raumdaten');
-  $('anCovBox').innerHTML = boxes.join('');
-  $('anCovWarn').innerHTML = warn.length
-    ? `<span class="warn">Unter 90 % vollständig:</span> ${esc(warn.join(' · '))}. Lücken stehen im Paket in der README.`
-    : (c.daysWithData ? 'Alle Quellen mindestens 90 % vollständig.' : 'Im Zeitraum liegen noch keine Daten vor. Der Verlauf beginnt mit dem Start dieser Version.');
+  // Bezug: Tage seit Beginn der Aufzeichnung, nicht der ganze gewählte Zeitraum
+  const c = d.coverage, start = d.firstDay && d.firstDay > AN.from ? d.firstDay : AN.from, today = isoDay(new Date()), end = AN.to < today ? AN.to : today;
+  const all = Math.max(1, Math.round((new Date(end) - new Date(start)) / 864e5) + 1), k = c.daysTotal / all, pc = (x) => Math.min(100, x * k);
+  const rows = [['Heizung (EMS-ESP)', c.ems], ...Object.entries(c.rooms || {}).map(([id, q]) => [q.name || id, q.pct])].map(([l, x]) => [l, x == null ? null : pc(x)]);
+  $('anCovInfo').textContent = c.daysWithData ? `${c.daysWithData} Tage mit Daten seit ${new Date(start + 'T12:00').toLocaleDateString('de-DE')}` : 'im Zeitraum keine Daten';
+  $('anCovBox').innerHTML = c.daysWithData ? `<div class="covs">${rows.map(([l, x]) => `<div><span>${esc(l)}</span><i><b style="width:${x ?? 0}%"${x < 90 ? ' class="low"' : ''}></b></i><em>${x == null ? '–' : fmt(x, 0) + ' %'}</em></div>`).join('')}</div><p class="evnote">Der laufende Tag zählt voll mit und drückt die Werte. Größere Lücken stehen in der README des Pakets.</p>` : '<p class="evnote">Die Aufzeichnung beginnt mit dem ersten Start der App.</p>';
 }
+// Strom, Wärme und Arbeitszahl je Tag stehen in der Karte darüber
 const DCOLS = [
-  ['datum', 'Tag'], ['aussen_mittel', 'Außen Ø °C', 1], ['waerme_kwh', 'Wärme kWh', 1], ['strom_kwh', 'Strom kWh', 1], ['az_gesamt', 'AZ', 2],
-  ['az_heizen_ohne_heizstab', 'AZ Heizen', 2], ['az_heizen_mit_heizstab', 'AZ Heizen inkl. Heizstab', 2], ['starts', 'Starts', 0],
-  ['laufzeit_je_start_min', 'min je Start', 0], ['warmwasser_h', 'WW h', 1], ['heizstab_h', 'Heizstab h', 1],
-  ['vorlauf_abw_erzeuger_k', 'VL Ist−Soll K', 1], ['vollstaendig_ems_pct', 'Daten %', 0],
+  ['datum', 'Tag'], ['starts', 'Starts', 0], ['laufzeit_je_start_min', 'Laufzeit je Start, min', 0], ['warmwasser_h', 'Warmwasser, h', 1], ['heizstab_h', 'Heizstab, h', 1],
+  ['aussen_mittel', 'Außen, °C', 1], ['vorlauf_abw_erzeuger_k', 'Vorlauf über Soll, °C', 1], ['vollstaendig_ems_pct', 'Daten, %', 0],
 ];
 let dailyDays = [];
 function renderDaily(days) {
@@ -3882,32 +3885,15 @@ function renderDaily(days) {
   $('anDailyHead').innerHTML = `<tr>${cols.map(([, n]) => `<th>${esc(n)}</th>`).join('')}</tr>`;
   $('anDailyBody').innerHTML = pageSlice('daily', days.slice().reverse()).map((d) => `<tr>${cols.map(([k, , dec]) => (k === 'datum'
     ? `<td>${new Date(d.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>`
-    : `<td>${nf(d[k], dec)}${d.waerme_quelle === 'integriert' && k === 'waerme_kwh' ? '<span class="dim">*</span>' : ''}</td>`)).join('')}</tr>`).join('');
+    : `<td>${nf(d[k], dec)}</td>`)).join('')}</tr>`).join('');
   renderPager('anDailyPager', 'daily', days.length, () => renderDaily(dailyDays));
-  $('anDailyInfo').textContent = days.length ? `· ${days.length} Tage${days.some((d) => d.waerme_quelle === 'integriert') ? ' · * aus Leistung integriert' : ''}` : '';
-  scatter('anChartCop', days.map((d) => [d.aussen_mittel, d.az_heizen_ohne_heizstab ?? d.az_gesamt]), 'pt', 1);
-  scatter('anChartStarts', days.map((d) => [d.aussen_mittel, d.starts]), 'pt2', 0);
+  $('anDailyInfo').textContent = days.length ? `${days.length} Tage` : '';
+  // nur vollständige Tage, der laufende Tag würde das Bild verfälschen
+  const full = days.filter((d) => d.datum !== isoDay(new Date()) && (d.vollstaendig_ems_pct ?? 0) >= 80 && d.aussen_mittel != null);
+  const pts = (k) => full.filter((d) => d[k] != null).map((d) => ({ x: d.aussen_mittel, y: d[k], label: new Date(d.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' }) }));
+  dotChart($('anChartCop'), { pts: pts(full.some((d) => d.az_heizen_ohne_heizstab != null) ? 'az_heizen_ohne_heizstab' : 'az_gesamt').filter((q) => q.y > 0), c: 1, dec: 2, name: 'Arbeitszahl' });
+  dotChart($('anChartStarts'), { pts: pts('starts'), c: 4, dec: 0, name: 'Starts' });
 }
-/** einfaches Punktdiagramm (SVG, ohne Bibliothek) */
-function scatter(id, pts, cls, dec) {
-  const svg = $(id), W = 420, H = 240, L = 38, B = 26, T = 10, R = 10;
-  const p = pts.filter(([x, y]) => x != null && y != null && isFinite(x) && isFinite(y));
-  if (!p.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tk">noch keine Tageswerte</text>`; return; }
-  const nice = (a, b) => { if (a === b) { a -= 1; b += 1; } const pad = (b - a) * 0.08; return [a - pad, b + pad]; };
-  let [x0, x1] = nice(Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])));
-  let [y0, y1] = nice(Math.min(0, ...p.map((q) => q[1])), Math.max(...p.map((q) => q[1])));
-  const sx = (x) => L + (x - x0) / (x1 - x0) * (W - L - R), sy = (y) => H - B - (y - y0) / (y1 - y0) * (H - B - T);
-  const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const s = [1, 2, 5, 10].map((m) => m * st).find((m) => (b - a) / m <= n) || st * 10; const out = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) out.push(Math.round(v * 1e6) / 1e6 || 0); return out; };
-  let h = `<line class="ax" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H - B}"/>`;
-  const xt = ticks(x0, x1, 6), xd = xt.length > 1 && Math.abs(xt[1] - xt[0]) < 1 ? 1 : 0;
-  for (const v of xt) h += `<line class="ax" x1="${sx(v)}" y1="${H - B}" x2="${sx(v)}" y2="${H - B + 4}"/><text class="tk" x="${sx(v)}" y="${H - B + 15}" text-anchor="middle">${fmt(v, xd)}</text>`;
-  const yt = ticks(y0, y1, 5), yd = yt.length > 1 && Math.abs(yt[1] - yt[0]) < 1 ? 1 : 0;
-  for (const v of yt) h += `<line class="ax" x1="${L}" y1="${sy(v)}" x2="${W - R}" y2="${sy(v)}" opacity=".35"/><text class="tk" x="${L - 5}" y="${sy(v) + 3}" text-anchor="end">${fmt(v, yd)}</text>`;
-  h += `<text class="tk" x="${W - R}" y="${H - 2}" text-anchor="end">Außentemperatur Ø °C</text>`;
-  for (const [x, y] of p) h += `<circle class="${cls}" cx="${sx(x).toFixed(1)}" cy="${sy(y).toFixed(1)}" r="4.5"><title>${fmt(x)} °C → ${fmt(y, dec ? 2 : 0)}</title></circle>`;
-  svg.innerHTML = h;
-}
-
 /* Thermostate / Räume im Detail */
 const TF = { temp: 'Temperatur', setpoint: 'Soll', valve: 'Ventil', window: 'Fenster', humidity: 'Feuchte' };
 const TST = { ok: ['ok', 'empfangen'], fehlt: ['bad', 'Item nicht gefunden'], quelle: ['bad', 'Quelle nicht erreichbar'], leer: ['warn', 'kein gültiger Wert (z. B. NULL)'], keinwert: ['warn', 'noch kein Wert empfangen'] };
@@ -3927,64 +3913,68 @@ async function loadThermostats(force) {
   }
   renderThermostats();
 }
-function thSpark(id) {
-  const W = 300, H = 64;
-  if (!thHist || !thHist.t.length) return '<div class="sub thnone">Verlauf erscheint nach einigen Minuten.</div>';
-  const t0 = Date.now() - 86400000;
-  const idx = thHist.t.map((t, i) => [t, i]).filter(([t]) => t >= t0);
-  const get = (f) => idx.map(([t, i]) => [t, (thHist.v[`room.${id}.${f}`] || [])[i]]).filter(([, v]) => v != null);
-  const T = get('temp'), S = get('setpoint'), V = get('valve');
-  if (!T.length) return '<div class="sub thnone">Noch keine Temperaturwerte im Verlauf.</div>';
-  const vals = [...T, ...S].map(([, v]) => v);
-  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
-  const sx = (t) => ((t - t0) / 86400000 * W).toFixed(1), sy = (v) => (H - 4 - (v - lo) / (hi - lo) * (H - 14)).toFixed(1);
-  const line = (pts) => pts.map(([t, v], i) => `${i ? 'L' : 'M'}${sx(t)},${sy(v)}`).join(' ');
-  const area = V.length ? `M${sx(V[0][0])},${H} ` + V.map(([t, v]) => `L${sx(t)},${(H - v * (H - 8)).toFixed(1)}`).join(' ') + ` L${sx(V[V.length - 1][0])},${H} Z` : '';
-  return `<svg class="thspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${area ? `<path class="va" d="${area}"/>` : ''}`
-    + `${S.length ? `<path class="sp" d="${line(S)}"/>` : ''}<path class="tp" d="${line(T)}"/>`
-    + `<text x="2" y="9" class="tk">${fmt(hi, 1)}°</text><text x="2" y="${H - 2}" class="tk">${fmt(lo, 1)}°</text><text x="${W - 2}" y="9" class="tk" text-anchor="end">24 h</text></svg>`;
+const thOpen = new Set(), thCh = new Map();
+/** Diagramm eines Raums: letzte 24 Stunden; das Element bleibt beim Neuzeichnen der Liste erhalten */
+function thChart(id) {
+  const host = thCh.get(id); if (!host || !host.isConnected) return;
+  if (!thHist || !thHist.t.length) { host.innerHTML = '<div class="empty">Der Verlauf erscheint nach einigen Minuten.</div>'; return; }
+  if (host._at === thHistAt && host._w === host.clientWidth) return;
+  host._at = thHistAt; host._w = host.clientWidth;
+  const to = Date.now(), from = to - 86400000, i0 = Math.max(0, thHist.t.findIndex((t) => t >= from)), col = (f, k = 1) => (thHist.v[`room.${id}.${f}`] || thHist.t.map(() => null)).slice(i0).map((x) => (x == null ? null : x * k));
+  lineChart(host, { from, to, step: 900, t: thHist.t.slice(i0), series: [{ label: 'Temperatur', unit: '°C', c: 2, v: col('temp') }, { label: 'Soll am Thermostat', unit: '°C', c: 7, v: col('setpoint'), dash: true }, { label: 'Ventil offen', unit: '%', c: 1, v: col('valve', 100), dec: 0 }] }, { height: 120, empty: 'Noch keine Werte in den letzten 24 Stunden.' });
+}
+/** Zustand eines Raums jetzt: Führungsraum gegen das Ziel, sonst gegen das Soll des Thermostats */
+function thState(r) {
+  const v = (k) => (r.fields[k] ? r.fields[k].value : null), t = v('temp'), s = v('setpoint'), vo = v('valve'), z = r.lead && hbZiel;
+  if (t == null || (s == null && !z)) return { cls: '', txt: t == null ? 'keine Temperatur' : 'kein Soll' };
+  const lo = z ? z.min : s, hi = z ? z.max : s, tol = z ? .2 : .5;
+  if (t < lo - tol) return { cls: 'cold', txt: `${fmt(lo - t, 1)} °C zu kühl` };
+  if (t > hi + tol) return vo != null && vo <= .05 ? { cls: '', txt: `${fmt(t - hi, 1)} °C wärmer` } : { cls: 'warm', txt: `${fmt(t - hi, 1)} °C zu warm` };
+  return { cls: 'ok', txt: 'passt' };
 }
 function renderThermostats() {
   const all = (AN.rooms && AN.rooms.details) || [], now = (AN.rooms && AN.rooms.now) || Date.now();
-  const det = all.filter((r) => !r.thermostat);
-  const kids = (id) => all.filter((r) => r.thermostat === id);
+  const det = all.filter((r) => !r.thermostat), kids = (id) => all.filter((r) => r.thermostat === id);
   $('anTh').hidden = !det.length;
   if (!det.length) return;
   const days = (AN.summary && AN.summary.days) || [];
   const stat = (id) => {
-    const g = (k) => days.map((d) => d[`raum_${id}_${k}`]).filter((x) => x != null);
-    const abw = g('abw_k'), un = g('unter_h'), ue = g('ueber_h'), vo = g('ventil_offen_pct'), fe = g('fenster_h'), cov = days.map((d) => d[`vollstaendig_raum_${id}_pct`]).filter((x) => x != null);
-    const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null), sum = (a) => (a.length ? a.reduce((s, x) => s + x, 0) : null);
-    return { abw: avg(abw), un: sum(un), ue: sum(ue), vo: avg(vo), fe: sum(fe), cov: avg(cov), n: abw.length };
+    const g = (k) => days.map((d) => d[`raum_${id}_${k}`]).filter((x) => x != null), avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null), sum = (a) => (a.length ? a.reduce((s, x) => s + x, 0) : null);
+    const abw = g('abw_k'); return { abw: avg(abw), un: sum(g('unter_h')), ue: sum(g('ueber_h')), vo: avg(g('ventil_offen_pct')), fe: sum(g('fenster_h')), n: abw.length };
   };
-  $('anThGrid').innerHTML = det.map((r) => {
-    const f = r.fields, v = (k) => (f[k] ? f[k].value : null);
-    const t = v('temp'), s = v('setpoint'), d = t != null && s != null ? t - s : null;
-    const st = stat(r.id);
-    const rows = Object.entries(TF).map(([k, n]) => {
-      const x = f[k];
-      if (!x) return `<tr><td>${n}</td><td colspan="4" class="dim">nicht zugeordnet</td></tr>`;
-      const [cls, tip] = TST[x.status] || ['warn', x.status];
-      const val = x.value == null ? '–' : k === 'valve' ? `${Math.round(x.value * 100)} %` : k === 'window' ? (x.value ? 'offen' : 'zu') : k === 'humidity' ? `${fmt(x.value, 0)} %` : `${fmt(x.value, 1)} °C`;
-      return `<tr><td>${n}</td><td class="src" title="${esc(x.ref)}"><span class="dim">${esc(x.source)}:</span> ${esc(x.item)}</td>`
-        + `<td class="dim">${esc(x.state ?? '–')}</td><td><b>${val}</b></td><td><span class="thdot ${cls}" title="${esc(tip)}"></span>${ago(x.lastSeen, now)}</td></tr>`;
-    }).join('');
-    return `<div class="thcard"><div class="thhead"><div class="thtitle"><div class="thname"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}</div>`
-      + `<div class="sub">${[r.floor && r.floor.toUpperCase(), r.area != null ? fmt(r.area, 1) + ' m²' : null, r.circuit ? r.circuit.toUpperCase() : null, r.id].filter(Boolean).map(esc).join(' · ')}</div></div>`
-      + `<div class="thnow"><span class="big">${t != null ? fmt(t, 1) + '°' : '–'}</span><span class="sub">Soll ${s != null ? fmt(s, 1) + '°' : '–'}</span>`
-      + `${d != null ? `<span class="thdev ${d > 0.5 ? 'warm' : d < -0.5 ? 'cold' : 'ok'}">${d > 0 ? '+' : ''}${fmt(d, 1)} K</span>` : ''}</div></div>`
-      + `<div class="thbars"><div><span class="l">Ventil</span><span class="thbar"><i style="width:${v('valve') != null ? Math.round(v('valve') * 100) : 0}%"></i></span><span>${v('valve') != null ? Math.round(v('valve') * 100) + ' %' : '–'}</span></div>`
-      + `<div><span class="l">Fenster</span><span class="thv">${v('window') == null ? '–' : v('window') ? '<b class="warmtxt">offen</b>' : 'zu'}</span><span class="l">Feuchte</span><span class="thv">${v('humidity') != null ? fmt(v('humidity'), 0) + ' %' : '–'}</span></div></div>`
-      + (kids(r.id).length ? `<div class="thkids"><span class="l">Weitere Kreise an diesem Thermostat</span>${kids(r.id).map((k) => `<span class="thkid">${esc(k.name)}${k.area != null ? ` · ${fmt(k.area, 1)} m²` : ''}</span>`).join('')}</div>` : '')
-      + thSpark(r.id)
-      + `<div class="thstats">${st.n ? `<span>Ø ${st.abw > 0 ? '+' : ''}${fmt(st.abw, 1)} K zum Soll</span><span>${fmt(st.un, 1)} h zu kalt</span><span>${fmt(st.ue, 1)} h zu warm</span>`
-        + `<span>Ventil offen ${st.vo != null ? fmt(st.vo, 0) + ' %' : '–'}</span>${st.fe ? `<span>Fenster offen ${fmt(st.fe, 1)} h</span>` : ''}<span class="${st.cov < 90 ? 'warmtxt' : ''}" title="Anteil der Minuten mit Messwert im Zeitraum (der laufende Tag zählt voll)">Daten ${fmt(st.cov, 0)} %</span>` : '<span class="dim">Im gewählten Zeitraum noch keine Tageswerte</span>'}</div>`
-      + `<details><summary>Quellen und empfangene Werte</summary><table class="thsrc"><thead><tr><th>Wert</th><th>Quelle</th><th>Rohwert</th><th>Umgerechnet</th><th>Zuletzt</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
-  }).join('');
+  const act = document.activeElement, fk = act && act.matches('#anThGrid summary') && act.parentElement.dataset.id;
+  const card = (r) => {
+    const f = r.fields, v = (k) => (f[k] ? f[k].value : null), t = v('temp'), s = v('setpoint'), vo = v('valve'), S = thState(r), st = stat(r.id), z = r.lead && hbZiel, open = thOpen.has(r.id);
+    const bad = Object.values(f).filter((x) => x && x.status !== 'ok').length;
+    const sub = [z ? `Ziel ${n0(z.min)}–${n0(z.max)} °C (Thermostat ${s != null ? n0(s) : '–'} °C)` : s != null ? `Soll ${n0(s)} °C` : null, vo != null ? (vo <= .05 ? 'Ventil zu' : vo >= .95 ? 'Ventil ganz offen' : `Ventil ${Math.round(vo * 100)} % offen`) : null, v('window') ? '<b class="warmtxt">Fenster offen</b>' : null, bad ? `<span class="warmtxt">${bad} ${bad === 1 ? 'Wert fehlt' : 'Werte fehlen'}</span>` : null].filter(Boolean).join(' · ');
+    let body = '';
+    if (open) {
+      const rows = Object.entries(TF).filter(([k]) => f[k]).map(([k, n]) => {
+        const x = f[k], [cls, tip] = TST[x.status] || ['warn', x.status];
+        const val = x.value == null ? '–' : k === 'valve' ? `${Math.round(x.value * 100)} %` : k === 'window' ? (x.value ? 'offen' : 'zu') : k === 'humidity' ? `${fmt(x.value, 0)} %` : `${fmt(x.value, 1)} °C`;
+        return `<tr><td>${n}</td><td class="src" title="${esc(x.ref)}"><span class="dim">${esc(x.source)}:</span> ${esc(x.item)}</td><td class="dim">${esc(x.state ?? '–')}</td><td><b>${val}</b></td><td><span class="thdot ${cls}" title="${esc(tip)}"></span>${x.status === 'ok' ? ago(x.lastSeen, now) : esc(tip)}</td></tr>`;
+      }).join('');
+      const fact = (l, x) => (x == null ? '' : `<span>${l} <b>${x}</b></span>`), k = kids(r.id);
+      body = `<div class="rmbody"><div class="chlegend" style="margin-top:0">${legend([{ label: 'Temperatur', c: 2 }, { label: 'Soll am Thermostat', c: 7 }, { label: 'Ventil offen', c: 1 }])}</div><div class="thslot" data-id="${esc(r.id)}"></div>`
+        + (k.length ? `<p class="evnote">Dieses Thermostat steuert auch: ${k.map((x) => esc(x.name)).join(', ')}.</p>` : '')
+        + (st.n ? `<h4>Statistik, ${days.length} Tage</h4><div class="hkfacts">${fact('Abstand zum Thermostat-Soll im Mittel', `${st.abw > 0 ? '+' : ''}${fmt(st.abw, 1)} °C`)}${fact('Ventil offen', st.vo != null ? `${fmt(st.vo, 0)} % der Zeit` : null)}${fact('Mehr als 0,5 °C darunter', `${fmt(st.un, 0)} h`)}${fact('Mehr als 0,5 °C darüber', `${fmt(st.ue, 0)} h`)}${st.fe ? fact('Fenster offen', `${fmt(st.fe, 1)} h`) : ''}${fact('Luftfeuchte jetzt', v('humidity') != null ? `${fmt(v('humidity'), 0)} %` : null)}</div>` : '')
+        + `<h4>Empfangene Werte</h4><table class="thsrc"><thead><tr><th>Wert</th><th>Quelle</th><th>Rohwert</th><th>Umgerechnet</th><th>Empfangen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    return `<details class="rmcard throw" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}</span><span class="hbst">${sub}</span></span>`
+      + `<span class="thnow"><span class="big">${t != null ? fmt(t, 1) + '°' : '–'}</span><span class="thdev ${S.cls}">${S.txt}</span></span></summary>${body}</details>`;
+  };
+  $('anThGrid').innerHTML = byFloor(det.map((r) => ({ r, floor: r.floor }))).map((g) => `<div class="flhead"><b>${esc(g.name)}</b></div><div class="rmlist two">${g.items.map((x) => card(x.r)).join('')}</div>`).join('');
+  for (const e of $('anThGrid').querySelectorAll('.thslot')) { const id = e.dataset.id; if (!thCh.has(id)) { const d = document.createElement('div'); d.className = 'chart'; thCh.set(id, d); } e.replaceWith(thCh.get(id)); thChart(id); }
+  if (fk) { const e = [...$('anThGrid').querySelectorAll('.throw')].find((x) => x.dataset.id === fk); if (e) e.querySelector('summary').focus({ preventScroll: true }); }
   renderBalance();
   for (const c of $('anRoomBody').querySelectorAll('.rmcard')) c.querySelector('.rmlive').innerHTML = roomLive(c.dataset.id);
-  $('anThInfo').textContent = `· ${det.length} Räume · aktualisiert ${new Date(now).toLocaleTimeString('de-DE')}`;
+  $('anThInfo').textContent = `Stand ${new Date(now).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+  $('thPerInfo').textContent = days.length ? `${days.length} Tage mit Daten` : '';
 }
+$('anThGrid').addEventListener('click', (ev) => {
+  const m = ev.target.closest('.throw > summary'); if (!m) return; ev.preventDefault();
+  const id = m.parentElement.dataset.id; if (thOpen.has(id)) thOpen.delete(id); else thOpen.add(id); renderThermostats();
+});
 
 /* ---------------------------------------------------------------- Hydraulischer Abgleich (Richtwerte) */
 const HB_Q = { passivhaus: 12, kfw40: 25, kfw55: 35, kfw70: 45, neubau: 45, saniert: 60, teilsaniert: 80, unsaniert: 110 };
@@ -4030,7 +4020,7 @@ async function loadHbMeas() {
       for (const x of part) out[x] = { ist: avg(d.v[`room.${x}.temp`]), vo: avg(d.v[`room.${x}.valve`]) };
     }
     hbM = out; hbZiel = (await getJson('api/einstellungen')).einstellungen.ziel;
-    renderBalance();
+    renderThermostats();
   } catch (_) { hbMTs = 0; }
 }
 /** Bewertung eines Raums: { k: ok|more|less|wait|none, t: Zustand, a: Empfehlung } */
@@ -4041,9 +4031,9 @@ function hbJudge(r) {
   const lo = z ? z.min - 0.2 : soll - 0.5, hi = z ? z.max + 0.2 : soll + 0.5, ziel = z ? `${fmt(z.min, 1).replace(',0', '')}–${fmt(z.max, 1).replace(',0', '')} °C` : `${fmt(soll, 1).replace(',0', '')} °C`;
   const temp = `${fmt(ist, 1)} °C, ${z ? 'Ziel' : 'eingestellt'} ${ziel}`, open = vo == null ? '' : vo >= 85 ? 'Ventil offen' : vo <= 5 ? 'Ventil zu' : `Ventil ${fmt(vo, 0)} % offen`;
   const t = (w) => `${w}: ${temp}${open ? ` · ${open}` : ''}`;
-  if (ist < lo) return vo == null || vo >= 70 ? { k: 'more', t: t('Zu kühl'), a: 'Mehr Durchfluss einstellen' } : { k: 'wait', t: t('Zu kühl'), a: 'Noch nichts ändern', why: 'Das Ventil war im Schnitt nicht ganz offen. Der Raum hat also noch Reserve, am Durchfluss liegt es nicht.' };
-  if (ist > hi) return vo != null && vo < 40 ? { k: 'wait', t: t('Wärmer als nötig'), a: 'Nichts ändern', why: 'Das Ventil war überwiegend zu. Die Wärme kommt vermutlich aus Nachbarräumen oder von der Sonne, weniger Durchfluss würde daran kaum etwas ändern.' } : { k: 'less', t: t('Zu warm'), a: 'Weniger Durchfluss einstellen' };
-  return { k: 'ok', t: t('Passt'), a: 'Nichts ändern' };
+  if (ist < lo) return vo == null || vo >= 70 ? { k: 'more', t: t('Zu kühl'), a: 'zu kühl: Durchfluss erhöhen' } : { k: 'wait', t: t('Zu kühl'), a: 'nichts ändern', why: 'Das Ventil war im Schnitt nicht ganz offen. Der Raum hat also noch Reserve, am Durchfluss liegt es nicht.' };
+  if (ist > hi) return vo != null && vo < 40 ? { k: 'wait', t: t('Wärmer als nötig'), a: 'nichts ändern', why: 'Das Ventil war überwiegend zu. Die Wärme kommt vermutlich aus Nachbarräumen oder von der Sonne, weniger Durchfluss würde daran kaum etwas ändern.' } : { k: 'less', t: t('Zu warm'), a: 'zu warm: Durchfluss verringern' };
+  return { k: 'ok', t: t('Passt'), a: 'passt' };
 }
 function renderBalance(force) {
   const act = $('anHb').contains(document.activeElement) && document.activeElement.matches('input,select') ? document.activeElement : null;
@@ -4094,25 +4084,25 @@ function renderBalance(force) {
     if (Q != null) { sumQ += Q; sumV += V; } if (r.area) sumA += r.area;
     const parent = r.thermostat && det.find((x) => x.id === r.thermostat);
     let j = parent && !r.fields.temp ? judged[parent.id] : hbJudge(r);
-    if (parent && !r.fields.temp) j = { k: 'none', t: `Kein eigener Fühler, gleiches Ventil wie ${parent.name}`, a: { ok: 'Dort passt es.', more: 'Dort ist es zu kühl.', less: 'Dort ist es zu warm.', wait: 'Dort ist nichts zu ändern.' }[j && j.k] || '' };
+    if (parent && !r.fields.temp) j = { k: 'none', t: `Hier misst kein eigener Fühler. Das Ventil öffnet zusammen mit ${parent.name}.`, a: `Ventil wie ${parent.name}` };
     judged[r.id] = j;
     return { r, floor: r.floor || (parent && parent.floor), ti, Q, own: qs === 'eingetragen', V, dt, j, n: r.kreise || 1 };
   });
-  const lpm = (x) => fmt(x / 60, x / 60 < 0.95 ? 2 : 1), kid = (id) => det.filter((x) => x.thermostat === id).map((x) => x.name);
+  const lpm = (x) => fmt(x / 60, x / 60 < 0.95 ? 2 : 1);
   const row = ({ r, ti, Q, own, V, dt, j, n }) => `<details class="rmcard hbrow" data-id="${esc(r.id)}" data-open="${esc(r.id)}"${hbOpen.has(r.id) ? ' open' : ''}><summary><span class="chev">${CHEV}</span>`
-      + `<span class="rmmain"><span class="rmname"><b title="${esc(r.name)}">${esc(r.name)}</b></span><span class="hbst">${esc(j.t)}</span><span class="hbdo ${j.k}">${{ more: '▲ ', less: '▼ ', ok: '✓ ' }[j.k] || ''}${esc(j.a)}</span></span>`
-      + `<span class="hbset"><b>${V != null ? lpm(V / n) : '–'}</b> l/min<small>${V == null ? 'Fläche fehlt' : n > 1 ? `je Kreis, ${n} Kreise` : r.kreise ? '1 Kreis' : 'Raum gesamt'}</small></span></summary>`
-      + `<div class="rmbody">${j.why ? `<p class="evnote" style="margin-top:0"><b>Warum nichts ändern?</b> ${esc(j.why)}</p>` : ''}<p class="evnote" style="margin-top:0">${V == null ? 'Ohne Fläche oder Wärmebedarf lässt sich nichts berechnen.' : `<b>Rechnung:</b> ${own ? `${Math.round(Q)} W Wärmebedarf (von dir eingetragen)` : `${fmt(r.area, 1)} m² brauchen bei ${fmt(ta, 0)} °C draußen und ${fmt(ti, 1).replace(',0', '')} °C drinnen etwa ${Math.round(Q)} W`}. Kühlt sich das Wasser um ${fmt(dt, 1).replace(',0', '')} °C ab, sind dafür ${lpm(V)} l/min nötig (${fmt(V, 0)} l/h).${n > 1 ? ` Verteilt auf ${n} Kreise sind das je ${lpm(V / n)} l/min.` : ''}`}${kid(r.id).length ? ` Der Thermostat steuert auch: ${esc(kid(r.id).join(', '))}.` : ''}</p>`
+      + `<span class="rmmain"><span class="rmname"><b title="${esc(r.name)}">${esc(r.name)}</b></span><span class="hbdo ${j.k}">${{ more: '▲ ', less: '▼ ', ok: '✓ ' }[j.k] || ''}${esc(j.a)}</span></span>`
+      + `<span class="hbset"><b>${V != null ? lpm(V / n) : '–'}</b> l/min<small>${V == null ? 'Fläche fehlt' : n > 1 ? `je Kreis, ${n} Kreise` : r.kreise ? '1 Kreis' : ''}</small></span></summary>`
+      + `<div class="rmbody"><p class="evnote" style="margin-top:0"><b>${j.k === 'none' ? 'Bewertung' : 'Letzte 48 Stunden'}:</b> ${esc(j.t)}${j.why ? `. ${esc(j.why)}` : ''}</p><p class="evnote" style="margin:6px 0 10px">${V == null ? 'Ohne Fläche oder Wärmebedarf lässt sich nichts berechnen.' : `<b>Rechnung:</b> ${own ? `${Math.round(Q)} W Wärmebedarf (von dir eingetragen)` : `${fmt(r.area, 1)} m² brauchen bei ${fmt(ta, 0)} °C draußen und ${fmt(ti, 1).replace(',0', '')} °C drinnen etwa ${Math.round(Q)} W`}. Kühlt sich das Wasser um ${fmt(dt, 1).replace(',0', '')} °C ab, sind dafür ${lpm(V)} l/min nötig (${fmt(V, 0)} l/h).${n > 1 ? ` Verteilt auf ${n} Kreise sind das je ${lpm(V / n)} l/min.` : ''}`}</p>`
       + `<div class="rmform"><label class="vf">Anzahl Heizkreise am Verteiler<input class="inp hbin" data-k="kreise" type="number" min="1" step="1" placeholder="nicht eingetragen" value="${r.kreise ?? ''}"></label>`
       + `<label class="vf">Raumtemperatur für die Rechnung, °C<input class="inp hbin" data-k="norm_innen_c" type="number" step="0.5" placeholder="${ti}" value="${r.norm_innen_c ?? ''}"></label>`
       + `<label class="vf">Wärmebedarf in Watt, falls bekannt<input class="inp hbin" data-k="heizlast_w" type="number" step="10" placeholder="${Q != null ? `berechnet: ${Math.round(Q)}` : ''}" value="${r.heizlast_w ?? ''}"></label></div></div></details>`;
-  $('anHbBody').innerHTML = byFloor(rows).map((g) => `<div class="flhead"><b>${esc(g.name)}</b><span class="sub">zusammen ${fmt(g.items.reduce((a, x) => a + (x.V || 0), 0) / 60, 1)} l/min</span></div><div class="rmlist">${g.items.map(row).join('')}</div>`).join('');
+  $('anHbBody').innerHTML = byFloor(rows).map((g) => `<div class="flhead"><b>${esc(g.name)}</b><span class="sub">zusammen ${fmt(g.items.reduce((a, x) => a + (x.V || 0), 0) / 60, 1)} l/min</span></div><div class="rmlist two">${g.items.map(row).join('')}</div>`).join('');
   // Zusammenfassung: was ist zu tun?
   const names = (k) => rows.filter((x) => x.j.k === k).map((x) => esc(x.r.name)), more = names('more'), less = names('less'), okN = names('ok'), miss = rows.filter((x) => !x.r.kreise);
-  $('anHbTodo').innerHTML = `<div class="info hbtodo"><b>Empfehlung nach den letzten 48 Stunden</b>`
-    + (more.length ? `<div><span class="hbdo more">▲ Mehr Durchfluss</span> ${more.join(', ')}</div>` : '') + (less.length ? `<div><span class="hbdo less">▼ Weniger Durchfluss</span> ${less.join(', ')}</div>` : '')
-    + (okN.length ? `<div><span class="hbdo ok">✓ Passt</span> ${okN.join(', ')}</div>` : '') + (!more.length && !less.length ? `<div>${okN.length ? 'Am Verteiler ist nichts zu ändern.' : 'Noch keine Empfehlung möglich.'}</div>` : '')
-    + (miss.length ? `<div class="hbmiss">${miss.length === rows.length ? 'Noch ist bei keinem Raum' : `Bei ${miss.length} von ${rows.length} Räumen ist nicht`} die Anzahl der Heizkreise eingetragen. Zähle sie am Verteiler und trage sie beim Raum ein, dann steht hier der Wert je Kreis.</div>` : '') + '</div>';
+  $('anHbTodo').innerHTML = `<div class="info hbtodo"><b>Empfehlung aus den letzten 48 Stunden</b>`
+    + (more.length ? `<div><span class="hbdo more">▲ Zu kühl, Durchfluss erhöhen:</span> ${more.join(', ')}</div>` : '') + (less.length ? `<div><span class="hbdo less">▼ Zu warm, Durchfluss verringern:</span> ${less.join(', ')}</div>` : '')
+    + (okN.length ? `<div><span class="hbdo ok">✓ Passt:</span> ${okN.join(', ')}</div>` : '') + (!more.length && !less.length ? `<div>${okN.length ? 'Am Verteiler ist nichts zu ändern.' : 'Noch keine Empfehlung möglich.'}</div>` : '')
+    + (miss.length ? `<div class="hbmiss">${miss.length === rows.length ? 'Noch ist bei keinem Raum' : `Bei ${miss.length} von ${rows.length} Räumen ist nicht`} die Anzahl der Heizkreise eingetragen. Zähle sie am Verteiler und trage sie beim Raum ein, dann steht hier der Wert je Kreis. Bis dahin gelten die Werte für den ganzen Raum.</div>` : '') + '</div>';
   $('anHbSum').innerHTML = `Alle Räume zusammen: <b>${sumV ? fmt(sumV / 60, 1) : '–'} l/min</b> für ${fmt(sumQ / 1000, 1)} kW auf ${fmt(sumA, 0)} m².`;
   // Parameter
   $('anHbPar').innerHTML = `<label class="fld"><span>Wärmebedarf des Hauses am kältesten Tag</span><select class="inp" data-p="src">${Object.entries(src).map(([k, s]) => `<option value="${k}" ${k === pick ? 'selected' : ''} ${s ? '' : 'disabled'}>${s ? `${fmt(s.kw, 1)} kW – ${esc(s.txt)}` : { steckbrief: 'aus dem Steckbrief – dort nicht eingetragen', messung: `aus Messdaten – ${esc(reg.why || 'nicht verfügbar')}`, schaetzung: 'geschätzt – Wohnfläche fehlt im Steckbrief' }[k]}</option>`).join('')}</select></label>`
@@ -4192,10 +4182,10 @@ $('anNoteList').addEventListener('click', async (ev) => {
 /* Steckbrief */
 const PF = [
   ['h', 'Wärmeerzeuger'], ['geraet.typ', 'Gerätetyp', 'sel', [['', '–'], ['Wärmepumpe', 'Wärmepumpe'], ['Gaskessel', 'Gaskessel'], ['Ölkessel', 'Ölkessel'], ['Hybrid', 'Hybrid'], ['Pellets', 'Pellets'], ['Sonstige', 'Sonstige']]],
-  ['geraet.modell', 'Modell'], ['geraet.nennleistung_kw', 'Nennleistung kW', 'num'],
+  ['geraet.modell', 'Modell'], ['geraet.nennleistung_kw', 'Nennleistung, kW', 'num'],
   ['waermequelle', 'Wärmequelle', 'sel', [['', '–'], ['luft', 'Luft'], ['sole', 'Sole (Erdwärme)'], ['wasser', 'Grundwasser'], ['gas', 'Gas'], ['oel', 'Öl'], ['pellets', 'Pellets'], ['fernwaerme', 'Fernwärme'], ['sonstige', 'Sonstige']]],
-  ['puffer.vorhanden', 'Pufferspeicher', 'chk'], ['puffer.liter', 'Puffer Liter', 'num'], ['speicher_liter', 'Warmwasserspeicher Liter', 'num'],
-  ['h', 'Gebäude'], ['wohnflaeche_m2', 'Wohnfläche m²', 'num'], ['baujahr', 'Baujahr', 'num'], ['daemmstand', 'Dämmstand'], ['heizlast_kw', 'Heizlast kW (berechnet)', 'num'],
+  ['puffer.vorhanden', 'Pufferspeicher', 'chk'], ['puffer.liter', 'Puffergröße, Liter', 'num'], ['speicher_liter', 'Warmwasser­speicher, Liter', 'num'],
+  ['h', 'Gebäude'], ['wohnflaeche_m2', 'Wohnfläche, m²', 'num'], ['baujahr', 'Baujahr', 'num'], ['daemmstand', 'Dämmstand'], ['heizlast_kw', 'Heizlast laut Berechnung, kW', 'num'],
   ['h', 'Standort und Strom'], ['standort.plz', 'Postleitzahl'], ['standort.lat', 'Breitengrad (optional)', 'num'], ['standort.lon', 'Längengrad (optional)', 'num'],
   ['strom.tarif', 'Stromtarif'], ['strom.sperrzeiten', 'Sperrzeiten'],
   ['h', 'Wärmeverteilung je Heizkreis'], ['hk'],
@@ -4263,7 +4253,7 @@ async function loadRoomsCfg() {
   const info = (st, miss, set, env) => '· ' + [st === 'ok' ? 'verbunden' : st || (set ? 'eingetragen, noch von keinem Raum genutzt' : 'nicht eingerichtet'), miss && miss.length ? `nicht gefunden: ${miss.join(', ')}` : '', env ? 'Zugang aus Umgebungsvariablen' : ''].filter(Boolean).join(' · ');
   $('anOhInfo').textContent = info(sts.openhab, sts.openhabMissing, oh.url || eo.url, eo.url || eo.token);
   $('anHaInfo').textContent = info(sts.ha, sts.haMissing, hs.url || eo.haUrl, eo.haUrl || eo.haToken);
-  $('anRoomsInfo').textContent = [c.demoRooms ? '· Demo-Räume aktiv (bis eigene gespeichert werden)' : `· ${(c.rooms || []).length} Räume`,
+  $('anRoomsInfo').textContent = [c.demoRooms ? 'Demo-Räume aktiv (bis eigene gespeichert werden)' : `${(c.rooms || []).length} Räume`,
     ...[['openHAB', sts.openhab], ['Home Assistant', sts.ha]].filter(([, x]) => x && x !== 'ok').map(([n, x]) => `· ${n}: ${x}`)].join(' ');
   if (!rmDirty) renderRoomRows(c.rooms || []);          // ungespeicherte Eingaben nicht überschreiben
 }
@@ -4274,13 +4264,10 @@ function roomLive(id) {
   const lv = ((AN.rooms && AN.rooms.rooms) || []).find((r) => r.id === id);
   if (!lv) return '';
   const c = [];
-  if (lv.temp != null) c.push(['Ist', fmt(lv.temp) + '°']);
-  if (lv.setpoint != null) c.push(['Soll', fmt(lv.setpoint) + '°']);
-  if (lv.valve != null) c.push(['Ventil', Math.round(lv.valve * 100) + ' %']);
-  if (lv.window) c.push(['Fenster', '<span class="warmtxt">offen</span>']);
+  if (lv.temp != null) c.push(['gemessen', fmt(lv.temp) + '°']); else if (lv.valve != null) c.push(['Ventil', Math.round(lv.valve * 100) + ' %']);
   return c.map(([l, v]) => `<span><b>${v}</b>${l}</span>`).join('');
 }
-const roomSub = (r, name) => [r.area ? fmt(Number(r.area), 1) + ' m²' : null, r.circuit ? r.circuit.toUpperCase() : null, r.thermostat ? `Ventil über ${name(r.thermostat)}` : null, r.id].filter(Boolean).join(' · ');
+const roomSub = (r, name) => [r.area ? fmt(Number(r.area), 1) + ' m²' : null, r.circuit ? r.circuit.toUpperCase() : null, r.thermostat ? `Ventil wie ${name(r.thermostat)}` : null, r.id].filter(Boolean).join(' · ');
 function renderRoomRows(list) {
   const hcs = [...new Set([...((cur && cur.circuits) || []).map((c) => c.id), ...list.map((r) => r.circuit).filter(Boolean)])];
   const name = (id) => (list.find((x) => x.id === id) || {}).name || id;
@@ -4359,7 +4346,7 @@ function timeTicks(from, to, W) {
   const steps = [H, 2 * H, 3 * H, 6 * H, 12 * H].find((x) => span / x <= Math.floor(W / 54));
   const d = new Date(from);
   if (steps) { d.setMinutes(0, 0, 0); d.setHours(Math.ceil(d.getHours() / (steps / H)) * (steps / H)); for (let g = 0; d < to && g < 200; g++) { if (d >= from) out.push([+d, d.getHours() === 0 ? d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : `${d.getHours()}:00`]); d.setHours(d.getHours() + steps / H); } return out; }
-  const days = [1, 2, 7, 14].find((x) => span / D / x <= max);
+  const days = [1, 2, 3, 4, 7, 14].find((x) => span / D / x <= max);
   d.setHours(0, 0, 0, 0);
   if (days) { for (let g = 0; d < to && g < 200; g++) { if (d >= from) out.push([+d, d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })]); d.setDate(d.getDate() + days); } return out; }
   const mon = [1, 2, 3, 6, 12, 24].find((x) => span / D / 30.4 / x <= max) || 60;
@@ -4368,87 +4355,206 @@ function timeTicks(from, to, W) {
   return out;
 }
 const REDRAW = new Map();
-let rdT; window.addEventListener('resize', () => { clearTimeout(rdT); rdT = setTimeout(() => { for (const [h, f] of REDRAW) if (h.offsetParent) f(); }, 150); });
+let rdT; const redrawAll = () => { for (const [h, f] of REDRAW) { if (!h.isConnected) REDRAW.delete(h); else if (h.offsetParent) f(); } };
+window.addEventListener('resize', () => { clearTimeout(rdT); rdT = setTimeout(redrawAll, 150); });
+
+/* Grundgerüst aller Diagramme: antippen zeigt die Werte und lässt sie stehen, zwei Finger bzw. Strg + Mausrad
+   vergrößern, ziehen verschiebt den vergrößerten Ausschnitt, Doppeltippen vergrößert oder setzt zurück.
+   c: { W, L0, R0, y1, y0, pick(px, py) → Schlüssel|null, at(Schlüssel) → { x, html, dots, hair }|null, step(Schlüssel, ±1),
+        minSpan, redraw(), onZoom() }; host._z = sichtbarer Anteil [0–1, 0–1] der waagerechten Achse */
+const PINNED = new Set();
+let chUid = 0;
+const chZ = (host) => host._z || [0, 1];
+function chReset(host) { host._z = null; host._pin = null; PINNED.delete(host); }
+function chShow(host, key) {
+  const c = host._c, tip = host.querySelector('.chtip'), svg_ = host.querySelector('svg'), g = host.querySelector('.hdg'), hair = host.querySelector('.hair');
+  if (!c || !tip || !svg_ || !g) return;
+  const i = key == null ? null : c.at(key);
+  if (!i) { tip.style.opacity = 0; hair.style.opacity = 0; g.innerHTML = ''; return; }
+  hair.setAttribute('x1', i.x); hair.setAttribute('x2', i.x); hair.style.opacity = i.hair === false ? 0 : .6;
+  g.innerHTML = (i.dots || []).map((d) => `<circle class="hd" r="5.5" cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" fill="${d.c}"/>`).join('');
+  tip.innerHTML = i.html;
+  // oben oder unten, je nachdem, wo weniger Punkte verdeckt werden
+  const w = tip.offsetWidth, th = tip.offsetHeight, low = Math.max(c.y1, c.y0 - th - 4), hid = (y) => (i.dots || []).filter((d) => d.y > y - 8 && d.y < y + th + 8).length;
+  const below = i.tipY ?? (hid(low) < hid(c.y1) ? low : c.y1);
+  tip.style.transform = `translate(${Math.max(0, Math.min(c.W - w, i.x + 14 + w > c.W ? i.x - w - 14 : i.x + 14))}px,${below}px)`; tip.style.opacity = 1;
+}
+function chPin(host, key) { host._pin = key; if (key == null) PINNED.delete(host); else PINNED.add(host); chShow(host, key); }
+document.addEventListener('pointerdown', (ev) => { for (const h of [...PINNED]) if (!h.contains(ev.target)) chPin(h, null); }, true);
+function chDraw(host, svgHtml, c) {
+  if (!host.querySelector(':scope > .chhit')) {
+    host.innerHTML = '<div class="chin"></div><div class="chhit" tabindex="0" role="application" aria-label="Diagramm: antippen zeigt Werte, Pfeiltasten blättern"></div><button class="chreset" type="button" hidden>Ganzer Bereich</button>';
+    chEvents(host);
+  }
+  host._c = c;
+  host.querySelector('.chin').innerHTML = svgHtml + '<div class="chtip"></div>';
+  host.querySelector('.chreset').hidden = !host._z;
+  if (host._pin != null) chShow(host, host._pin);
+}
+function chEvents(host) {
+  const hit = host.querySelector('.chhit'), P = new Map(); let pinch = null, down = null, moved = false, raf = 0, tap = null;
+  const plot = () => host._c.W - host._c.L0 - host._c.R0;
+  const pos = (ev) => { const b = hit.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  const frac = (px) => Math.max(0, Math.min(1, (px - host._c.L0) / plot()));
+  const setZ = (a, w) => {
+    const c = host._c; w = Math.max(c.minSpan || .02, Math.min(1, w)); a = Math.max(0, Math.min(1 - w, a));
+    host._z = w > .995 ? null : [a, a + w];
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; host._c.redraw(); if (host._c.onZoom) host._c.onZoom(); });
+  };
+  const zoomAt = (px, k) => { const [a, b] = chZ(host), f = frac(px), w = (b - a) * k; setZ(a + f * (b - a) - f * Math.max(w, host._c.minSpan || .02), w); };
+  hit.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return;
+    P.set(ev.pointerId, pos(ev)); try { hit.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (P.size === 2) { const [p, q] = [...P.values()], [a, b] = chZ(host); pinch = { d: Math.max(20, Math.hypot(p[0] - q[0], p[1] - q[1])), w: b - a, f: a + frac((p[0] + q[0]) / 2) * (b - a) }; down = null; moved = true; return; }
+    down = { p: pos(ev), z: chZ(host) }; moved = false;
+  });
+  hit.addEventListener('pointermove', (ev) => {
+    const q = pos(ev); if (P.has(ev.pointerId)) P.set(ev.pointerId, q);
+    if (pinch && P.size === 2) { const [a, b] = [...P.values()], w = Math.max(host._c.minSpan || .02, Math.min(1, pinch.w * pinch.d / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])))); setZ(pinch.f - frac((a[0] + b[0]) / 2) * w, w); return; }
+    if (down) {
+      const dx = q[0] - down.p[0]; if (!moved && Math.abs(dx) < 6) return; moved = true;
+      if (host._z) { hit.style.cursor = 'grabbing'; setZ(down.z[0] - dx / plot() * (down.z[1] - down.z[0]), down.z[1] - down.z[0]); } else chPin(host, host._c.pick(...q) ?? host._pin);
+      return;
+    }
+    if (ev.pointerType === 'mouse' && host._pin == null && !pinch) chShow(host, host._c.pick(...q));
+  });
+  const end = (ev) => {
+    const was = P.delete(ev.pointerId); hit.style.cursor = '';
+    if (pinch) { if (!P.size) pinch = null; down = null; return; }
+    if (!was || !down) return;
+    const q = down.p; down = null;
+    if (ev.type !== 'pointerup' || moved) return;
+    if (tap && Date.now() - tap.t < 330 && Math.hypot(tap.q[0] - q[0], tap.q[1] - q[1]) < 28) { tap = null; chPin(host, null); if (host._z) setZ(0, 1); else zoomAt(q[0], .35); return; }
+    tap = { t: Date.now(), q };
+    const k = host._c.pick(...q); chPin(host, k != null && host._pin != null && JSON.stringify(k) === JSON.stringify(host._pin) ? null : k);
+  };
+  hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+  hit.addEventListener('pointerleave', () => { if (host._pin == null) chShow(host, null); });
+  hit.addEventListener('wheel', (ev) => {
+    if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); zoomAt(pos(ev)[0], Math.exp(ev.deltaY * .004)); }
+    else if (host._z && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { ev.preventDefault(); const [a, b] = host._z; setZ(a + ev.deltaX / plot() * (b - a), b - a); }
+  }, { passive: false });
+  hit.addEventListener('keydown', (ev) => {
+    const c = host._c, k = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (k) { ev.preventDefault(); const n = host._pin == null ? c.pick(c.L0 + plot() / 2, (c.y0 + c.y1) / 2) : c.step ? c.step(host._pin, k) : null; if (n != null) chPin(host, n); }
+    else if (ev.key === 'Escape') chPin(host, null); else if (ev.key === '+') zoomAt(c.L0 + plot() / 2, .6); else if (ev.key === '-') zoomAt(c.L0 + plot() / 2, 1.6);
+  });
+  host.querySelector('.chreset').addEventListener('click', () => setZ(0, 1));
+}
+const chOver = (y1, y0) => `<line class="hair" y1="${y1}" y2="${y0}"/><g class="hdg"></g>`;
+const chRow = (c, label, val) => `<div>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(label)}</span><em>${val}</em></div>`;
 function lineChart(host, d, opt = {}) {
   REDRAW.set(host, () => lineChart(host, d, opt));
   const W = host.clientWidth; if (!W) return;
   const has = d.series.some((x) => x.v.some((y) => y != null));
-  if (!has) { host.innerHTML = `<div class="empty">${esc(opt.empty || 'Für diesen Zeitraum gibt es keine Daten.')}</div>`; return; }
+  if (!has) { chReset(host); host.innerHTML = `<div class="empty">${esc(opt.empty || 'Für diesen Zeitraum gibt es keine Daten.')}</div>`; return; }
+  const [z0, z1] = chZ(host), V0 = d.from + (d.to - d.from) * z0, V1 = d.from + (d.to - d.from) * z1, fine = d.fine;
   const units = [...new Set(d.series.filter((x) => x.v.some((y) => y != null)).map((x) => x.unit))];
   const L0 = 44, R0 = 12, T0 = 20, PH = opt.height || (units.length === 1 ? 260 : units.length === 2 ? 190 : 140), GAP = 26, B0 = 22, H = units.length * (PH + GAP) + B0;
-  const X = (t) => L0 + (t - d.from) / (d.to - d.from) * (W - L0 - R0), gapMs = Math.max(d.step * 2600, 60000);
-  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.series.map((x) => x.label).join(', '))}">`;
-  const tt = timeTicks(d.from, d.to, W - L0 - R0), panels = [];
+  const X = (t) => L0 + (t - V0) / (V1 - V0) * (W - L0 - R0), inFine = (t) => fine && t >= fine.from && t <= fine.to;
+  const gap = (a, b) => Math.max((inFine(a) && inFine(b) ? fine.step : d.step) * 2600, 60000), id = `cl${++chUid}`;
+  // sichtbarer Ausschnitt, je ein Punkt mehr an den Rändern
+  let i0 = 0, i1 = d.t.length - 1; while (i0 < i1 && d.t[i0 + 1] < V0) i0++; while (i1 > i0 && d.t[i1 - 1] > V1) i1--;
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.series.map((x) => x.label).join(', '))}"><clipPath id="${id}"><rect x="${L0 - 3}" y="0" width="${W - L0 - R0 + 6}" height="${H}"/></clipPath>`;
+  const tt = timeTicks(V0, V1, W - L0 - R0), panels = [];
   units.forEach((u, i) => {
-    const ser = d.series.filter((x) => x.unit === u), y1 = T0 + i * (PH + GAP), y0 = y1 + PH - 8, vals = [];
+    const ser = d.series.filter((x) => x.unit === u), y1 = T0 + i * (PH + GAP), y0 = y1 + PH - 8;
     const band = ser.length <= 2 && d.step >= 900;
-    for (const x of ser) x.v.forEach((y, j) => { if (y == null) return; vals.push(y); if (band && x.min && x.min[j] != null) vals.push(x.min[j], x.max[j]); });
-    let lo = Infinity, hi = -Infinity; for (const y of vals) { if (y < lo) lo = y; if (y > hi) hi = y; }
+    let lo = Infinity, hi = -Infinity; const see = (y) => { if (y == null) return; if (y < lo) lo = y; if (y > hi) hi = y; };
+    for (const x of ser) for (let j = i0; j <= i1; j++) { if (x.v[j] == null) continue; see(x.v[j]); if (band && x.min && x.min[j] != null) { see(x.min[j]); see(x.max[j]); } }
+    if (lo > hi) { lo = 0; hi = 1; }
     if (u === '%' && lo >= 0 && hi <= 100) { lo = 0; hi = 100; } else { const m = (hi - lo) * 0.06 || 0.5; lo -= m; hi += m; }
     const Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - y1), yt = niceTicks(lo, hi, Math.max(3, Math.round(PH / 48))), dec = tickDec(yt);
     for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${L0 - 7}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${fmt(v, dec)}</text>`;
     h += `<text class="un" x="${L0 - 7}" y="${y1 - 8}" text-anchor="end">${esc(u || '–')}</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>`;
-    for (const m of d.marks || []) if (m.t >= d.from && m.t <= d.to) h += `<line class="mk" x1="${X(m.t).toFixed(1)}" x2="${X(m.t).toFixed(1)}" y1="${y1}" y2="${y0}"/>`;
+    for (const m of d.marks || []) if (m.t >= V0 && m.t <= V1) h += `<line class="mk" x1="${X(m.t).toFixed(1)}" x2="${X(m.t).toFixed(1)}" y1="${y1}" y2="${y0}"/>`;
+    h += `<g clip-path="url(#${id})">`;
+    const dots = (i1 - i0) * 13 < W - L0 - R0;           // bei wenigen Werten die einzelnen Punkte zeigen
     for (const x of ser) {
-      let p = '', up = '', dn = [], prev = null, bands = '';
+      let p = '', up = '', dn = [], prev = null, bands = '', pts = '';
       const close = () => { if (dn.length > 1) bands += `<path d="${up}${dn.reverse().join('')}Z" fill="var(--c${x.c})" opacity=".13"/>`; up = ''; dn = []; };
-      x.v.forEach((y, j) => {
-        if (y == null) return;
-        const t = d.t[j], nx = X(t).toFixed(1), cut = prev == null || t - prev > gapMs;
+      for (let j = i0; j <= i1; j++) {
+        const y = x.v[j]; if (y == null) continue;
+        const t = d.t[j], nx = X(t).toFixed(1), cut = prev == null || t - prev > gap(prev, t);
         p += `${cut ? 'M' : 'L'}${nx},${Y(y).toFixed(1)}`; if (cut) { p += 'h.01'; close(); }
+        if (dots) pts += `<circle r="2.8" cx="${nx}" cy="${Y(y).toFixed(1)}" fill="var(--c${x.c})"/>`;
         if (band && x.min && x.min[j] != null) { up += `${up ? 'L' : 'M'}${nx},${Y(x.max[j]).toFixed(1)}`; dn.push(`L${nx},${Y(x.min[j]).toFixed(1)}`); }
         prev = t;
-      });
+      }
       close();
-      h += bands + `<path class="ln" d="${p}" stroke="var(--c${x.c})"${x.dash ? ' stroke-dasharray="5 5"' : ''}/>`;
+      h += bands + `<path class="ln" d="${p}" stroke="var(--c${x.c})"${x.dash ? ' stroke-dasharray="5 5"' : ''}/>${pts}`;
     }
-    panels.push({ ser, Y });
+    h += '</g>'; panels.push({ ser, Y });
   });
   for (const [t, l] of tt) h += `<text x="${X(t).toFixed(1)}" y="${H - 8}" text-anchor="middle">${l}</text>`;
-  h += `<line class="hair" y1="${T0}" y2="${H - B0 - GAP}"/>${d.series.map((x, i) => `<circle class="hd" r="4.5" data-i="${i}" fill="var(--c${x.c})"/>`).join('')}</svg><div class="chtip"></div>`;
-  host.innerHTML = h;
-  const tip = host.querySelector('.chtip'), hair = host.querySelector('.hair'), dots = [...host.querySelectorAll('.hd')];
-  const hide = () => { tip.style.opacity = hair.style.opacity = 0; dots.forEach((x) => (x.style.opacity = 0)); };
-  host.onpointerleave = hide;
-  host.onpointermove = host.onpointerdown = (ev) => {
-    const bx = host.getBoundingClientRect(), px = ev.clientX - bx.left, t = d.from + (px - L0) / (W - L0 - R0) * (d.to - d.from);
-    let lo = 0, hi = d.t.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d.t[m] < t) lo = m; else hi = m; }
-    const j = Math.abs(d.t[lo] - t) <= Math.abs(d.t[hi] - t) ? lo : hi;
-    if (Math.abs(X(d.t[j]) - px) > 40) return hide();
-    const x = X(d.t[j]); hair.setAttribute('x1', x); hair.setAttribute('x2', x); hair.style.opacity = .6;
-    d.series.forEach((q, i) => { const pn = panels.find((z) => z.ser.includes(q)), y = q.v[j], c = dots[i]; if (!pn || y == null) { c.style.opacity = 0; return; } c.setAttribute('cx', x); c.setAttribute('cy', pn.Y(y)); c.style.opacity = 1; });
-    const near = (d.marks || []).filter((m) => Math.abs(X(m.t) - x) < 5).slice(0, 4);
-    const when = new Date(d.t[j]).toLocaleString('de-DE', d.step >= 86400 ? { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' } : { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    tip.innerHTML = `<b>${when}</b>${d.series.map((q) => (q.v[j] == null ? '' : `<div><i style="background:var(--c${q.c})"></i><span>${esc(q.label)}</span><em>${fmt(q.v[j], q.dec ?? 1)} ${esc(q.unit)}</em></div>`)).join('')}${near.map((m) => `<div class="n">${esc(m.label)}</div>`).join('')}`;
-    const w = tip.offsetWidth; tip.style.transform = `translate(${Math.max(0, Math.min(W - w, x + 14 + w > W ? x - w - 14 : x + 14))}px,${T0}px)`; tip.style.opacity = 1;
-  };
+  const any = (j) => d.series.some((q) => q.v[j] != null), near = (t) => { let lo = 0, hi = d.t.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d.t[m] < t) lo = m; else hi = m; } return Math.abs(d.t[lo] - t) <= Math.abs(d.t[hi] - t) ? lo : hi; };
+  chDraw(host, h + chOver(T0, H - B0 - GAP) + '</svg>', {
+    W, L0, R0, y1: T0, y0: H - B0, minSpan: Math.min(.5, 1800000 / (d.to - d.from)), redraw: () => lineChart(host, d, opt), onZoom: opt.onZoom,
+    pick(px) {
+      const j = near(V0 + (px - L0) / (W - L0 - R0) * (V1 - V0));
+      for (let k = 0; k < d.t.length; k++) { const c = [j - k, j + k].filter((q) => q >= 0 && q < d.t.length && Math.abs(X(d.t[q]) - px) <= 40 && d.t[q] >= V0 && d.t[q] <= V1); if (!c.length && k > 0) return null; const q = c.find(any); if (q != null) return d.t[q]; }
+      return null;
+    },
+    step(key, dir) { for (let j = near(key) + dir; j >= 0 && j < d.t.length; j += dir) if (any(j)) return d.t[j]; return key; },
+    at(key) {
+      const j = near(key), x = X(d.t[j]); if (d.t[j] < V0 || d.t[j] > V1 || !any(j)) return null;
+      const marks = (d.marks || []).filter((m) => Math.abs(X(m.t) - x) < 5).slice(0, 4);
+      const when = opt.when ? opt.when(j) : new Date(d.t[j]).toLocaleString('de-DE', d.step >= 86400 ? { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' } : { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return { x, dots: d.series.filter((q) => q.v[j] != null).map((q) => ({ x, y: panels.find((z) => z.ser.includes(q)).Y(q.v[j]), c: `var(--c${q.c})` })),
+        html: `<b>${when}</b>${d.series.map((q) => (q.v[j] == null ? '' : chRow(`var(--c${q.c})`, q.label, `${fmt(q.v[j], q.dec ?? 1)} ${esc(q.unit === 'AZ' ? '' : q.unit)}`))).join('')}${marks.map((m) => `<div class="n">${esc(m.label)}</div>`).join('')}` };
+    },
+  });
 }
 /** gestapelte Säulen: d: { cats: [Text], series: [{ label, c, v }], unit, dec, note(i) } */
 function barChart(host, d) {
   REDRAW.set(host, () => barChart(host, d));
   const W = host.clientWidth; if (!W) return;
-  const sums = d.cats.map((_, i) => d.series.reduce((s, x) => s + (x.v[i] || 0), 0)), max = Math.max(...sums, 0);
-  if (!(max > 0)) { host.innerHTML = '<div class="empty">Noch keine Werte.</div>'; return; }
-  const L0 = 48, R0 = 8, T0 = 20, H = 250, y0 = H - 24, yt = niceTicks(0, max * 1.04, 5), top = max * 1.04, n = d.cats.length, bw = (W - L0 - R0) / n, w = Math.max(2, Math.min(46, bw - 2)), Y = (v) => y0 - v / top * (y0 - T0), dec = tickDec(yt);
+  const N = d.cats.length, [z0, z1] = chZ(host), a0 = Math.max(0, Math.floor(z0 * N + 1e-6)), a1 = Math.min(N, Math.max(a0 + 1, Math.ceil(z1 * N - 1e-6))), idx = Array.from({ length: a1 - a0 }, (_, i) => a0 + i), n = idx.length;
+  const sums = d.cats.map((_, i) => d.series.reduce((s, x) => s + (x.v[i] || 0), 0)), max = Math.max(...idx.map((i) => sums[i]), 0);
+  if (!(Math.max(...sums, 0) > 0)) { chReset(host); host.innerHTML = '<div class="empty">Noch keine Werte.</div>'; return; }
+  const L0 = 48, R0 = 8, T0 = 20, H = 250, y0 = H - 24, top = (max || 1) * 1.04, yt = niceTicks(0, top, 5), bw = (W - L0 - R0) / n, w = Math.max(2, Math.min(46, bw - 2)), Y = (v) => y0 - v / top * (y0 - T0), dec = tickDec(yt);
   let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.series.map((x) => x.label).join(', '))}"><text class="un" x="${L0 - 7}" y="12" text-anchor="end">${esc(d.unit)}</text>`;
   for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, dec)}</text>`;
   const every = Math.ceil(n * 58 / (W - L0 - R0));
-  d.cats.forEach((c, i) => {
-    let base = 0; const x = L0 + bw * i + (bw - w) / 2, parts = d.series.filter((q) => q.v[i] > 0);
+  idx.forEach((i, s) => {
+    let base = 0; const x = L0 + bw * s + (bw - w) / 2, parts = d.series.filter((q) => q.v[i] > 0);
     parts.forEach((q, k) => {
       const a = Y(base), b = Y(base + q.v[i]), last = k === parts.length - 1, r = last ? Math.min(4, w / 2, Math.max(0, a - b)) : 0, bot = k ? a - 2 : a; base += q.v[i];
       if (bot - b < .5) return;
       h += `<path d="M${x},${bot}V${b + r}q0,${-r} ${r},${-r}H${x + w - r}q${r},0 ${r},${r}V${bot}Z" fill="var(--c${q.c})"${d.dim && d.dim[i] ? ' opacity=".55"' : ''}/>`;
     });
-    if (i % every === 0) h += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle">${esc(c)}</text>`;
+    if (s % every === 0) h += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle">${esc(d.cats[i])}</text>`;
   });
-  host.innerHTML = h + `<line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/></svg><div class="chtip"></div>`;
-  const tip = host.querySelector('.chtip'); host.onpointerleave = () => { tip.style.opacity = 0; };
-  host.onpointermove = host.onpointerdown = (ev) => {
-    const i = Math.floor((ev.clientX - host.getBoundingClientRect().left - L0) / bw); if (i < 0 || i >= n) { tip.style.opacity = 0; return; }
-    tip.innerHTML = `<b>${esc((d.long || d.cats)[i])}</b>${d.series.map((q) => (q.v[i] == null ? '' : `<div><i style="background:var(--c${q.c})"></i><span>${esc(q.label)}</span><em>${fmt(q.v[i], d.dec)} ${esc(d.unit)}</em></div>`)).join('')}${d.series.length > 1 && d.sum !== false ? `<div><span>Summe</span><em>${fmt(sums[i], d.dec)} ${esc(d.unit)}</em></div>` : ''}${d.note ? `<div class="n">${esc(d.note(i))}</div>` : ''}`;
-    const tw = tip.offsetWidth, x = L0 + bw * i + bw / 2; tip.style.transform = `translate(${Math.max(0, Math.min(W - tw, x + 14 + tw > W ? x - tw - 14 : x + 14))}px,${T0}px)`; tip.style.opacity = 1;
-  };
+  chDraw(host, h + `<line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>${chOver(T0, y0)}</svg>`, {
+    W, L0, R0, y1: T0, y0, minSpan: Math.min(1, 3 / N), redraw: () => barChart(host, d),
+    pick(px) { const s = Math.floor((px - L0) / bw); return s < 0 || s >= n || !(sums[idx[s]] > 0) ? null : idx[s]; },
+    step: (k, dir) => Math.max(a0, Math.min(a1 - 1, k + dir)),
+    at(i) {
+      if (i < a0 || i >= a1) return null; const x = L0 + bw * (i - a0) + bw / 2;
+      return { x, dots: [{ x, y: Y(sums[i]), c: 'var(--text)' }],
+        html: `<b>${esc((d.long || d.cats)[i])}</b>${d.series.map((q) => (q.v[i] == null ? '' : chRow(`var(--c${q.c})`, q.label, `${fmt(q.v[i], d.dec)} ${esc(d.unit)}`))).join('')}${d.series.length > 1 && d.sum !== false ? chRow('', 'Summe', `${fmt(sums[i], d.dec)} ${esc(d.unit)}`) : ''}${d.note ? `<div class="n">${esc(d.note(i))}</div>` : ''}` };
+    },
+  });
+}
+/** Punktdiagramm: d: { pts: [{ x, y, label }], c, xLabel, unit, dec, name } */
+function dotChart(host, d) {
+  REDRAW.set(host, () => dotChart(host, d));
+  const W = host.clientWidth; if (!W) return;
+  if (!d.pts.length) { chReset(host); host.innerHTML = '<div class="empty">Noch keine vollständigen Tage.</div>'; return; }
+  const xs = d.pts.map((q) => q.x), a = Math.min(...xs), b = Math.max(...xs), pad = Math.max(.5, (b - a) * .06), F0 = a - pad, F1 = b + pad, [z0, z1] = chZ(host), x0 = F0 + (F1 - F0) * z0, x1 = F0 + (F1 - F0) * z1;
+  const vis = d.pts.filter((q) => q.x >= x0 && q.x <= x1), ys = (vis.length ? vis : d.pts).map((q) => q.y), m = Math.max(.3, (Math.max(...ys) - Math.min(...ys)) * .15), lo = Math.max(0, Math.min(...ys) - m), hi = Math.max(...ys) + m;
+  const L0 = 38, R0 = 12, T0 = 14, H = 230, y0 = H - 40, X = (v) => L0 + (v - x0) / (x1 - x0) * (W - L0 - R0), Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - T0), yt = niceTicks(lo, hi, 4), xt = niceTicks(x0, x1, Math.max(3, Math.floor(W / 80)));
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(d.name)}">`;
+  for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, tickDec(yt))}</text>`;
+  for (const v of xt) h += `<text x="${X(v)}" y="${y0 + 16}" text-anchor="middle">${fmt(v, tickDec(xt))}</text>`;
+  h += `<text x="${W - R0}" y="${H - 6}" text-anchor="end">Außentemperatur im Tagesmittel, °C</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>`;
+  for (const q of vis) h += `<circle cx="${X(q.x).toFixed(1)}" cy="${Y(q.y).toFixed(1)}" r="5" fill="var(--c${d.c})" stroke="var(--panel)" stroke-width="1.5"/>`;
+  chDraw(host, h + chOver(T0, y0) + '</svg>', {
+    W, L0, R0, y1: T0, y0, minSpan: .08, redraw: () => dotChart(host, d),
+    pick(px, py) { let best = null, bd = 34; d.pts.forEach((q, i) => { if (!vis.includes(q)) return; const e = Math.hypot(X(q.x) - px, Y(q.y) - py); if (e < bd) { bd = e; best = i; } }); return best; },
+    step(k, dir) { const o = vis.map((q) => d.pts.indexOf(q)).sort((i, j) => d.pts[i].x - d.pts[j].x); return o[Math.max(0, Math.min(o.length - 1, o.indexOf(k) + dir))]; },
+    at(i) { const q = d.pts[i]; if (!q || !vis.includes(q)) return null; return { x: X(q.x), hair: false, tipY: T0, dots: [{ x: X(q.x), y: Y(q.y), c: `var(--c${d.c})` }], html: `<b>${esc(q.label)}</b>${chRow(`var(--c${d.c})`, d.name, `${fmt(q.y, d.dec)}`)}${chRow('', 'Außen', `${fmt(q.x)} °C`)}` }; },
+  });
 }
 const legend = (list) => list.map((x) => `<span><i class="${x.cls || ''}" style="background:var(--c${x.c})"></i>${esc(x.label)}</span>`).join('');
 const getJson = async (u) => { const r = await fetch(u, { cache: 'no-store' }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Fehler'); return d; };
@@ -4479,8 +4585,8 @@ async function chOpen() {
     if (!CH.sel.length) { const p = PRESETS.map((x) => presetKeys(x)).find((x) => x.length > 1) || CH.keys.slice(0, 3).map((x) => x.key); chSet(p); }
     if (!CH.keys.length) CH.keys = null;                // noch keine Aufzeichnung: beim nächsten Öffnen neu laden
   }
-  $('chPreset').innerHTML = '<option value="">wählen …</option>' + PRESETS.filter((x) => presetKeys(x).length).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
-  loadChart();
+  $('chPreset').innerHTML = '<option value="">eigene Auswahl</option>' + PRESETS.filter((x) => presetKeys(x).length).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+  return loadChart();
 }
 const presetKeys = ([, , k]) => (Array.isArray(k) ? k.filter(chKey) : (CH.keys || []).filter((x) => k.test(x.key)).map((x) => x.key)).slice(0, 8);
 function chRange() {
@@ -4491,22 +4597,39 @@ function chRange() {
 async function loadChart() {
   document.querySelectorAll('#chLen button').forEach((b) => b.classList.toggle('on', b.dataset.d === CH.len));
   $('chNext').disabled = !CH.end || CH.len === 'all'; $('chPrev').disabled = CH.len === 'all';
-  $('chPickInfo').textContent = `· ${CH.sel.length} von höchstens 8`;
+  $('chPickInfo').textContent = `${CH.sel.length} gewählt, höchstens 8`;
   $('chLegend').innerHTML = CH.sel.map((x) => `<span><i style="background:var(--c${x.c})"></i>${esc((chKey(x.k) || {}).label)}<button type="button" data-k="${esc(x.k)}" title="Entfernen" aria-label="${esc((chKey(x.k) || {}).label)} entfernen">×</button></span>`).join('');
+  { const have = CH.sel.map((x) => x.k).sort().join(), m = PRESETS.find((x) => { const k = presetKeys(x); return k.length && [...k].sort().join() === have; }); $('chPreset').value = m ? m[0] : ''; }
   renderChKeys();
   if (!CH.sel.length) { $('chPlot').innerHTML = '<div class="empty">Wähle oben eine Vorlage oder einzelne Werte.</div>'; $('chInfo').textContent = ''; return; }
   const [from, to] = chRange(), my = ++CH.req;
-  $('chInfo').textContent = '· wird geladen …';
-  let d; try { d = await getJson(`api/chart?from=${Math.round(from)}&to=${Math.round(to)}&keys=${CH.sel.map((x) => encodeURIComponent(x.k)).join(',')}`); } catch (e) { if (my === CH.req) $('chInfo').textContent = '· ' + e.message; return; }
+  $('chInfo').textContent = 'wird geladen …';
+  let d; try { d = await getJson(`api/chart?from=${Math.round(from)}&to=${Math.round(to)}&keys=${CH.sel.map((x) => encodeURIComponent(x.k)).join(',')}`); } catch (e) { if (my === CH.req) $('chInfo').textContent = '' + e.message; return; }
   if (my !== CH.req) return;
   const sc = (a, f) => (f === 1 || !a ? a : a.map((x) => (x == null ? null : x * f)));
-  d.series = CH.sel.filter((x) => chKey(x.k) && d.v[x.k]).map((x) => { const K = chKey(x.k); return { key: x.k, label: K.label, unit: K.unit, c: x.c, v: sc(d.v[x.k], K.f), min: K.sw ? null : sc(d.min[x.k], K.f), max: K.sw ? null : sc(d.max[x.k], K.f), dec: K.unit === '%' ? 0 : 1 }; });
+  const mk = (d) => CH.sel.filter((x) => chKey(x.k) && d.v[x.k]).map((x) => { const K = chKey(x.k); return { key: x.k, label: K.label, unit: K.unit, c: x.c, v: sc(d.v[x.k], K.f), min: K.sw ? null : sc(d.min[x.k], K.f), max: K.sw ? null : sc(d.max[x.k], K.f), dec: K.unit === '%' ? 0 : 1 }; });
+  d.series = mk(d);
   if ($('chMarks').checked) d.marks = await chMarks();
   if (my !== CH.req) return;
   CH.data = d;
   const df = { day: '2-digit', month: '2-digit', year: '2-digit' };
-  $('chInfo').textContent = `· ${new Date(from).toLocaleDateString('de-DE', df)} bis ${new Date(to).toLocaleDateString('de-DE', df)} · ${{ 120: '2-Minuten-Werte', 300: '5-Minuten-Werte', 900: '15-Minuten-Werte', 3600: 'Stundenmittel', 86400: 'Tagesmittel' }[d.step]}`;
-  lineChart($('chPlot'), d);
+  $('chInfo').textContent = `${new Date(from).toLocaleDateString('de-DE', df)} bis ${new Date(to).toLocaleDateString('de-DE', df)} · ${{ 120: '2-Minuten-Werte', 300: '5-Minuten-Werte', 900: '15-Minuten-Werte', 3600: 'Stundenmittel', 86400: 'Tagesmittel' }[d.step]}`;
+  const host = $('chPlot'), sig = `${CH.len}|${CH.end || ''}|${CH.sel.map((x) => x.k)}`;
+  if (CH.sig !== sig) { chReset(host); CH.sig = sig; }
+  // vergrößerter Ausschnitt: feinere Werte nachladen und in die Reihen einsetzen
+  let zt = null, busy = '';
+  const onZoom = () => { clearTimeout(zt); zt = setTimeout(async () => {
+    if (!host._z || my !== CH.req) return;
+    const [a, b] = host._z, S = d.to - d.from, w = (b - a) * S, f = Math.max(d.from, d.from + a * S - w / 2), t = Math.min(d.to, d.from + b * S + w / 2), key = `${Math.round(f / 6e4)}-${Math.round(t / 6e4)}`;
+    const cur_ = view.fine; if (busy === key || (cur_ && cur_.from <= d.from + a * S && cur_.to >= d.from + b * S && cur_.w <= w * 2.5)) return;
+    busy = key; let e; try { e = await getJson(`api/chart?from=${Math.round(f)}&to=${Math.round(t)}&keys=${CH.sel.map((x) => encodeURIComponent(x.k)).join(',')}`); } catch (_) { return; }
+    if (my !== CH.req || !(e.step < d.step) || !e.t.length) return;
+    const n0 = d.t.filter((x) => x < e.t[0]).length, n1 = d.t.filter((x) => x <= e.t[e.t.length - 1]).length, join = (x, y) => (x && y ? [...x.slice(0, n0), ...y, ...x.slice(n1)] : null), E = mk(e);
+    view = { ...d, t: join(d.t, e.t), fine: { from: f, to: t, w, step: e.step }, series: d.series.map((q) => { const z = E.find((x) => x.key === q.key); return z ? { ...q, v: join(q.v, z.v), min: join(q.min, z.min), max: join(q.max, z.max) } : { ...q, v: join(q.v, e.t.map(() => null)), min: null, max: null }; }) };
+    lineChart(host, view, { onZoom });
+  }, 350); };
+  let view = d;
+  lineChart(host, d, { onZoom });
 }
 async function chMarks() {
   const out = [];
@@ -4546,49 +4669,61 @@ $('chCsv').addEventListener('click', () => {
 let HK = null, appCfg = null, tibber = null;
 async function hkOpen() {
   if (dhwLocal) { $('hkOut').innerHTML = '<div class="info">Der Assistent braucht den laufenden Server.</div>'; return; }
-  $('hkInfo').textContent = HK ? '' : '· wird berechnet …';
-  try { HK = await getJson('api/heizkurve'); } catch (e) { $('hkInfo').textContent = '· ' + e.message; return; }
+  $('hkInfo').textContent = HK ? '' : 'wird berechnet …';
+  try { HK = await getJson('api/heizkurve'); } catch (e) { $('hkInfo').textContent = '' + e.message; return; }
   if (HK.ziel && document.activeElement !== $('hkMin') && document.activeElement !== $('hkMax') && $('hkSave').hidden) { $('hkMin').value = HK.ziel.min; $('hkMax').value = HK.ziel.max; }
-  renderHk(); vgLoad();
+  renderHk(); return vgLoad();
 }
 function renderHk() {
   const d = HK, K = d.kurve, tC = (x) => (x == null ? '–' : fmt(x, 1) + ' °C');
-  $('hkInfo').textContent = d.seit ? `· Kurve zuletzt geändert am ${dFmt.format(d.seit)}` : '';
+  $('hkInfo').textContent = d.seit ? `zuletzt geändert am ${dFmt.format(d.seit)}` : '';
   if (!K || K.auslegung == null) { $('hkPlot').innerHTML = ''; $('hkLegend').innerHTML = ''; $('hkOut').innerHTML = `<div class="info">${esc(d.grund || 'Keine Heizkurve gefunden.')}</div>`; return; }
   const P = d.vorschlag, N = P && P.aenderung ? P.auslegung : null;
   drawCurve(d, N);
   const M = d.messung;
-  $('hkOut').innerHTML = `<div class="hkbig"><div class="l">Auslegungstemperatur</div><div class="v">${N != null ? `${fmt(K.auslegung, 0)} → ${fmt(N, 0)} <small>°C</small>` : `${fmt(K.auslegung, 0)} <small>°C ${P ? '· so lassen' : ''}</small>`}</div>`
-    + `<p>${esc(P ? P.grund : (d.hinweise[0] || ''))}</p>${N != null ? `<p><b>Wirkung:</b> Vorlauf beim jetzigen Wetter etwa ${fmt(Math.abs(P.vorlauf_aenderung), 1)} K ${P.vorlauf_aenderung < 0 ? 'niedriger' : 'höher'}.</p>` : ''}${d.wartet && d.wartet.bis ? `<p>Neuer Vorschlag ab etwa ${dFmt.format(d.wartet.bis)}.</p>` : ''}</div>`
-    + (M ? `<div class="hkfacts"><span>Raum nachts <b>${fmt(M.raum, 1)} °C</b></span><span>Ziel <b>${fmt(d.ziel.min, 1)}–${fmt(d.ziel.max, 1)} °C</b></span><span>Außen (gedämpft) <b>${tC(M.aussen)}</b></span><span>Ventile offen <b>${M.ventil == null ? '–' : M.ventil + ' %'}</b></span><span>Vorlauf <b>${tC(M.vorlauf)}</b></span><span>Ausgewertet <b>${fmt(M.tage, 1)} Tage</b></span></div>` : '')
+  $('hkOut').innerHTML = `<div class="hkbig"><div class="l">${N != null ? 'Vorschlag für die Auslegungstemperatur' : 'Auslegungstemperatur'}</div><div class="v">${N != null ? `${fmt(K.auslegung, 0)} → ${fmt(N, 0)} <small>°C</small>` : `${fmt(K.auslegung, 0)} <small>°C ${P ? '· so lassen' : ''}</small>`}</div>`
+    + `<p>${esc(P ? P.grund : (d.hinweise[0] || ''))}</p>${N != null ? `<p><b>Wirkung:</b> Vorlauf beim jetzigen Wetter etwa ${fmt(Math.abs(P.vorlauf_aenderung), 1)} °C ${P.vorlauf_aenderung < 0 ? 'niedriger' : 'höher'}.</p>` : ''}${d.wartet && d.wartet.bis ? `<p>Neuer Vorschlag ab etwa ${dFmt.format(d.wartet.bis)}.</p>` : ''}</div>`
+    + (M ? `<div class="hkfacts"><span>Raum nachts <b>${fmt(M.raum, 1)} °C</b></span><span>Außen, gedämpft <b>${tC(M.aussen)}</b></span><span>Ventile offen <b>${M.ventil == null ? '–' : M.ventil + ' %'}</b></span><span>Vorlauf <b>${tC(M.vorlauf)}</b></span><span>Ausgewertet <b>${fmt(M.tage, 1)} Tage</b></span></div>` : '')
     + ((P ? d.hinweise : d.hinweise.slice(1)).length ? `<ul class="hints">${(P ? d.hinweise : d.hinweise.slice(1)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
-    + `<p class="evnote" style="margin-top:12px">Führungsraum: ${esc((d.raeume || []).join(', ') || '–')}. Der Vorschlag ist eine Rechnung aus deinen Messwerten. Die App stellt nichts um: Ändere die Auslegungstemperatur am Regler oder in EMS-ESP (<code>${esc(P ? P.schluessel : `thermostat.${d.hc}.designtemp`)}</code>).</p>`;
+    + `<p class="evnote" style="margin-top:12px">Gemessen wird in: ${esc((d.raeume || []).join(', ') || '–')}. Die App stellt nichts um. Ändern kannst du den Wert am Regler oder in EMS-ESP (<code>${esc(P ? P.schluessel : `thermostat.${d.hc}.designtemp`)}</code>).</p>`;
 }
 function drawCurve(d, neu) {
   const host = $('hkPlot'), K = d.kurve; REDRAW.set(host, () => drawCurve(d, neu));
   const W = host.clientWidth; if (!W) return;
-  const H = Math.min(400, Math.max(280, W * .62)), L0 = 42, R0 = 14, T0 = 22, y0 = H - 36, x0 = Math.min(-15, K.tmin - 2), x1 = 20;
+  const F0 = Math.min(-15, K.tmin - 2), F1 = 20, [z0, z1] = chZ(host), x0 = F0 + (F1 - F0) * z0, x1 = F0 + (F1 - F0) * z1;
+  const H = Math.min(400, Math.max(280, W * .62)), L0 = 42, R0 = 14, T0 = 22, y0 = H - 36;
   // dieselbe Formel wie curvefit.js auf dem Server
   const m = d.modell || { d: 0, p: 1 }, F = K.fuss + m.d, cv = (D, t) => Math.min(K.max || 99, F + (D - F) * Math.pow(Math.max(0, (20 - t) / (20 - K.tmin)), m.p));
-  const sollNow = d.punkte.filter((p) => p.soll != null && p.t > (d.seit || 0) + 600000);
-  const ys = [Math.min(K.fuss, F), cv(K.auslegung, x0), ...(neu ? [cv(neu, x0)] : []), ...d.punkte.flatMap((p) => [p.soll, p.ist]).filter((x) => x != null)], lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
-  const X = (t) => L0 + (t - x0) / (x1 - x0) * (W - L0 - R0), Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - T0);
-  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Heizkurve">`;
-  for (const v of niceTicks(lo, hi, 6)) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, 0)}</text>`;
-  for (let t = -15; t <= 20; t += 5) h += `<text x="${X(t)}" y="${y0 + 16}" text-anchor="middle">${t}</text>`;
-  h += `<text class="un" x="${L0 - 7}" y="12" text-anchor="end">°C</text><text x="${W - R0}" y="${H - 4}" text-anchor="end">Außentemperatur, gedämpft (°C)</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/>`;
-  for (const p of d.punkte) if (p.ist != null) h += `<circle cx="${X(p.ta).toFixed(1)}" cy="${Y(p.ist).toFixed(1)}" r="4" fill="var(--c3)" stroke="var(--panel)" stroke-width="1" opacity=".55"><title>${dFmt.format(p.t)}: Vorlauf ${fmt(p.ist)} °C bei ${fmt(p.ta)} °C</title></circle>`;
-  for (const p of sollNow) h += `<circle cx="${X(p.ta).toFixed(1)}" cy="${Y(p.soll).toFixed(1)}" r="4" fill="var(--panel)" stroke="var(--c1)" stroke-width="1.5" opacity=".8"><title>${dFmt.format(p.t)}: Vorlauf-Soll ${fmt(p.soll)} °C bei ${fmt(p.ta)} °C</title></circle>`;
+  const pts = [...d.punkte.filter((p) => p.ist != null).map((p) => ({ ...p, y: p.ist, l: 'Vorlauf gemessen', c: 3 })), ...d.punkte.filter((p) => p.soll != null && p.t > (d.seit || 0) + 600000).map((p) => ({ ...p, y: p.soll, l: 'Vorlauf-Soll', c: 1, ring: 1 }))], vis = pts.filter((p) => p.ta >= x0 && p.ta <= x1);
+  const ys = [cv(K.auslegung, x0), cv(K.auslegung, x1), ...(neu ? [cv(neu, x0), cv(neu, x1)] : []), ...vis.map((p) => p.y)], lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
+  const X = (t) => L0 + (t - x0) / (x1 - x0) * (W - L0 - R0), Y = (v) => y0 - (v - lo) / (hi - lo) * (y0 - T0), id = `cl${++chUid}`;
+  const xt = niceTicks(x0, x1, Math.max(4, Math.floor(W / 60))), yt = niceTicks(lo, hi, 6);
+  let h = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Heizkurve"><clipPath id="${id}"><rect x="${L0}" y="${T0 - 6}" width="${W - L0 - R0}" height="${y0 - T0 + 6}"/></clipPath>`;
+  for (const v of yt) h += `<line class="g" x1="${L0}" x2="${W - R0}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L0 - 7}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, tickDec(yt))}</text>`;
+  for (const t of xt) h += `<text x="${X(t)}" y="${y0 + 16}" text-anchor="middle">${fmt(t, tickDec(xt))}</text>`;
+  h += `<text class="un" x="${L0 - 7}" y="12" text-anchor="end">°C</text><text x="${W - R0}" y="${H - 4}" text-anchor="end">Außentemperatur, gedämpft (°C)</text><line class="ax" x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}"/><g clip-path="url(#${id})">`;
+  for (const p of vis) h += `<circle cx="${X(p.ta).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" ${p.ring ? 'fill="var(--panel)" stroke="var(--c1)" stroke-width="1.5" opacity=".8"' : 'fill="var(--c3)" stroke="var(--panel)" stroke-width="1" opacity=".55"'}/>`;
   // im gemessenen Bereich durchgezogen, darüber hinaus gestrichelt (geschätzt)
   const seg = (D, c, a, b, dash) => (b <= a ? '' : `<path class="ln" stroke="var(--c${c})"${dash ? ' stroke-dasharray="5 6"' : ''} d="${Array.from({ length: 25 }, (_, i) => a + (b - a) * i / 24).map((t, i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(cv(D, t)).toFixed(1)}`).join('')}"/>`);
-  const ma = Math.max(x0, m.von ?? x1), mb = Math.min(x1, m.bis ?? x1);
-  const line = (D, c) => (m.von == null ? seg(D, c, x0, x1) : seg(D, c, x0, ma, 1) + seg(D, c, ma, mb) + seg(D, c, mb, x1, 1));
-  h += line(K.auslegung, 1) + (neu ? line(neu, 2) : '');
+  const ma = Math.max(F0, m.von ?? F1), mb = Math.min(F1, m.bis ?? F1);
+  const line = (D, c) => (m.von == null ? seg(D, c, F0, F1) : seg(D, c, F0, ma, 1) + seg(D, c, ma, mb) + seg(D, c, mb, F1, 1));
+  h += line(K.auslegung, 1) + (neu ? line(neu, 2) : '') + '</g>';
   const last = d.punkte[d.punkte.length - 1];
-  if (last) h += `<line class="mk" x1="${X(last.ta)}" x2="${X(last.ta)}" y1="${T0}" y2="${y0}"/><text x="${X(last.ta) + 5}" y="${T0 + 6}">jetzt</text>`;
-  host.innerHTML = h + '</svg>';
-  $('hkLegend').innerHTML = legend([{ label: `eingestellt (${fmt(K.auslegung, 0)} °C)`, c: 1 }, ...(neu ? [{ label: `Vorschlag (${fmt(neu, 0)} °C)`, c: 2 }] : []), { label: 'Vorlauf-Soll laut Regler seit der letzten Änderung', c: 1, cls: 'ring' }, { label: 'Vorlauf der Wärmepumpe im Heizbetrieb, 14 Tage', c: 3, cls: 'dot' }])
-    + (m.von != null ? `<span>${m.angepasst ? 'Linie an deine Messwerte angepasst' : 'Linie aus Fußpunkt und Auslegung'}, trifft ${m.treffer} % der Stunden${m.von < m.bis ? `; gestrichelt = geschätzt, gemessen nur von ${fmt(m.von, 0)} bis ${fmt(m.bis, 0)} °C` : ''}</span>` : '');
+  if (last && last.ta >= x0 && last.ta <= x1) h += `<line class="mk" x1="${X(last.ta)}" x2="${X(last.ta)}" y1="${T0}" y2="${y0}"/><text x="${X(last.ta) + 5}" y="${T0 + 6}">jetzt</text>`;
+  chDraw(host, h + chOver(T0, y0) + '</svg>', {
+    W, L0, R0, y1: T0, y0, minSpan: .08, redraw: () => drawCurve(d, neu),
+    // Messpunkt in der Nähe, sonst der Wert der Kurve an dieser Stelle
+    pick(px, py) { let best = null, bd = 16; pts.forEach((p, i) => { if (p.ta < x0 || p.ta > x1) return; const e = Math.hypot(X(p.ta) - px, Y(p.y) - py); if (e < bd) { bd = e; best = { p: i }; } }); if (best) return best; const t = Math.round((x0 + (px - L0) / (W - L0 - R0) * (x1 - x0)) * 2) / 2; return t < x0 || t > x1 ? null : { ta: t }; },
+    step: (k, dir) => ({ ta: Math.max(F0, Math.min(F1, Math.round((k.ta ?? pts[k.p].ta) * 2) / 2 + dir * .5)) }),
+    at(k) {
+      const p = k.p != null ? pts[k.p] : null, t = p ? p.ta : k.ta; if (p === undefined || t < x0 || t > x1) return null;
+      const rows = p ? chRow(`var(--c${p.c})`, p.l, `${fmt(p.y)} °C`) : chRow('var(--c1)', 'Vorlauf-Soll, eingestellt', `${fmt(cv(K.auslegung, t))} °C`) + (neu ? chRow('var(--c2)', 'mit dem Vorschlag', `${fmt(cv(neu, t))} °C`) : '');
+      return { x: X(t), hair: !p,  dots: p ? [{ x: X(t), y: Y(p.y), c: `var(--c${p.c})` }] : [{ x: X(t), y: Y(cv(K.auslegung, t)), c: 'var(--c1)' }, ...(neu ? [{ x: X(t), y: Y(cv(neu, t)), c: 'var(--c2)' }] : [])],
+        html: `<b>${p ? dFmt.format(p.t) : `bei ${fmt(t)} °C draußen`}</b>${rows}${p ? chRow('', 'Außen, gedämpft', `${fmt(t)} °C`) : m.von != null && (t < m.von || t > m.bis) ? '<div class="n">geschätzt, hier gibt es noch keine Messwerte</div>' : ''}` };
+    },
+  });
+  $('hkLegend').innerHTML = legend([{ label: `Eingestellte Kurve (Auslegung ${fmt(K.auslegung, 0)} °C)`, c: 1 }, ...(neu ? [{ label: `Vorschlag (Auslegung ${fmt(neu, 0)} °C)`, c: 2 }] : []), { label: 'Vorlauf-Soll des Reglers', c: 1, cls: 'ring' }, { label: 'Gemessener Vorlauf im Heizbetrieb', c: 3, cls: 'dot' }]);
+  $('hkNote').textContent = m.von == null ? '' : `Gemessen bei ${fmt(m.von, 0)} bis ${fmt(m.bis, 0)} °C draußen, der gestrichelte Teil ist geschätzt. ${m.angepasst ? `Die Linie ist an deine Messwerte angepasst und trifft ${m.treffer} % davon.` : ''}`;
 }
 $('hkZiel').addEventListener('input', () => { $('hkSave').hidden = false; });
 $('hkZiel').addEventListener('submit', async (ev) => {
@@ -4598,22 +4733,24 @@ $('hkZiel').addEventListener('submit', async (ev) => {
   $('hkSave').hidden = true; toast('Zieltemperatur gespeichert'); hkOpen();
 });
 let VG = null;
-const VGR = [['aussen', 'Außentemperatur, °C', 'K', 1, 0], ['raum', 'Raumtemperatur, °C', 'K', 1, 0], ['ventil', 'Ventile offen, %', 'Punkte', 0, 0], ['vorlauf', 'Vorlauf im Heizbetrieb, °C', 'K', 1, 0], ['strom_je_k', 'Strom Heizen je Kelvin und Tag', 'kWh', 2, -1], ['waerme_je_k', 'Wärme Heizen je Kelvin und Tag', 'kWh', 2, -1],
+/** Bezeichnungen aus dem Einstellungsprotokoll kürzer: „HC1 · Heizkurve: Auslegungstemperatur“ → „Auslegungstemperatur“ */
+const kurz = (l) => String(l).replace(/^HC\d+ · Heizkurve: /, '').replace(/^(.*) · Raum-Soll$/, 'Soll $1');
+const VGR = [['aussen', 'Außentemperatur, °C', '°C', 1, 0], ['raum', 'Raumtemperatur, °C', '°C', 1, 0], ['ventil', 'Ventile offen, %', 'Punkte', 0, 0], ['vorlauf', 'Vorlauf im Heizbetrieb, °C', '°C', 1, 0], ['strom_je_k', 'Strom zum Heizen je Grad und Tag', 'kWh', 2, -1], ['waerme_je_k', 'Heizwärme je Grad und Tag', 'kWh', 2, -1],
   ['strom', 'Strom gesamt je Tag', 'kWh', 1, 0], ['az_heizen', 'Arbeitszahl Heizen', '', 2, 1], ['starts', 'Starts je Tag', '', 0, -1], ['laufzeit', 'Laufzeit je Start', 'min', 0, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1]];
-const VGW = [['speicher', 'Speicher oben im Mittel, °C', 'K', 1, 0], ['waerme_ww', 'Wärme Warmwasser je Tag', 'kWh', 1, 0], ['strom_ww', 'Strom Warmwasser je Tag', 'kWh', 1, -1], ['az_ww', 'Arbeitszahl Warmwasser', '', 2, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1], ['starts', 'Starts je Tag', '', 0, -1]];
-async function vgLoad() { $('vgInfo').textContent = VG ? '' : '· wird berechnet …'; try { VG = (await getJson('api/vergleich')).eintraege; } catch (e) { $('vgInfo').textContent = '· ' + e.message; return; } vgRender(); }
+const VGW = [['speicher', 'Speicher oben im Mittel, °C', '°C', 1, 0], ['waerme_ww', 'Wärme Warmwasser je Tag', 'kWh', 1, 0], ['strom_ww', 'Strom Warmwasser je Tag', 'kWh', 1, -1], ['az_ww', 'Arbeitszahl Warmwasser', '', 2, 1], ['heizstab', 'Heizstab je Tag', 'h', 1, -1], ['starts', 'Starts je Tag', '', 0, -1]];
+async function vgLoad() { $('vgInfo').textContent = VG ? '' : 'wird berechnet …'; try { VG = (await getJson('api/vergleich')).eintraege; } catch (e) { $('vgInfo').textContent = '' + e.message; return; } vgRender(); }
 function vgRender() {
-  $('vgInfo').textContent = VG.length ? `· letzte ${VG.length} Änderungen` : '';
+  $('vgInfo').textContent = VG.length ? `${VG.length} Änderungen` : '';
   const open = new Set([...$('vgBody').querySelectorAll('details[open]')].map((x) => x.dataset.ts));
   $('vgBody').innerHTML = pageSlice('vgl', VG).map((e, i) => {
     const A = e.vorher, B = e.nachher, dT = (n) => (n >= 48 ? `${fmt(n / 24, 1)} Tage` : `${n} h`);
-    const key = A && B && e.art !== 'raum' ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je K']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
+    const key = A && B && e.art !== 'raum' ? (e.art === 'ww' ? ['strom_ww', 'Strom'] : ['strom_je_k', 'Strom je Grad']) : null, pct = key && A[key[0]] && B[key[0]] != null ? (B[key[0]] / A[key[0]] - 1) * 100 : null;
     const rows = A && B ? (e.art === 'ww' ? VGW : VGR).filter(([k]) => A[k] != null || B[k] != null).map(([k, l, u, dec, dir]) => {
       const x = A[k] != null && B[k] != null ? B[k] - A[k] : null, z = x != null && Math.abs(x) < 0.5 / 10 ** dec, cls = !dir || x == null || z ? '' : Math.sign(x) === dir ? 'good' : 'bad';
       return `<tr><td>${l}</td><td>${nf(A[k], dec)}</td><td>${nf(B[k], dec)}</td><td><span class="vgdelta ${cls}">${x == null ? '–' : z ? '±0' : (x > 0 ? '+' : '−') + fmt(Math.abs(x), dec)}</span> <span class="vgu">${u}</span></td></tr>`; }).join('') : '';
-    return `<details class="rmcard vgc" data-ts="${e.ts}"${open.has(String(e.ts)) || (!open.size && !i && A) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(e.aenderungen.map((c) => c.label).join(', '))}">${esc(e.aenderungen[0].label.replace(/^HC\d+ · Heizkurve: /, ''))}</b><span class="vgv">${esc(e.aenderungen[0].alt)} → ${esc(e.aenderungen[0].neu)}</span></span><span class="sub">${dFmt.format(e.ts)}${e.aenderungen.length > 1 ? ` · und ${e.aenderungen.length - 1} weitere` : ''}${e.laeuft ? ' · Messung läuft noch' : ''}</span></span>`
-      + `<span class="rmlive num">${pct != null ? `<span><b class="${Math.abs(pct) < 1 ? '' : pct < 0 ? 'oktxt' : 'warmtxt'}">${pct > 0 ? '+' : ''}${fmt(pct, 0)} %</b>${key[1]}</span>` : ''}${A && B && A.raum && B.raum && e.art !== 'ww' ? `<span><b>${B.raum - A.raum >= 0 ? '+' : ''}${fmt(B.raum - A.raum, 1)} K</b>Raum</span>` : ''}</span></summary>`
-      + `<div class="rmbody">${e.aenderungen.length > 1 ? `<p class="evnote">${e.aenderungen.map((c) => `${esc(c.label)}: ${esc(c.alt)} → ${esc(c.neu)}`).join('<br>')}</p>` : ''}`
+    return `<details class="rmcard vgc" data-ts="${e.ts}"${open.has(String(e.ts)) || (!open.size && !i && A) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(e.aenderungen.map((c) => c.label).join(', '))}">${esc(kurz(e.aenderungen[0].label))}</b><span class="vgv">${esc(dez(e.aenderungen[0].alt))} → ${esc(dez(e.aenderungen[0].neu))}</span></span><span class="sub">${dFmt.format(e.ts)}${e.aenderungen.length > 1 ? ` · und ${e.aenderungen.length - 1} weitere` : ''}${e.laeuft ? ' · Messung läuft noch' : ''}</span></span>`
+      + `<span class="rmlive num">${pct != null ? `<span><b class="${Math.abs(pct) < 1 ? '' : pct < 0 ? 'oktxt' : 'warmtxt'}">${pct > 0 ? '+' : ''}${fmt(pct, 0)} %</b>${key[1]}</span>` : ''}${A && B && A.raum && B.raum && e.art !== 'ww' ? `<span><b>${Math.abs(B.raum - A.raum) < .05 ? '±0' : (B.raum > A.raum ? '+' : '−') + fmt(Math.abs(B.raum - A.raum), 1)} °C</b>Raum</span>` : ''}</span></summary>`
+      + `<div class="rmbody">${e.aenderungen.length > 1 ? `<p class="evnote">${e.aenderungen.map((c) => `${esc(kurz(c.label))}: ${esc(dez(c.alt))} → ${esc(dez(c.neu))}`).join('<br>')}</p>` : ''}`
       + (rows ? `<table class="num vgt"><thead><tr><th></th><th>vorher (${dT(e.stunden[0])})</th><th>nachher (${dT(e.stunden[1])})</th><th>Änderung</th></tr></thead><tbody>${rows}</tbody></table>${e.raeume.length ? `<p class="evnote">Raumtemperatur und Ventile: ${esc(e.raeume.join(', '))}</p>` : ''}${e.parallel.length ? `<p class="evnote"><b>Im selben Zeitraum auch geändert:</b> ${e.parallel.slice(0, 6).map(esc).join(' · ')}${e.parallel.length > 6 ? ` und ${e.parallel.length - 6} weitere` : ''}. Das kann die Werte mit beeinflussen.</p>` : ''}${Math.min(...e.stunden) < 72 ? '<p class="evnote">Kurzer Zeitraum: Die Zähler zählen in ganzen kWh, kleine Unterschiede sind noch nicht belastbar.</p>' : ''}`
         : `<p class="evnote">Noch kein Vergleich möglich. Nötig sind mindestens 20 Stunden vor und nach der Änderung${e.art === 'ww' ? '' : ' (plus 12 Stunden zum Einpendeln)'}, ohne dass dazwischen etwas anderes verstellt wird. Bisher: ${dT(e.stunden[0])} vorher, ${dT(e.stunden[1])} nachher.</p>`)
       + '</div></details>';
@@ -4628,15 +4765,15 @@ const mName = (m, l) => new Date(m + '-15T12:00').toLocaleDateString('de-DE', { 
 const PQ = { rechnung: 'Rechnung', tibber: 'Tibber-Abrechnung', mittel: 'Monatsmittel', mittel_korrigiert: 'Monatsmittel, korrigiert', fest: 'fester Preis', stunde: 'Stundenpreise', viertelstunde: 'Viertelstundenpreise', tagesmittel: 'Tagesmittel' };
 async function enOpen() {
   if (dhwLocal) return;
-  $('enInfo').textContent = EN ? '' : '· wird berechnet, beim ersten Mal dauert es etwas länger …';
-  try { EN = await getJson('api/energie'); } catch (e) { $('enInfo').textContent = '· ' + e.message; return; }
+  $('enInfo').textContent = EN ? '' : 'wird berechnet, beim ersten Mal dauert es etwas länger …';
+  try { EN = await getJson('api/energie'); } catch (e) { $('enInfo').textContent = '' + e.message; return; }
   const v = UI['view.energie']; if (v) Object.assign(EV, { u: ['kosten', 'strom', 'az'].includes(v.u) ? v.u : 'kosten', r: v.r === 'tag' ? 'tag' : 'monat' });
   renderEnergy(); renderSole();
 }
 function renderEnergy() {
   const d = EN, T = d.tarif, J = d.jahr, M = d.months, cur = M[M.length - 1], eur = (x) => (x == null ? '–' : fmt(x, 2));
   const mode = T.quelle === 'fest' ? 'fester Preis' : { monat: 'Tibber, Monatsdurchschnitt', stunde: 'Tibber, stündlich', viertelstunde: 'Tibber, viertelstündlich' }[T.abrechnung];
-  $('enInfo').textContent = `· nur die Wärmepumpe, ohne Haushaltsstrom${T.konfiguriert ? ' · ' + mode : ''}`;
+  $('enInfo').textContent = 'nur Wärmepumpe';
   const box = (l, v, u, x) => `<div><div class="l">${l}</div><div class="v">${v}${v !== '–' && u ? `<small>${u}</small>` : ''}</div><div class="s">${x || '&nbsp;'}</div></div>`;
   const prog = cur && cur.laufend && cur.kosten != null && cur.kostentage > 2 ? cur.kosten / Math.max(1, cur.kostentage - 1 + new Date().getHours() / 24) * cur.monatstage : null;
   const full = J.tage >= 360;
@@ -4663,26 +4800,26 @@ function renderEnergy() {
     barChart($('enPlot'), { cats, long, series: ser, unit: EV.u === 'kosten' ? '€' : 'kWh', dec: EV.u === 'kosten' ? 2 : tag ? 1 : 0, dim, note: (i) => [L[i].aussen != null ? `Außen Ø ${fmt(L[i].aussen)} °C` : '', L[i].ct && EV.u === 'kosten' ? `${fmt(L[i].ct, 1)} ct/kWh` : '', dim[i] ? 'noch nicht abgeschlossen' : ''].filter(Boolean).join(' · ') });
   }
   const rows = tag ? d.days : M;
-  $('enHead').innerHTML = `<tr><th>${tag ? 'Tag' : 'Monat'}</th><th>Außen Ø °C</th><th>Wärme kWh</th><th>Strom kWh</th><th>davon Heizen</th><th>Warmwasser</th><th>Heizstab</th><th>AZ</th><th>ct/kWh</th><th>Kosten €</th>${tag ? '' : '<th>Preis aus</th>'}</tr>`;
-  $('enBody').innerHTML = pageSlice('energie', rows.slice().reverse()).map((x) => `<tr><td>${tag ? new Date(x.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : mName(x.monat, 1) + (x.laufend ? ' (läuft)' : x.tage < x.monatstage ? ` <span class="dim">${x.tage} Tage</span>` : '')}</td><td>${nf(x.aussen, 1)}</td><td>${nf(x.waerme, 0)}</td><td>${nf(x.strom, tag ? 1 : 0)}</td><td>${nf(x.strom_heizen, tag ? 1 : 0)}</td><td>${nf(x.strom_ww, tag ? 1 : 0)}</td><td>${nf(x.strom_stab, tag ? 1 : 0)}</td><td>${nf(x.strom ? x.waerme / x.strom : null, 2)}</td><td>${nf(x.ct, 1)}</td><td><b>${nf(x.kosten, 2)}</b></td>${tag ? '' : `<td>${esc(x.kosten != null ? PQ[x.preis_quelle] || mode : '–')}</td>`}</tr>`).join('');
+  $('enHead').innerHTML = `<tr><th>${tag ? 'Tag' : 'Monat'}</th><th>Strom, kWh</th><th>Kosten, €</th><th>Arbeitszahl</th><th>Außen, °C</th><th>Wärme, kWh</th><th>Strom Heizen</th><th>Strom Warmwasser</th><th>Strom Heizstab</th><th>ct/kWh</th>${tag ? '' : '<th>Preis aus</th>'}</tr>`;
+  $('enBody').innerHTML = pageSlice('energie', rows.slice().reverse()).map((x) => `<tr><td>${tag ? new Date(x.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : mName(x.monat, 1) + (x.laufend ? ' (läuft)' : x.tage < x.monatstage ? ` <span class="dim">${x.tage} Tage</span>` : '')}</td><td>${nf(x.strom, tag ? 1 : 0)}</td><td><b>${nf(x.kosten, 2)}</b></td><td>${nf(x.strom && x.waerme ? x.waerme / x.strom : null, 2)}</td><td>${nf(x.aussen, 1)}</td><td>${nf(x.waerme, 0)}</td><td>${nf(x.strom_heizen, tag ? 1 : 0)}</td><td>${nf(x.strom_ww, tag ? 1 : 0)}</td><td>${nf(x.strom_stab, tag ? 1 : 0)}</td><td>${nf(x.ct, 1)}</td>${tag ? '' : `<td>${esc(x.kosten != null ? PQ[x.preis_quelle] || mode : '–')}</td>`}</tr>`).join('');
   renderPager('enPager', 'energie', rows.length, renderEnergy);
   $('enNote').textContent = T.konfiguriert && T.quelle === 'tibber' && T.abrechnung === 'monat' ? `Ohne Smart Meter rechnet Tibber mit einem Monats-Durchschnittspreis ab. Bis die Rechnung da ist, nimmt die App das Mittel der Stundenpreise${T.korrektur != null ? ` und korrigiert es um ${T.korrektur > 0 ? '+' : ''}${fmt(T.korrektur, 1)} % – so weit lagen frühere Abrechnungen daneben` : ''}. Den genauen Preis kannst du unter Einstellungen → Strompreis je Monat eintragen. Grundgebühr ist nicht enthalten.` : 'Grundgebühr ist nicht enthalten.';
 }
-$('enUnit').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.u = b.dataset.u; uiSet('view.energie', { ...EV }); renderEnergy(); });
-$('enRes').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.r = b.dataset.r; uiSet('view.energie', { ...EV }); renderEnergy(); });
+$('enUnit').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.u = b.dataset.u; chReset($('enPlot')); uiSet('view.energie', { ...EV }); renderEnergy(); });
+$('enRes').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.r = b.dataset.r; chReset($('enPlot')); uiSet('view.energie', { ...EV }); renderEnergy(); });
 function renderSole() {
   const D = EN.days.filter((x) => x.sole != null); $('soCard').hidden = !D.length; if (!D.length) return;
   const ts = (x) => new Date(x.tag + 'T12:00').getTime(), Y = 365 * 86400000, end = ts(D[D.length - 1]), from = Math.max(ts(D[0]), end - Y), now = D.filter((x) => ts(x) >= from), byDay = Object.fromEntries(D.map((x) => [x.tag, x]));
   const prev = now.map((x) => { const t = new Date(ts(x)); t.setFullYear(t.getFullYear() - 1); const p = byDay[isoDay(t)]; return p ? p.sole : null; }), hasPrev = prev.some((x) => x != null);
-  const ser = [{ label: 'Sole ein (vom Erdreich)', c: 3, v: now.map((x) => x.sole) }, { label: 'Sole aus (zum Erdreich)', c: 1, v: now.map((x) => x.sole_aus) }, ...(hasPrev ? [{ label: 'Sole ein im Vorjahr', c: 2, v: prev, dash: true }] : [])];
+  const ser = [{ label: 'Aus dem Erdreich', c: 3, v: now.map((x) => x.sole) }, { label: 'Zurück ins Erdreich', c: 1, v: now.map((x) => x.sole_aus) }, ...(hasPrev ? [{ label: 'Aus dem Erdreich, Vorjahr', c: 2, v: prev, dash: true }] : [])];
   $('soLegend').innerHTML = legend(ser);
   lineChart($('soPlot'), { from: from - 43200000, to: end + 43200000, step: 86400, t: now.map(ts), series: ser.map((x) => ({ ...x, unit: '°C' })) }, { height: 220 });
   const wk = (a) => { const l = a.slice(-7); return l.reduce((s, x) => s + x.sole, 0) / l.length; }, cur = wk(D), old = D.length > 37 ? wk(D.slice(0, -30)) : null, min = D.reduce((a, x) => (x.sole < a.sole ? x : a));
   const pv = hasPrev ? now.slice(-30).map((x, i) => [x.sole, prev.slice(-30)[i]]).filter(([, p]) => p != null) : [], dv = pv.length > 6 ? pv.reduce((s, [a, p]) => s + a - p, 0) / pv.length : null;
   const box = (l, v, u, x) => `<div><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="s">${x}</div></div>`;
-  $('soKpi').innerHTML = box('Sole ein, letzte 7 Tage', fmt(cur, 1), '°C', old != null ? `${cur - old >= 0 ? '+' : ''}${fmt(cur - old, 1)} K gegenüber vor 30 Tagen` : '&nbsp;') + box('Tiefstes Tagesmittel', fmt(min.sole, 1), '°C', new Date(min.tag + 'T12:00').toLocaleDateString('de-DE'))
-    + box('Gegenüber Vorjahr', dv == null ? '–' : (dv > 0 ? '+' : '') + fmt(dv, 1), dv == null ? '' : 'K', dv == null ? 'erst ab einem Jahr Aufzeichnung' : 'Mittel der letzten 30 Tage');
-  $('soInfo').textContent = `· ${D.length} Tage mit Daten`;
+  $('soKpi').innerHTML = box('Aus dem Erdreich, letzte 7 Tage', fmt(cur, 1), '°C', old != null ? `${cur - old >= 0 ? '+' : ''}${fmt(cur - old, 1)} °C gegenüber vor 30 Tagen` : '&nbsp;') + box('Tiefstes Tagesmittel', fmt(min.sole, 1), '°C', new Date(min.tag + 'T12:00').toLocaleDateString('de-DE'))
+    + box('Gegenüber Vorjahr', dv == null ? '–' : (dv > 0 ? '+' : '') + fmt(dv, 1), dv == null ? '' : '°C', dv == null ? 'erst ab einem Jahr Aufzeichnung' : 'Mittel der letzten 30 Tage');
+  $('soInfo').textContent = `${D.length} Tage mit Daten`;
 }
 
 /* ================================================================ Meldungen (Protokoll) */
@@ -4690,9 +4827,9 @@ let noRev = null, NO = null;
 const NOK = { ntfy: 'ntfy', telegram: 'Telegram', webhook: 'Webhook', mail: 'E-Mail' };
 async function loadNotices() { if (dhwLocal) { $('noEmpty').textContent = 'Meldungen werden vom Server geführt.'; return; } try { NO = await getJson('api/meldungen'); } catch (_) { return; } renderNotices(); }
 function renderNotices() {
-  $('noBody').innerHTML = pageSlice('no', NO.entries).map((e) => `<tr><td>${dFmt.format(e.ts)}</td><td class="l"><b>${esc(e.titel)}</b></td><td class="l wrap">${esc(e.text)}</td><td class="l wrap">${Object.entries(e.kanaele || {}).map(([k, x]) => `${NOK[k]}: ${x === 'ok' ? 'gesendet' : `<span class="warmtxt">${esc(x)}</span>`}`).join('<br>') || '<span class="dim">nur hier</span>'}</td></tr>`).join('');
+  $('noBody').innerHTML = pageSlice('no', NO.entries).map((e) => evItem('no', `${e.ts}|${e.titel}`, dFmt.format(e.ts), e.titel, '', `${String(e.text).split(/ – | · /).map((x) => `<div>${esc(x)}</div>`).join('')}<div class="evl">Gesendet über</div><div>${Object.entries(e.kanaele || {}).map(([k, x]) => `${NOK[k]}: ${x === 'ok' ? 'gesendet' : `<span class="warmtxt">${esc(x)}</span>`}`).join('<br>') || 'keinen Kanal, die Meldung steht nur hier'}</div>`)).join('');
   renderPager('noPager', 'no', NO.entries.length, renderNotices);
-  $('noInfo').textContent = NO.total ? `· ${NO.total}` : '';
+  $('noInfo').textContent = NO.total ? `${NO.total} ${NO.total === 1 ? 'Meldung' : 'Meldungen'}` : '';
   $('noEmpty').innerHTML = NO.total ? '' : 'Noch keine Meldung. Wann und wohin gemeldet wird, stellst du unter <a href="#einstellungen">Einstellungen</a> ein.';
 }
 
@@ -4718,7 +4855,7 @@ function renderTariff() {
       + (homes.length > 1 ? f('Zuhause', sel('stHome', homes.map((h) => [h.id, h.name]), S.tibberHome || (tibber && tibber.home))) : '') + '<div class="vf" style="justify-content:flex-end"><button class="iconbtn" type="button" id="stTest">Verbindung testen</button></div>'
       : f('Arbeitspreis brutto, ct/kWh', `<input class="inp" id="stFix" type="number" step="0.01" min="0" value="${S.festpreis_ct ?? ''}" placeholder="z. B. 29,5">`));
   const st = tibber || {};
-  $('stInfo').textContent = !t ? '' : st.laeuft ? '· Preise werden geladen …' : st.ok ? `· Tibber verbunden, Preise von ${dFmt.format(st.ts)}` : st.error ? `· ${st.error}` : env || S.tibberToken ? '' : '· Token fehlt';
+  $('stInfo').textContent = !t ? '' : st.laeuft ? 'Preise werden geladen …' : st.ok ? `Tibber verbunden, Preise von ${dFmt.format(st.ts)}` : st.error ? `${st.error}` : env || S.tibberToken ? '' : 'Token fehlt';
   const M = ((EN && EN.months) || []).slice().reverse(), extra = Object.keys(S.monatspreise).filter((m) => !M.some((x) => x.monat === m)).map((monat) => ({ monat }));
   $('stMonths').innerHTML = (t ? `<p class="evnote" style="margin-top:10px">Den Token erstellst du mit deinem Tibber-Konto auf <a href="https://developer.tibber.com" target="_blank" rel="noopener" style="color:var(--sel)">developer.tibber.com</a>. Er bleibt auf deinem Server und steht nicht im Analyse-Paket.${S.abrechnung === 'viertelstunde' ? ' Die App kennt den Verbrauch je Stunde und rechnet mit dem Mittel der vier Viertelstundenpreise.' : ''}</p>` : '')
     + (M.length || extra.length ? `<div class="flhead"><b>Preis laut Rechnung</b><span class="sub">ct/kWh brutto, optional. Hat Vorrang vor allen anderen Preisen.</span></div><div class="logwrap"><table class="num logtable prtbl"><thead><tr><th>Monat</th><th>verwendeter Preis</th><th>laut Rechnung</th></tr></thead><tbody>${[...M, ...extra].map((m) => `<tr><td>${mName(m.monat, 1)}</td><td>${m.ct ? `${fmt(m.ct, 2)} <span class="dim">${esc(PQ[m.preis_quelle] || '')}</span>` : '–'}</td><td><input class="inp" type="number" step="0.01" min="0" data-m="${m.monat}" value="${S.monatspreise[m.monat] ?? ''}" aria-label="Rechnungspreis ${mName(m.monat, 1)}"></td></tr>`).join('')}</tbody></table></div>` : '');
@@ -4745,7 +4882,7 @@ $('stSave').addEventListener('click', async () => {
   stDirty(false); EN = null; toast('Strompreis gespeichert'); setTimeout(setOpen, 300); setTimeout(() => { if (document.body.dataset.view === 'einst') { EN = null; setOpen(); } }, 5000);
 });
 const RULES = [['stoerung', 'Störung', () => 'sobald die Heizung einen neuen Fehlercode meldet'], ['heizstab', 'Heizstab läuft lange', (n) => `mehr als ${n('minuten', 5, 1440)} Minuten am Tag, ohne thermische Desinfektion`],
-  ['raum_kalt', 'Raum zu kalt', (n) => `mehr als ${n('kelvin', 0.5, 10, 0.5)} K unter Soll, länger als ${n('stunden', 1, 48)} Stunden, bei geschlossenem Fenster`],
+  ['raum_kalt', 'Raum zu kalt', (n) => `mehr als ${n('kelvin', 0.5, 10, 0.5)} °C unter Soll, länger als ${n('stunden', 1, 48)} Stunden, bei geschlossenem Fenster`],
   ['desinfektion', 'Desinfektion fehlgeschlagen', (n) => `wenn der Speicher keine ${n('temp', 50, 80)} °C erreicht oder der geplante Lauf ausfällt`], ['daten', 'Keine Daten', (n) => `keine Werte von EMS-ESP für ${n('minuten', 2, 1440)} Minuten, Raumdaten doppelt so lange, Datenbank eine Stunde`]];
 const CHAN = [['ntfy', 'ntfy', 'Push aufs Handy über die App ntfy, auch mit eigenem Server', [['url', 'Adresse mit Thema', 'https://ntfy.sh/mein-geheimes-thema'], ['token', 'Token (nur bei geschütztem Thema)', '', 'password']]],
   ['telegram', 'Telegram', 'über einen eigenen Bot', [['token', 'Bot-Token', '', 'password'], ['chat', 'Chat-ID', '123456789']]],
@@ -4756,7 +4893,7 @@ function renderNoCfg() {
   $('noRules').innerHTML = RULES.map(([k, l, t]) => `<div class="norule"><label class="tgl"><input type="checkbox" data-n="regeln.${k}.an" ${N.regeln[k].an ? 'checked' : ''}>${l}</label><span class="txt">${t((f, a, b, s = 1) => `<input class="inp" type="number" min="${a}" max="${b}" step="${s}" data-n="regeln.${k}.${f}" value="${N.regeln[k][f]}">`)}</span></div>`).join('');
   $('noCh').innerHTML = CHAN.map(([k, l, t, F]) => `<details class="rmcard" data-c="${k}"${open.has(k) ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b>${l}</b>${N.kanaele[k].an ? '<span class="thlead">an</span>' : ''}</span><span class="sub">${t}</span></span></summary><div class="rmbody"><div class="rmform src">${F.map(([f, n, ph, ty]) => `<label class="vf">${n}<input class="inp" data-n="kanaele.${k}.${f}" type="${ty || 'text'}" autocomplete="off" value="${esc(N.kanaele[k][f])}" placeholder="${esc(ph)}"></label>`).join('')}</div><div class="rmfoot"><label class="tgl"><input type="checkbox" data-n="kanaele.${k}.an" ${N.kanaele[k].an ? 'checked' : ''}>Über ${l} senden</label></div></div></details>`).join('');
   const on = CHAN.filter(([k]) => N.kanaele[k].an).map((x) => x[1]);
-  $('noCfgInfo').textContent = on.length ? `· über ${on.join(', ')}` : '· kein Kanal eingeschaltet, Meldungen stehen nur im Protokoll';
+  $('noCfgInfo').textContent = on.length ? `über ${on.join(', ')}` : 'kein Kanal eingeschaltet, Meldungen stehen nur im Protokoll';
 }
 function readNoCfg() { const N = clone(appCfg.meldungen); for (const e of $('noCard').querySelectorAll('[data-n]')) setP(N, e.dataset.n, e.type === 'checkbox' ? e.checked : e.value.trim()); return N; }
 $('noCard').addEventListener('input', () => noDirty(true));
@@ -4781,26 +4918,66 @@ function showView() {
   for (const c of document.querySelectorAll('main > [data-v]')) c.classList.toggle('off', c.dataset.v !== v);
   return v;
 }
-function setView() {
+function setView(keep) {
   const v = showView();
   if (v !== 'plant' && editing) cancelEdit();
   document.querySelectorAll('.tabs a').forEach((a) => { const on = a.dataset.view === v; a.classList.toggle('active', on); if (on) { a.setAttribute('aria-current', 'page'); const n = a.parentNode; if (n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; } else a.removeAttribute('aria-current'); });
   const slot = document.querySelector(`[data-slot=${v}]`); if (slot) slot.append($('anBar'));   // gemeinsamer Zeitraum
-  if (v !== 'plant') window.scrollTo(0, 0);
-  if (v === 'log') { loadNotes(); loadNotices(); loadDhwLog(); loadEvents(); loadSettingsLog(); }
-  if (['verlauf', 'raeume', 'energie', 'einst'].includes(v)) anOpen();
-  if (v === 'verlauf') chOpen();
-  if (v === 'heizkurve') hkOpen();
-  if (v === 'energie') enOpen();
-  if (v === 'einst') setOpen();
+  if (v !== 'plant' && keep !== true) window.scrollTo(0, 0);
+  const jobs = [];
+  if (v === 'log') jobs.push(loadNotes(), loadNotices(), loadDhwLog(), loadEvents(), loadSettingsLog());
+  if (['verlauf', 'raeume', 'energie', 'einst'].includes(v)) jobs.push(anOpen());
+  if (v === 'verlauf') jobs.push(chOpen());
+  if (v === 'heizkurve') jobs.push(hkOpen());
+  if (v === 'energie') jobs.push(enOpen());
+  if (v === 'einst') jobs.push(setOpen());
   if (v === 'plant') try { renderForecast(true); } catch (_) {}
+  return Promise.allSettled(jobs);
 }
-window.addEventListener('hashchange', setView);
+window.addEventListener('hashchange', () => setView());
 document.querySelector('.tabs a[data-view=plant]').addEventListener('click', (ev) => { ev.preventDefault(); window.history.pushState(null, '', location.pathname + location.search); setView(); });
-window.addEventListener('popstate', setView);
+window.addEventListener('popstate', () => setView());
 // aufgeklappte Karten und Ansichten zeichnen ihre Diagramme neu, sobald sie Breite haben
-document.addEventListener('click', (ev) => { if (ev.target.closest('.foldbtn, .foldable > .loghead h3')) setTimeout(() => { for (const [h, f] of REDRAW) if (h.offsetParent) f(); }, 0); });
+document.addEventListener('click', (ev) => { if (ev.target.closest('.foldbtn, .foldable > .loghead h3')) setTimeout(redrawAll, 0); });
 
+
+/* ================================================================ Seite: kein Zoom außerhalb von Schema und Diagrammen, Herunterziehen aktualisiert */
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (ev) => ev.preventDefault(), { passive: false });
+document.addEventListener('wheel', (ev) => { if (ev.ctrlKey || ev.metaKey) ev.preventDefault(); }, { passive: false });
+
+let refreshing = null;
+/** Alles, was gerade zu sehen ist, neu laden; ungespeicherte Eingaben bleiben stehen */
+function refreshPage() {
+  if (refreshing) return refreshing;
+  hbMTs = 0; thHistAt = 0; FC.at = 0;
+  const live = dhwLocal ? null : getJson('api/state').then((s) => { if (s.version && s.version !== UI_VERSION && !document.querySelector('main .iconbtn.primary[id$=Save]:not([hidden])')) { location.reload(); return; } if ('values' in s) apply(s); });
+  refreshing = Promise.allSettled([live, setView(true), new Promise((r) => setTimeout(r, 450))]).then(([l]) => { refreshing = null; toast(l.status === 'rejected' ? 'Aktualisieren fehlgeschlagen' : 'Aktualisiert'); });
+  return refreshing;
+}
+{
+  const box = $('ptr'), lbl = box.querySelector('span'), LIMIT = 64; let st = null, pull = 0;
+  const set = (y, anim) => { box.style.transition = anim ? 'transform .2s,opacity .2s' : 'none'; box.style.transform = `translate(-50%,${y - 48}px)`; box.style.opacity = Math.min(1, y / 40); };
+  const done = () => { set(0, true); box.classList.remove('busy', 'ready'); };
+  const inner = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true; return false; };
+  document.addEventListener('touchstart', (ev) => {
+    st = null; if (ev.touches.length !== 1 || window.scrollY > 0 || editing || refreshing || ev.target.closest('#svg.zoomed, .props, select, textarea, input') || inner(ev.target)) return;
+    st = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, on: false }; pull = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (ev) => {
+    if (!st) return;
+    const dx = ev.touches[0].clientX - st.x, dy = ev.touches[0].clientY - st.y;
+    if (ev.touches.length !== 1) { st = null; done(); return; }
+    if (!st.on) { if (Math.abs(dx) > 8 && Math.abs(dx) > dy || dy < -4 || window.scrollY > 0) { st = null; return; } if (dy < 8) return; st.on = true; }
+    if (ev.cancelable) ev.preventDefault();
+    pull = Math.max(0, Math.min(110, (dy - 8) * .55)); set(pull); box.classList.toggle('ready', pull >= LIMIT); lbl.textContent = pull >= LIMIT ? 'Loslassen zum Aktualisieren' : 'Zum Aktualisieren ziehen';
+  }, { passive: false });
+  const end = (ev) => {
+    if (!st || !st.on) { st = null; return; } st = null;
+    if (ev.type === 'touchcancel' || pull < LIMIT) return done();
+    lbl.textContent = 'Wird aktualisiert …'; box.classList.add('busy'); set(56, true); refreshPage().then(done);
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+}
 
 /* ================================================================ Verbindung */
 function setConn(kind, text) {

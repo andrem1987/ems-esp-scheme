@@ -89,12 +89,12 @@ Schaltwerte wie `on/off`, `true/false`, `1/0` oder `an/aus` werden automatisch e
 
 | Reiter | Adresse | Inhalt |
 |---|---|---|
-| Anlage | `/` | Schema, Messwerte, Schaltprognose, Rohdaten |
-| Verlauf | `#verlauf` | Diagramme, Analyse-Paket, Datenlage |
-| Heizkurve | `#heizkurve` | Heizkurven-Assistent, Vorher/Nachher-Vergleich |
-| Räume | `#raeume` | Thermostate, hydraulischer Abgleich |
-| Energie | `#energie` | Stromkosten, Arbeitszahl, Solekreis, Tageswerte |
-| Protokoll | `#protokoll` | Notizen, Meldungen, Schalt-, Einstellungs- und Warmwasser-Protokoll |
+| Anlage | `/` | Schema, Messwerte, nächste Schaltvorgänge, alle Werte von EMS-ESP |
+| Verlauf | `#verlauf` | Diagramme, Daten herunterladen (Analyse-Paket) |
+| Heizkurve | `#heizkurve` | Heizkurve mit Vorschlag, Wirkung von Änderungen |
+| Räume | `#raeume` | Temperaturen, hydraulischer Abgleich |
+| Energie | `#energie` | Strom, Kosten, Arbeitszahl, Erdwärme, Betrieb je Tag |
+| Protokoll | `#protokoll` | Notizen, Meldungen, Schaltprotokoll, Einstellungsänderungen, Warmwasserladungen |
 | Einstellungen | `#einstellungen` | Räume mit openHAB und Home Assistant, Strompreis, Benachrichtigungen, Steckbrief |
 
 `#analyse` führt weiter auf „Verlauf“.
@@ -135,11 +135,9 @@ Den Token gibt es auf [developer.tibber.com](https://developer.tibber.com). Er l
 
 Kanäle: ntfy, Telegram, E-Mail (SMTP) und Webhook (JSON mit `titel`, `text`, `art`, `wichtig`, `zeit`). Regeln: Störung, Heizstab läuft lange, Raum zu kalt, thermische Desinfektion fehlgeschlagen oder ausgefallen, keine Daten. Jede Lage wird einmal gemeldet, dazu die Entwarnung. Alle Meldungen stehen auch ohne Kanal im Protokoll und in der Tabelle `meldungen`.
 
-## Warmwasser-Protokoll
+## Warmwasserladungen
 
-![Warmwasser-Protokoll](docs/warmwasser-protokoll.png)
-
-Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfasst jede Warmwasserladung – auch ohne geöffneten Browser – mit Start/Ende, Dauer, Speichertemperatur vorher/nachher, Soll, max. Vorlauf, Wärme und Strom (aus Leistungswerten integriert, sonst aus den Energiezählern), Arbeitszahl, Heizstab-Minuten, Verdichter-/Brennerstarts und Außentemperatur. Dazu eine Übersicht (heute / 7 Tage) und CSV-Export (`/api/logs/dhw.csv`, Excel-tauglich mit Semikolon).
+Karte **Warmwasserladungen** im Reiter **Protokoll** (direkt: `http://<host>:8080/#protokoll`). Der Server erfasst jede Warmwasserladung – auch ohne geöffneten Browser – mit Start/Ende, Dauer, Speichertemperatur vorher/nachher, Soll, max. Vorlauf, Wärme und Strom (aus Leistungswerten integriert, sonst aus den Energiezählern), Arbeitszahl, Heizstab-Minuten, Verdichter-/Brennerstarts und Außentemperatur. Dazu eine Übersicht (heute / 7 Tage) und CSV-Export (`/api/logs/dhw.csv`, Excel-tauglich mit Semikolon).
 
 Gespeichert wird in `config/logs/dhw.json` (die neuesten 3000 Einträge, `DHW_LOG_MAX`, ältere in `dhw-archiv.ndjson`; Ordner über `LOG_DIR` änderbar). Ladungen unter 30 Sekunden werden ignoriert. Leeren ist mit `EDIT_PASSWORD` geschützt.
 
@@ -162,7 +160,7 @@ Die Bedeutungen stehen in `fehlercodes.js`. Grundlage sind das Buderus-Serviceha
 
 ## Schaltprognose (Reiter „Anlage“)
 
-Unter dem Schema zeigt die Karte **Schaltprognose** für Kompressor/Brenner, Heizstab, Warmwasser, Heizungs-, Sole- und Heizkreispumpen:
+Unter dem Schema zeigt die Karte **Was schaltet als Nächstes?** (Schaltprognose; Regeln und Schwellen zum Aufklappen) für Kompressor/Brenner, Heizstab, Warmwasser, Heizungs-, Sole- und Heizkreispumpen:
 
 - den aktuellen Zustand und seit wann er besteht,
 - wann die Komponente voraussichtlich wieder an- bzw. ausgeht (bei gleichbleibendem Trend der letzten 15–120 Minuten),
@@ -185,7 +183,7 @@ Die App zeichnet dauerhaft alles auf, was man zur Optimierung der Heizung brauch
 
 ### Analyse-Paket herunterladen (Reiter „Verlauf“)
 
-Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minuten), Datenlage prüfen (Warnung unter 90 %), dann **Analyse-Paket herunterladen**. Steckbrief und Räume stehen unter „Einstellungen“, Notizen unter „Protokoll“. Ist ein Strompreis eingerichtet, enthält das Paket zusätzlich `stromkosten.csv`.
+Zeitraum wählen (Schnellwahl 7/30/90 Tage), Raster wählen (1, 5 oder 15 Minuten), bei Bedarf „Vollständigkeit der Daten“ aufklappen, dann **Herunterladen**. Steckbrief und Räume stehen unter „Einstellungen“, Notizen unter „Protokoll“. Ist ein Strompreis eingerichtet, enthält das Paket zusätzlich `stromkosten.csv`.
 
 ### Inhalt des Pakets `heizung-analyse_<von>_<bis>.zip`
 
@@ -207,7 +205,7 @@ Direkt abrufbar: `GET /api/analysis/package?from=2026-11-01&to=2026-11-30&step=3
 
 ### Raumdaten (`config/rooms.json`)
 
-Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder unter „Einstellungen → Räume“ bearbeiten). Quellen je Wert:
+Die Datei wird beim ersten Start als leere Vorlage angelegt; Änderungen werden ohne Neustart übernommen (oder unter „Einstellungen → Räume und Fühler“ bearbeiten). Quellen je Wert:
 
 - `openhab:<Item>` (oder nur der Item-Name) – openHAB-REST (`/rest/items`), Einheiten wie „21.5 °C“ und ON/OFF/OPEN/CLOSED werden umgewandelt
 - `ha:<Entität>` (oder nur die Entität, z. B. `sensor.wz_temperatur`) – Home Assistant. Bei `climate.…` wird das passende Attribut automatisch gewählt; ein bestimmtes Attribut geht mit `ha:climate.wz.valve_position`
@@ -284,16 +282,10 @@ Raumheizlast, Norm-Innentemperatur und Anzahl der Kreise werden als optionale Fe
 
 Hängt das Ventil eines Raums am Thermostat eines anderen (z. B. Küche und HWR am Thermostat des Esszimmers), wählt man in der Karte „Räume“ unter **Ventil gesteuert über** den steuernden Raum. Felder für Temperatur, Soll und Ventil bleiben dann leer. Der Raum übernimmt die Ventilstellung des Thermostats, erscheint in der Karte „Thermostate“ als weiterer Kreis des steuernden Raums und im hydraulischen Abgleich als eigene Zeile mit eigenem Durchfluss. Gespeichert wird das optionale Feld `thermostat` in `config/rooms.json`; Verweise auf nicht vorhandene Räume, auf sich selbst oder über mehrere Stufen werden abgelehnt.
 
-### Thermostate im Reiter „Räume“
+### Temperaturen im Reiter „Räume“
 
-Die Karte **Thermostate** zeigt je eingetragenem Raum:
+Je Raum eine Zeile mit Temperatur, Soll, Ventil und Bewertung („passt“, „zu kühl“, „wärmer“). Der Führungsraum wird mit dem Ziel aus dem Reiter „Heizkurve“ verglichen (±0,2 °C), alle anderen mit dem Soll des Thermostats (±0,5 °C). Ist ein Raum bei geschlossenem Ventil wärmer, wird das neutral angezeigt. Aufgeklappt erscheinen der Verlauf der letzten 24 Stunden, die Statistik des gewählten Zeitraums und die empfangenen Werte mit Quelle, Rohwert und Alter.
 
-- aktuelle Ist- und Solltemperatur mit Abweichung in K, Ventilöffnung, Fenster, Feuchte
-- den Verlauf der letzten 24 Stunden (Ist orange, Soll gestrichelt, Ventil als Fläche)
-- die Auswertung im gewählten Zeitraum: Ø Abweichung, Stunden zu kalt/zu warm, Ventil offen, Fenster offen, Datenvollständigkeit
-- unter „Quellen und empfangene Werte“ je Feld Item/Ref, Rohwert der Quelle, umgerechneten Wert, Zeit des letzten gültigen Werts und Status (grün: ok, gelb: kein gültiger Wert, rot: Item fehlt oder Quelle nicht erreichbar)
-
-Die Karte aktualisiert sich alle 30 Sekunden, solange der Reiter offen ist. Die Daten liefert `GET /api/rooms` im Feld `details` (Tokens werden nicht ausgegeben).
 
 ## Datenbank
 
@@ -354,9 +346,13 @@ docker compose exec ems-heizung-db sh -c 'sed -i "1i host ems grafana all scram-
 docker compose exec ems-heizung-db psql -U ems ems -c "SELECT pg_reload_conf()"
 ```
 
-## Zoom
+## Bedienung
 
-Rechts unten im Schema: **−**, **+** und **Ganze Anlage**. Außerdem Strg/⌘ + Mausrad (zoomt auf die Mausposition), Doppelklick (2×, beim Höchstwert zurück), Zwei-Finger-Geste auf Touchgeräten und die Tasten `+`, `-`, `0`. Vergrößert lässt sich das Schema durch Ziehen verschieben; im Bearbeitungsmodus mit der mittleren Maustaste, mit gedrückter Alt- oder Leertaste.
+**Aktualisieren:** Auf dem Handy die Seite am oberen Rand herunterziehen und loslassen. Alle Werte der Ansicht werden neu geladen, ungespeicherte Eingaben bleiben stehen. Läuft auf dem Server eine neuere Version, lädt die Seite komplett neu.
+
+**Diagramme:** Antippen oder Anklicken zeigt die Werte und lässt sie stehen, erneutes Antippen oder ein Tipp daneben blendet sie aus. Vergrößern mit zwei Fingern, Doppeltippen oder Strg + Mausrad, danach seitlich verschieben; „Ganzer Bereich“ setzt zurück. Im Reiter „Verlauf“ werden beim Vergrößern feinere Werte nachgeladen. Mit der Tastatur: Pfeiltasten blättern, `+`/`-` vergrößern, Esc blendet aus.
+
+**Zoom:** Die Seite selbst lässt sich nicht vergrößern, nur Schema und Diagramme. Im Schema rechts unten: **−**, **+** und **Ganze Anlage**. Außerdem Strg/⌘ + Mausrad (zoomt auf die Mausposition), Doppelklick (2×, beim Höchstwert zurück), Zwei-Finger-Geste auf Touchgeräten und die Tasten `+`, `-`, `0`. Vergrößert lässt sich das Schema durch Ziehen verschieben; im Bearbeitungsmodus mit der mittleren Maustaste, mit gedrückter Alt- oder Leertaste.
 
 ## Bearbeitungsmodus
 
