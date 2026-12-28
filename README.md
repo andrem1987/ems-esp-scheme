@@ -15,6 +15,8 @@ Web-App im Docker-Container, die die Daten von **EMS-ESP** über die REST-API li
 - **Bearbeitungsmodus**: alle Elemente verschieben, Größe ändern, drehen, hinzufügen, löschen, Leitungen verbinden – das Layout wird auf dem Server gespeichert
 - Live-Updates per Server-Sent Events, nur zwei Abhängigkeiten (`pg` für PostgreSQL, `nodemailer` für E-Mails)
 
+**[Anleitung: alle Werte und Eigenschaften mit Beispielen](docs/ANLEITUNG.md)**
+
 ## Schnellstart
 
 ```bash
@@ -30,7 +32,7 @@ Danach `http://<docker-host>:8080` öffnen. Ohne EMS-ESP ausprobieren: `DEMO: "t
 
 ## Umgebungsvariablen
 
-Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port auf dem Host).
+Die Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port auf dem Host). Ausnahmen: `EMSESP_TIMEOUT`, `EVENT_LOG_MAX`, `SETTINGS_LOG_MAX`, `DATABASE_URL` und `PORT` gibt die `docker-compose.yml` nicht weiter. Sie gehören in `docker-compose.override.yml` unter `environment`.
 
 | Variable | Standard | Beschreibung |
 |---|---|---|
@@ -42,7 +44,7 @@ Alle Werte werden in `.env` gesetzt (`HTTP_PORT` ändert zusätzlich den Port au
 | `APP_TITLE` | `Heizungsanlage` | Titel in der Oberfläche |
 | `DEMO` | `false` | Simulierte Daten statt EMS-ESP |
 | `DEMO_TYPE` | `boiler` | Demo-Anlage: `boiler` (Gaskessel) oder `heatpump` (Erdwärmepumpe) |
-| `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern des Layouts |
+| `EDIT_PASSWORD` | – | Optionales Passwort zum Speichern von Schema, Räumen, Steckbrief, Notizen und Einstellungen und zum Leeren der Protokolle |
 | `DATABASE_URL` | – | Nur ohne die mitgelieferte Datenbank: eigene PostgreSQL-Verbindung, `postgres://…` (in der Override-Datei setzen) |
 | `EVENT_LOG_MAX` | `5000` | Einträge in `events.json`, ältere wandern in `events-archiv.ndjson` |
 | `HISTORY_ENABLED` | `true` | Minutenverlauf für Analyse und Analyse-Paket aufzeichnen |
@@ -69,7 +71,7 @@ Schlüssel haben die Form `<gerät>.<shortname>`, verschachtelte Werte mit Punkt
 - `thermostat.hc1.seltemp`
 - `mixer.hc2.valvestatus`
 
-Pro Wert sind mehrere Kandidaten möglich, der erste vorhandene gewinnt – so funktionieren ältere und neuere EMS-ESP-Versionen. **Alle verfügbaren Schlüssel** stehen in der Oberfläche unten unter „Rohdaten“.
+Pro Wert sind mehrere Kandidaten möglich, der erste vorhandene gewinnt – so funktionieren ältere und neuere EMS-ESP-Versionen. **Alle verfügbaren Schlüssel** stehen im Reiter „Anlage“ unter „Alle Werte von EMS-ESP“.
 
 Heizkreise unter `circuits`:
 
@@ -178,7 +180,7 @@ Die App zeichnet dauerhaft alles auf, was man zur Optimierung der Heizung brauch
 - **Minutenverlauf** in `config/history/JJJJ-MM-TT.ndjson(.gz)`: alle normalisierten Werte, alle Heizkreiswerte (`hc.<id>.*`), Raumwerte (`room.<id>.*`) und zusätzliche Rohwerte (`historyRaw` in `mapping.json`, Muster mit `*`). Pro Minute: Zahlen als Mittel mit Min/Max, Schaltwerte als Anteil „an“, Texte und Zählerstände als letzter Wert. Der laufende Tag wird minütlich fortgeschrieben, am Tageswechsel komprimiert. Bei Neustart geht höchstens die laufende Minute verloren. Tage richten sich nach `TZ`.
 - **Einstellungsänderungen** in `config/logs/settings.json`: alle Regler- und Wärmeerzeuger-Einstellungen (Heizkurve, Sollwerte, Heizstab, Warmwasser, Silent-Modus …) mit altem und neuem Wert. Welche Rohwerte als Einstellung gelten, legen `settingsInclude` und `settingsExclude` in `mapping.json` fest. Beim ersten Start wird ein Ausgangsstand gespeichert; ein Wert gilt erst als geändert, wenn er zwei Abfragen lang gleich bleibt. Die Liste steht im Reiter **Protokoll**.
 - **Raumdaten** aus `config/rooms.json` (siehe unten).
-- **Steckbrief** der Anlage (`config/anlage.json`) und **Notizen** (`config/logs/notes.json`), beide im Reiter **Analyse** bearbeitbar (mit `EDIT_PASSWORD` geschützt).
+- **Steckbrief** der Anlage (`config/anlage.json`) und **Notizen** (`config/logs/notes.json`), bearbeitbar unter „Einstellungen“ bzw. „Protokoll“ (mit `EDIT_PASSWORD` geschützt).
 - **Tageswerte** (`config/history/daily.json`, Zwischenspeicher): Außentemperatur, Wärme und Strom (aus den Zählern, sonst aus der Leistung integriert), Arbeitszahl mit und ohne Heizstab, Starts und Laufzeit je Start, Warmwasser- und Heizstab-Stunden, Vorlauf Ist − Soll, Mischerstellung, je Raum Abweichung vom Soll, Stunden unter/über Soll, Anteil mit offenem Stellantrieb, Vollständigkeit je Quelle.
 
 ### Analyse-Paket herunterladen (Reiter „Verlauf“)
@@ -304,7 +306,7 @@ Die `docker-compose.yml` legt eine PostgreSQL-Datenbank mit an (Container `ems-h
 
 Die Ansicht `verlauf_werte` (`t`, `key`, `zahl`, `wert`) macht aus dem Verlauf eine Zeile je Wert.
 
-**Dateien bleiben die Grundlage.** Oberfläche und Analyse-Paket lesen weiter aus `config/`. Beim ersten Start übernimmt die App alle vorhandenen Dateien. Fällt die Datenbank aus, läuft die App weiter und trägt später nach. Der Zustand steht im Reiter „Verlauf“ unter „Datenlage“ und in `/api/db`. „Leeren“ bei den Protokollen leert nur die Dateien, die Datenbank behält die Einträge. Im Demo-Modus wird nichts in die Datenbank geschrieben.
+**Dateien bleiben die Grundlage.** Oberfläche und Analyse-Paket lesen weiter aus `config/`. Beim ersten Start übernimmt die App alle vorhandenen Dateien. Fällt die Datenbank aus, läuft die App weiter und trägt später nach. Der Zustand steht im Reiter „Verlauf“ unter „Vollständigkeit der Daten“ und in `/api/db`. „Leeren“ bei den Protokollen leert nur die Dateien, die Datenbank behält die Einträge. Im Demo-Modus wird nichts in die Datenbank geschrieben.
 
 **Abfragen**
 
@@ -399,11 +401,11 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - **„Speichern fehlgeschlagen: Keine Schreibrechte auf /app/config“**: Image neu bauen (`docker compose up -d --build`) – der Container korrigiert die Rechte dann selbst. Sofort-Lösung ohne Neubau: auf dem Host `sudo chown -R 1000:1000 ./config`.
 - **`git pull` meldet „lokale Änderungen … docker-compose.yml“**: eigene Werte nach `.env` übernehmen, dann `git checkout -- docker-compose.yml && git pull` (siehe unten).
 - **Es wird noch die alte Ansicht angezeigt**: 1) Image neu bauen (`git pull && docker compose up -d --build`) – die Version steht unten auf der Seite und im Container-Log. 2) Ein im Bearbeitungsmodus gespeichertes Layout (`config/layout.json`) bleibt bei Updates erhalten; ist es älter als das aktuelle Standard-Layout, erscheint oben ein Hinweis mit „Neues Standard-Layout übernehmen“. 3) Browser-Cache: Strg+F5.
-- **Wert fehlt („–“)**: Unter „Rohdaten“ den passenden Schlüssel suchen und in `config/mapping.json` eintragen
+- **Wert fehlt („–“)**: Unter „Alle Werte von EMS-ESP“ den passenden Schlüssel suchen und in `config/mapping.json` eintragen
 
 ## Hinweise zur Wärmepumpe
 
-Die Zuordnungen für elektrische Leistung (`boiler.hpcurrpower`) und Heißgas (`boiler.hphotgas`) sind Annahmen – je nach Gerät und EMS-ESP-Version heißen die Werte anders oder fehlen. Unter „Rohdaten“ prüfen und ggf. in `config/mapping.json` anpassen. Ohne elektrische Leistung wird die Arbeitszahl aus den Energiezählern (`nrgtotal` / `nrgconstotal`) berechnet.
+Die Zuordnungen für elektrische Leistung (`boiler.hpcurrpower`) und Heißgas (`boiler.hphotgas`) sind Annahmen – je nach Gerät und EMS-ESP-Version heißen die Werte anders oder fehlen. Unter „Alle Werte von EMS-ESP“ prüfen und ggf. in `config/mapping.json` anpassen. Ohne elektrische Leistung wird die Arbeitszahl aus den Energiezählern (`nrgtotal` / `nrgconstotal`) berechnet.
 
 ![Beispiel Erdwärmepumpe hell](docs/beispiel-erdwaermepumpe-light.png)
 
