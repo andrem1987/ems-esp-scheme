@@ -177,7 +177,7 @@ Bei Warmwasseränderungen stehen dort Speichertemperatur, Wärme, Strom, Arbeits
 | Angabe | Bedeutung | Beispiel |
 |---|---|---|
 | Temperatur und Soll | Gemessen und am Thermostat eingestellt | 21,6 °C, Soll 21,5 °C |
-| Ventil | Wie weit das Ventil offen ist | 35 % |
+| Ventil | Farbig gefüllt = offen, zum Teil gefüllt = teilweise offen mit Prozent, nur grauer Umriss = zu, gestrichelt = unbekannt. Bis 5 % gilt als zu, ab 95 % als offen. Über der Liste steht, wie viele Ventile in welchem Zustand sind | Ventil 35 % offen |
 | passt / zu kühl / wärmer | Vergleich mit dem Soll (±0,5 °C). Führungsräume werden mit dem Ziel der Heizkurve verglichen (±0,2 °C) | passt |
 | Quelle, Rohwert, Alter | Woher der Wert kommt und wie alt er ist (aufgeklappt) | openHAB, „21.6 °C“, 2 min |
 

@@ -209,6 +209,15 @@ body[data-view=log] .logwrap{max-height:none}
 .thdev{font-size:12px;font-weight:650;padding:1px 7px;border-radius:999px;margin-top:3px}
 .thdev.warm{color:#f97316;background:rgba(249,115,22,.12)}.thdev.cold{color:#3b82f6;background:rgba(59,130,246,.12)}.thdev.ok{color:var(--ok);background:rgba(34,197,94,.12)}
 .warmtxt{color:#f97316}
+.vlv{display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 7px;border-radius:999px;border:1.5px solid var(--faint);font-size:12px;font-weight:650;line-height:1.35;color:var(--muted);white-space:nowrap}
+.vlv svg{flex:none;width:18px;height:11px}
+.vlv.on{background:var(--sel);border-color:var(--sel);color:var(--panel)}
+.vlv.part{border-color:var(--sel);color:var(--text);background:linear-gradient(90deg,color-mix(in srgb,var(--sel) 38%,transparent) var(--o),transparent var(--o))}
+.vlv.part svg{color:var(--sel)}
+.vlv.na{border-style:dashed;font-weight:500}
+.throw .vlvrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin-top:5px;font-size:12.5px;color:var(--muted)}
+@media (max-width:370px){.throw .vlv{font-size:11px;padding:2px 6px}.throw .vlv svg,.throw .vlv .lo{display:none}.throw .thdev{font-size:11px;padding:1px 5px}}
+.vlvsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 4px}
 .thbars{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 .thbars>div{display:flex;align-items:center;gap:8px}
 .thbars .l{color:var(--muted);min-width:52px}.thbars .thv{min-width:60px}
@@ -698,6 +707,7 @@ body.editing main > :not(#schema):not(#err){display:none!important}
 
   <section class="card ancard" id="anTh" data-v="raeume" hidden>
     <div class="loghead"><h3>Temperaturen</h3><span class="sub" id="anThInfo"></span></div>
+    <div class="vlvsum" id="anThVlv" aria-label="Ventile im Überblick"></div>
     <div id="anThGrid"></div>
     <details class="soft" id="thPer"><summary>Zeitraum der Statistik<span class="sub" id="thPerInfo"></span></summary><div class="in"><div data-slot="raeume"></div></div></details>
   </section>
@@ -2056,7 +2066,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.4.0';
+const UI_VERSION = '2.4.1';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3932,6 +3942,13 @@ function thState(r) {
   if (t > hi + tol) return vo != null && vo <= .05 ? { cls: '', txt: `${fmt(t - hi, 1)} °C wärmer` } : { cls: 'warm', txt: `${fmt(t - hi, 1)} °C zu warm` };
   return { cls: 'ok', txt: 'passt' };
 }
+/** Ventilstellung 0–1 als Marke: ausgefüllt = offen, anteilig gefüllt = teilweise offen, nur Umriss = zu */
+const vlvKind = (o) => (o == null ? 'na' : o <= .05 ? 'off' : o >= .95 ? 'on' : 'part');
+function vlvChip(kind, txt, o) {
+  const fill = kind === 'on' || kind === 'part' ? 'currentColor' : 'none';
+  return `<span class="vlv ${kind}"${kind === 'part' ? ` style="--o:${Math.round((o ?? .5) * 100)}%"` : ''}><svg viewBox="0 0 26 16" aria-hidden="true"><path d="M2,2 L13,8 L2,14 Z M24,2 L13,8 L24,14 Z" fill="${fill}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${txt}</span>`;
+}
+const valveChip = (o) => { const k = vlvKind(o); return vlvChip(k, { na: 'Ventil unbekannt', off: 'Ventil zu', on: 'Ventil offen', part: `Ventil ${Math.round(o * 100)} %<span class="lo"> offen</span>` }[k], o); };
 function renderThermostats() {
   const all = (AN.rooms && AN.rooms.details) || [], now = (AN.rooms && AN.rooms.now) || Date.now();
   const det = all.filter((r) => !r.thermostat), kids = (id) => all.filter((r) => r.thermostat === id);
@@ -3946,7 +3963,7 @@ function renderThermostats() {
   const card = (r) => {
     const f = r.fields, v = (k) => (f[k] ? f[k].value : null), t = v('temp'), s = v('setpoint'), vo = v('valve'), S = thState(r), st = stat(r.id), z = r.lead && hbZiel, open = thOpen.has(r.id);
     const bad = Object.values(f).filter((x) => x && x.status !== 'ok').length;
-    const sub = [z ? `Ziel ${n0(z.min)}–${n0(z.max)} °C (Thermostat ${s != null ? n0(s) : '–'} °C)` : s != null ? `Soll ${n0(s)} °C` : null, vo != null ? (vo <= .05 ? 'Ventil zu' : vo >= .95 ? 'Ventil ganz offen' : `Ventil ${Math.round(vo * 100)} % offen`) : null, v('window') ? '<b class="warmtxt">Fenster offen</b>' : null, bad ? `<span class="warmtxt">${bad} ${bad === 1 ? 'Wert fehlt' : 'Werte fehlen'}</span>` : null].filter(Boolean).join(' · ');
+    const sub = [z ? `Ziel ${n0(z.min)}–${n0(z.max)} °C (Thermostat ${s != null ? n0(s) : '–'} °C)` : s != null ? `Soll ${n0(s)} °C` : null, v('window') ? '<b class="warmtxt">Fenster offen</b>' : null, bad ? `<span class="warmtxt">${bad} ${bad === 1 ? 'Wert fehlt' : 'Werte fehlen'}</span>` : null].filter(Boolean).join(' · ');
     let body = '';
     if (open) {
       const rows = Object.entries(TF).filter(([k]) => f[k]).map(([k, n]) => {
@@ -3960,9 +3977,11 @@ function renderThermostats() {
         + (st.n ? `<h4>Statistik, ${days.length} Tage</h4><div class="hkfacts">${fact('Abstand zum Thermostat-Soll im Mittel', `${st.abw > 0 ? '+' : ''}${fmt(st.abw, 1)} °C`)}${fact('Ventil offen', st.vo != null ? `${fmt(st.vo, 0)} % der Zeit` : null)}${fact('Mehr als 0,5 °C darunter', `${fmt(st.un, 0)} h`)}${fact('Mehr als 0,5 °C darüber', `${fmt(st.ue, 0)} h`)}${st.fe ? fact('Fenster offen', `${fmt(st.fe, 1)} h`) : ''}${fact('Luftfeuchte jetzt', v('humidity') != null ? `${fmt(v('humidity'), 0)} %` : null)}</div>` : '')
         + `<h4>Empfangene Werte</h4><table class="thsrc"><thead><tr><th>Wert</th><th>Quelle</th><th>Rohwert</th><th>Umgerechnet</th><th>Empfangen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
-    return `<details class="rmcard throw" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}</span><span class="hbst">${sub}</span></span>`
+    return `<details class="rmcard throw" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary><span class="chev">${CHEV}</span><span class="rmmain"><span class="rmname"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.lead ? '<span class="thlead">Führungsraum</span>' : ''}</span><span class="vlvrow">${f.valve ? valveChip(vo) : ''}<span>${sub}</span></span></span>`
       + `<span class="thnow"><span class="big">${t != null ? fmt(t, 1) + '°' : '–'}</span><span class="thdev ${S.cls}">${S.txt}</span></span></summary>${body}</details>`;
   };
+  const vc = { on: 0, part: 0, off: 0, na: 0 }; for (const r of det) if (r.fields.valve) vc[vlvKind(r.fields.valve.value)]++;
+  $('anThVlv').innerHTML = [['on', 'offen'], ['part', 'teilweise offen'], ['off', 'zu'], ['na', 'unbekannt']].filter(([k]) => vc[k]).map(([k, n]) => vlvChip(k, `${vc[k]} ${n}`)).join('');
   $('anThGrid').innerHTML = byFloor(det.map((r) => ({ r, floor: r.floor }))).map((g) => `<div class="flhead"><b>${esc(g.name)}</b></div><div class="rmlist two">${g.items.map((x) => card(x.r)).join('')}</div>`).join('');
   for (const e of $('anThGrid').querySelectorAll('.thslot')) { const id = e.dataset.id; if (!thCh.has(id)) { const d = document.createElement('div'); d.className = 'chart'; thCh.set(id, d); } e.replaceWith(thCh.get(id)); thChart(id); }
   if (fk) { const e = [...$('anThGrid').querySelectorAll('.throw')].find((x) => x.dataset.id === fk); if (e) e.querySelector('summary').focus({ preventScroll: true }); }
