@@ -652,7 +652,7 @@ Einstellungen zu Heizstab, Pumpen und Mischer betreffen den Schutz der Anlage. �
 | `boiler.auxheateronly` | nur Zusatzheizer | AN = nur der Heizstab heizt, der Kompressor bleibt aus. Sehr teuer | Aus |
 | `boiler.auxheatersource` | Quelle Zusatzheizer | Art des Zuheizers | Elektroheizer |
 | `boiler.auxheatrmode` | Zusatzheizungsmodus | Wie bereitwillig der Heizstab hilft. „Eco“ = sparsam ¹ | Eco |
-| `boiler.tempparmode` | Heizstab Parallelbetrieb | Unter dieser Außentemperatur darf der Heizstab gleichzeitig mit dem Kompressor laufen | −7 °C |
+| `boiler.tempparmode` | Heizstab Parallelbetrieb | Unter dieser Außentemperatur darf ein Zuheizer gleichzeitig mit dem Kompressor laufen. Laut Buderus-Anleitung (HMC310) gilt das für Zuheizer mit Mischer und ist in Deutschland nicht verfügbar. Ob der Wert beim eingebauten Heizstab wirkt, ist nicht sicher | −7 °C |
 | `boiler.auxheaterdelay` | Zusatzheizer verzögert ein | Wärmedefizit, ab dem der Heizstab hilft. Größer = später | 300 K·min |
 | `boiler.auxlimitstart` | Zusatzheizer Grenze Start | Abstand zur Temperaturgrenze, ab dem der Heizstab starten darf ¹ | 2 °C |
 | `boiler.auxmaxlimit` | Zusatzheizer max. Grenze | Abstand zur Höchstgrenze, ab dem der Heizstab gebremst wird ¹ | 2 °C |
@@ -721,7 +721,7 @@ Einstellungen zu Heizstab, Pumpen und Mischer betreffen den Schutz der Anlage. �
 
 **Warmwasser mit Eco+:** `tempecoplus` 42 °C und `ecoplusoff` 55 °C. Der Speicher kühlt ab, bis unten weniger als 42 °C gemessen werden. Dann lädt die Wärmepumpe, bis ihr Heizwasser 55 °C erreicht. Der Speicher selbst hat danach etwa 49 °C. Diese Zahlen sind an der Beispielanlage gemessen.
 
-**Heizstab beim Heizen:** `tempparmode` −7 °C und `auxheaterdelay` 300 K·min. Bei 6 °C draußen bleibt der Heizstab aus. Bei −10 °C darf er helfen, aber erst wenn genug Wärme fehlt, zum Beispiel 5 °C zu wenig für 60 Minuten.
+**Heizstab beim Heizen:** Entscheidend ist `auxheaterdelay`. Bei 300 K·min hilft der Heizstab erst, wenn genug Wärme fehlt, zum Beispiel wenn der Vorlauf 60 Minuten lang 5 °C unter dem Soll liegt. Ob `tempparmode` (hier −7 °C) den eingebauten Heizstab bei milderem Wetter zusätzlich sperrt, ist nicht sicher. Verlass dich nicht darauf: Fehlt lange genug Wärme, kann er auch bei 6 °C draußen anspringen.
 
 **Sommerabschaltung:** `summertemp` 16 °C und `heatoffdelay` 3 h. Liegt die gedämpfte Außentemperatur 3 Stunden über 16 °C, geht die Heizung aus. Warmwasser gibt es weiter.
 
