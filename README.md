@@ -387,6 +387,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 - `/api/chart?from=&to=&keys=` (Millisekunden), `/api/chart/keys` – Diagrammdaten und verfügbare Werte
 - `/api/heizkurve`, `/api/vergleich`, `/api/energie` – Auswertungen
 - `/api/einstellungen` (GET, PUT), `/api/tibber/test`, `/api/meldungen/test` (POST), `/api/meldungen` – Strompreis, Zieltemperatur, Benachrichtigungen
+- `/api/uhrzeit` – Uhrzeit der Heizung und Abweichung (GET), stellen mit `{"art":"zeit"}` oder `{"art":"ntp"}` (POST, mit `EDIT_PASSWORD` geschützt)
 - `/api/db` – Zustand der Datenbank (Verbindung, Umfang)
 - `/api/analysis/summary?from=&to=` – Tageswerte und Datenlage, `/api/analysis/package?from=&to=&step=` – Analyse-Paket (ZIP)
 - `/api/logs/settings` – Einstellungsänderungen
@@ -398,6 +399,7 @@ Oben rechts auf **Bearbeiten** tippen. Dann:
 
 - **Offline / Zeitüberschreitung**: IP statt `ems-esp.local` verwenden, vom Docker-Host prüfen: `curl http://IP/api/boiler`
 - **HTTP 401/403**: Lesezugriff in EMS-ESP geschützt → `EMSESP_TOKEN` setzen
+- **Uhrzeit der Heizung lässt sich nicht stellen**: Zum Schreiben braucht EMS-ESP den Token eines Administrators in `EMSESP_TOKEN` (in EMS-ESP unter „Sicherheit“). Der Nur-Lesen-Modus in EMS-ESP muss aus sein. Manche Regler lassen das Stellen nicht zu
 - **„Speichern fehlgeschlagen: Keine Schreibrechte auf /app/config“**: Image neu bauen (`docker compose up -d --build`) – der Container korrigiert die Rechte dann selbst. Sofort-Lösung ohne Neubau: auf dem Host `sudo chown -R 1000:1000 ./config`.
 - **`git pull` meldet „lokale Änderungen … docker-compose.yml“**: eigene Werte nach `.env` übernehmen, dann `git checkout -- docker-compose.yml && git pull` (siehe unten).
 - **Es wird noch die alte Ansicht angezeigt**: 1) Image neu bauen (`git pull && docker compose up -d --build`) – die Version steht unten auf der Seite und im Container-Log. 2) Ein im Bearbeitungsmodus gespeichertes Layout (`config/layout.json`) bleibt bei Updates erhalten; ist es älter als das aktuelle Standard-Layout, erscheint oben ein Hinweis mit „Neues Standard-Layout übernehmen“. 3) Browser-Cache: Strg+F5.

@@ -44,6 +44,7 @@ const { createUi } = require('./ui');
 const { createHours } = require('./hours');
 const { createConfig } = require('./config');
 const { createTariff } = require('./tariff');
+const { createClock } = require('./uhrzeit');
 const { createInsights } = require('./insights');
 const { createNotify } = require('./notify');
 let notify = null;
@@ -682,6 +683,10 @@ function sendJson(res, code, obj) {
 /* ------------------------------------------------- Layout (Bearbeitung) */
 const layoutFile = env.LAYOUT_FILE || path.join(path.dirname(cfg.mappingFile), 'layout.json');
 const editPassword = (env.EDIT_PASSWORD || '').trim();
+const clock = createClock({
+  baseUrl, token: cfg.token, timeout: cfg.timeout, demo: cfg.demo, getState: () => state, log,
+  readThermostat: async () => { const r = {}; flatten(await fetchDevice('thermostat'), 'thermostat', r); return r['thermostat.datetime']; },
+});
 
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -813,6 +818,11 @@ const server = http.createServer((req, res) => {
     if (!t) throw Object.assign(new Error('Kein Token eingetragen'), { status: 400 });
     try { return { ok: true, homes: await tariff.loadHomes(t) }; } catch (e) { throw Object.assign(new Error(e.cause && e.cause.code ? `Tibber nicht erreichbar (${e.cause.code})` : e.message), { status: 502 }); }
   });
+  if (p === '/api/uhrzeit') {
+    if (req.method === 'GET') return sendJson(res, 200, clock.status());
+    if (req.method === 'POST') return handleJsonPut(req, res, (d) => clock.set(d && d.art));
+    res.writeHead(405); return res.end();
+  }
   if (p === '/api/meldungen/test' && req.method === 'POST') return handleJsonPut(req, res, async () => ({ ok: true, kanaele: await notify.test() }));
   if (p === '/api/meldungen') return sendJson(res, 200, { entries: notify.list(1000), total: notify.total() });
   if (p === '/api/ui') {

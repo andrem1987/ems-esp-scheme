@@ -342,6 +342,18 @@ Einstellungen in der App selbst (Steckbrief, Strompreis, Benachrichtigungen) ste
 | E-Mail | SMTP-Server, Port, Benutzer, Passwort, Absender, Empfänger | `mail.example.de`, 587 |
 | Webhook | Adresse. Gesendet wird JSON mit `titel`, `text`, `art`, `wichtig`, `zeit` | `https://example.de/heizung` |
 
+### Uhrzeit der Heizung
+
+Zeigt die Uhrzeit der Heizung neben der Uhrzeit des Servers. Mit **Uhrzeit jetzt stellen** wird die Heizung einmalig gestellt. Eine richtige Uhr ist wichtig für Zeitprogramm, leisen Betrieb und Desinfektion.
+
+| Feld | Bedeutung | Beispiel |
+|---|---|---|
+| Abweichung | Unterschied zur Uhr des Servers. Die Heizung meldet nur Minuten, bis 1 Minute gilt deshalb als richtig | 12 min nach |
+| Server dieser App | Sendet die aktuelle Zeit in der Zeitzone aus `TZ` | `29.12.2026-15:50:00-1-0` |
+| EMS-ESP (NTP) | EMS-ESP nimmt seine eigene Uhr. Dort muss NTP eingeschaltet sein | `ntp` |
+
+So ist der gesendete Wert aufgebaut: `dd.mm.yyyy-hh:mm:ss-Wochentag-Sommerzeit`. Wochentag 0 ist Montag, 6 ist Sonntag. Sommerzeit ist 1, Winterzeit 0. `29.12.2026-15:50:00-1-0` heißt also: Dienstag, Winterzeit.
+
 ### Steckbrief
 
 Gespeichert in `config/anlage.json`. Die Angaben helfen beim Abgleich und beim Auswerten des Analyse-Pakets.
@@ -543,7 +555,7 @@ Diese Werte misst oder zählt die Heizung selbst. „Name in EMS-ESP“ ist die 
 
 ## Einstellungen der Heizung
 
-Diese Werte stellst du an der Bedieneinheit oder in EMS-ESP ein. **Die App liest sie nur und ändert nichts.** Jede Änderung erscheint im Protokoll. `hc1` steht für Heizkreis 1, bei weiteren Kreisen heißt es `hc2`, `hc3` und so weiter.
+Diese Werte stellst du an der Bedieneinheit oder in EMS-ESP ein. **Die App liest sie nur und ändert nichts.** Einzige Ausnahme ist die [Uhrzeit der Heizung](#uhrzeit-der-heizung), und die nur, wenn du sie selbst stellst. Jede Änderung erscheint im Protokoll. `hc1` steht für Heizkreis 1, bei weiteren Kreisen heißt es `hc2`, `hc3` und so weiter.
 
 Einstellungen zu Heizstab, Pumpen und Mischer betreffen den Schutz der Anlage. Ändere sie nur, wenn du die Wirkung kennst, oder frage den Fachbetrieb.
 
