@@ -217,6 +217,8 @@ body[data-view=log] .logwrap{max-height:none}
 .vlv.na{border-style:dashed;font-weight:500}
 .throw .vlvrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin-top:5px;font-size:12.5px;color:var(--muted)}
 @media (max-width:370px){.throw .vlv{font-size:11px;padding:2px 6px}.throw .vlv svg,.throw .vlv .lo{display:none}.throw .thdev{font-size:11px;padding:1px 5px}}
+#anDaily .logtable th{white-space:normal;min-width:62px;max-width:92px;vertical-align:bottom;hyphens:manual}
+#anDaily .logtable th:first-child,#anDaily .logtable td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);min-width:78px;white-space:nowrap}
 .vlvsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 4px}
 .thbars{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 .thbars>div{display:flex;align-items:center;gap:8px}
@@ -2066,7 +2068,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.4.1';
+const UI_VERSION = '2.4.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -3883,10 +3885,11 @@ function renderCoverage(d) {
   $('anCovInfo').textContent = c.daysWithData ? `${c.daysWithData} Tage mit Daten seit ${new Date(start + 'T12:00').toLocaleDateString('de-DE')}` : 'im Zeitraum keine Daten';
   $('anCovBox').innerHTML = c.daysWithData ? `<div class="covs">${rows.map(([l, x]) => `<div><span>${esc(l)}</span><i><b style="width:${x ?? 0}%"${x < 90 ? ' class="low"' : ''}></b></i><em>${x == null ? '–' : fmt(x, 0) + ' %'}</em></div>`).join('')}</div><p class="evnote">Der laufende Tag zählt voll mit und drückt die Werte. Größere Lücken stehen in der README des Pakets.</p>` : '<p class="evnote">Die Aufzeichnung beginnt mit dem ersten Start der App.</p>';
 }
-// Strom, Wärme und Arbeitszahl je Tag stehen in der Karte darüber
 const DCOLS = [
-  ['datum', 'Tag'], ['starts', 'Starts', 0], ['laufzeit_je_start_min', 'Laufzeit je Start, min', 0], ['warmwasser_h', 'Warmwasser, h', 1], ['heizstab_h', 'Heizstab, h', 1],
-  ['aussen_mittel', 'Außen, °C', 1], ['vorlauf_abw_erzeuger_k', 'Vorlauf über Soll, °C', 1], ['vollstaendig_ems_pct', 'Daten, %', 0],
+  ['datum', 'Tag'], ['aussen_mittel', 'Außen, °C', 1], ['waerme_kwh', 'Wärme, kWh', 1], ['strom_kwh', 'Strom, kWh', 1], ['az_gesamt', 'Arbeitszahl gesamt', 2],
+  ['az_heizen_ohne_heizstab', 'Arbeitszahl Heizen', 2], ['az_heizen_mit_heizstab', 'Arbeitszahl Heizen mit Heizstab', 2], ['starts', 'Starts', 0],
+  ['laufzeit_je_start_min', 'Laufzeit je Start, min', 0], ['warmwasser_h', 'Warmwasser, h', 1], ['heizstab_h', 'Heizstab, h', 1],
+  ['vorlauf_abw_erzeuger_k', 'Vorlauf über Soll, °C', 1], ['vollstaendig_ems_pct', 'Daten, %', 0],
 ];
 let dailyDays = [];
 function renderDaily(days) {
@@ -3895,9 +3898,9 @@ function renderDaily(days) {
   $('anDailyHead').innerHTML = `<tr>${cols.map(([, n]) => `<th>${esc(n)}</th>`).join('')}</tr>`;
   $('anDailyBody').innerHTML = pageSlice('daily', days.slice().reverse()).map((d) => `<tr>${cols.map(([k, , dec]) => (k === 'datum'
     ? `<td>${new Date(d.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>`
-    : `<td>${nf(d[k], dec)}</td>`)).join('')}</tr>`).join('');
+    : `<td>${nf(d[k], dec)}${d.waerme_quelle === 'integriert' && k === 'waerme_kwh' ? '<span class="dim">*</span>' : ''}</td>`)).join('')}</tr>`).join('');
   renderPager('anDailyPager', 'daily', days.length, () => renderDaily(dailyDays));
-  $('anDailyInfo').textContent = days.length ? `${days.length} Tage` : '';
+  $('anDailyInfo').textContent = days.length ? `${days.length} Tage${days.some((d) => d.waerme_quelle === 'integriert') ? ' · * aus der Leistung berechnet, nicht vom Zähler' : ''}` : '';
   // nur vollständige Tage, der laufende Tag würde das Bild verfälschen
   const full = days.filter((d) => d.datum !== isoDay(new Date()) && (d.vollstaendig_ems_pct ?? 0) >= 80 && d.aussen_mittel != null);
   const pts = (k) => full.filter((d) => d[k] != null).map((d) => ({ x: d.aussen_mittel, y: d[k], label: new Date(d.datum + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' }) }));
