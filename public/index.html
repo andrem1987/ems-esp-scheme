@@ -2081,7 +2081,7 @@ function defaultLayout(circs, kind) {
 }
 // bei Verbesserungen am Standard-Layout erhöhen -> gespeicherte Layouts bekommen einen Hinweis
 const LAYOUT_REV = 5;
-const UI_VERSION = '2.5.1';
+const UI_VERSION = '2.5.2';
 const circSigOf = (list) => (list || []).map((c) => `${c.id}|${c.type}|${c.mixed}`).join(';');
 const layoutSig = (s) => kindOf(s && s.values) + '#' + circSigOf(s && s.circuits);
 
@@ -4797,7 +4797,7 @@ function vgRender() {
 let EN = null;
 const EV = { u: 'kosten', r: 'monat' };
 const mName = (m, l) => new Date(m + '-15T12:00').toLocaleDateString('de-DE', { month: l ? 'long' : 'short', year: l ? 'numeric' : '2-digit' });
-const PQ = { rechnung: 'Rechnung', tibber: 'Tibber-Abrechnung', mittel: 'Monatsmittel', mittel_korrigiert: 'Monatsmittel, korrigiert', fest: 'fester Preis', stunde: 'Stundenpreise', viertelstunde: 'Viertelstundenpreise', tagesmittel: 'Tagesmittel' };
+const PQ = { rechnung: 'Rechnung', tibber: 'Tibber-Abrechnung', mittel: 'Monatsmittel', mittel_korrigiert: 'Monatsmittel, korrigiert', vormonat: 'Preis vom Vormonat', fest: 'fester Preis', stunde: 'Stundenpreise', viertelstunde: 'Viertelstundenpreise', tagesmittel: 'Tagesmittel' };
 async function enOpen() {
   if (dhwLocal) return;
   $('enInfo').textContent = EN ? '' : 'wird berechnet, beim ersten Mal dauert es etwas länger …';
@@ -4838,7 +4838,7 @@ function renderEnergy() {
   $('enHead').innerHTML = `<tr><th>${tag ? 'Tag' : 'Monat'}</th><th>Strom, kWh</th><th>Kosten, €</th><th>Arbeitszahl</th><th>Außen, °C</th><th>Wärme, kWh</th><th>Strom Heizen</th><th>Strom Warmwasser</th><th>Strom Heizstab</th><th>ct/kWh</th>${tag ? '' : '<th>Preis aus</th>'}</tr>`;
   $('enBody').innerHTML = pageSlice('energie', rows.slice().reverse()).map((x) => `<tr><td>${tag ? new Date(x.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) : mName(x.monat, 1) + (x.laufend ? ' (läuft)' : x.tage < x.monatstage ? ` <span class="dim">${x.tage} Tage</span>` : '')}</td><td>${nf(x.strom, tag ? 1 : 0)}</td><td><b>${nf(x.kosten, 2)}</b></td><td>${nf(x.strom && x.waerme ? x.waerme / x.strom : null, 2)}</td><td>${nf(x.aussen, 1)}</td><td>${nf(x.waerme, 0)}</td><td>${nf(x.strom_heizen, tag ? 1 : 0)}</td><td>${nf(x.strom_ww, tag ? 1 : 0)}</td><td>${nf(x.strom_stab, tag ? 1 : 0)}</td><td>${nf(x.ct, 1)}</td>${tag ? '' : `<td>${esc(x.kosten != null ? PQ[x.preis_quelle] || mode : '–')}</td>`}</tr>`).join('');
   renderPager('enPager', 'energie', rows.length, renderEnergy);
-  $('enNote').textContent = T.konfiguriert && T.quelle === 'tibber' && T.abrechnung === 'monat' ? `Ohne Smart Meter rechnet Tibber mit einem Monats-Durchschnittspreis ab. Bis die Rechnung da ist, nimmt die App das Mittel der Stundenpreise${T.korrektur != null ? ` und korrigiert es um ${T.korrektur > 0 ? '+' : ''}${fmt(T.korrektur, 1)} % – so weit lagen frühere Abrechnungen daneben` : ''}. Den genauen Preis kannst du unter Einstellungen → Strompreis je Monat eintragen. Grundgebühr ist nicht enthalten.` : 'Grundgebühr ist nicht enthalten.';
+  $('enNote').textContent = T.konfiguriert && T.quelle === 'tibber' && T.abrechnung === 'monat' ? `Ohne Smart Meter rechnet Tibber mit einem Monats-Durchschnittspreis ab. Bis die Rechnung da ist, nimmt die App das Mittel der Stundenpreise${T.korrektur != null ? ` und korrigiert es um ${T.korrektur > 0 ? '+' : ''}${fmt(T.korrektur, 1)} % – so weit lagen frühere Abrechnungen daneben` : ''}. In den ersten 7 Tagen eines Monats gilt der Preis des Vormonats, weil wenige Tage noch kein brauchbares Mittel ergeben. Den genauen Preis kannst du unter Einstellungen → Strompreis je Monat eintragen. Grundgebühr ist nicht enthalten.` : 'Grundgebühr ist nicht enthalten.';
 }
 $('enUnit').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.u = b.dataset.u; chReset($('enPlot')); uiSet('view.energie', { ...EV }); renderEnergy(); });
 $('enRes').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || !EN) return; EV.r = b.dataset.r; chReset($('enPlot')); uiSet('view.energie', { ...EV }); renderEnergy(); });

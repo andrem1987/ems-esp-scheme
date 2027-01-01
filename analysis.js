@@ -482,7 +482,7 @@ async function writePackage(out, ctx, range, step) {
     '', '### meldungen.csv', '', tbl(['Spalte', 'Bedeutung'], [['zeit', 'Zeitpunkt der Meldung'], ['art', 'stoerung | heizstab | raum_kalt | desinfektion | daten'], ['meldung', 'Überschrift'], ['text', 'Einzelheiten (bei „daten“ leer)'], ['wichtig', '1 = wichtig']]),
     ...(kosten.length ? ['', '### stromkosten.csv', '',
       tbl(['Spalte', 'Bedeutung', 'Einheit'], [['datum', 'Kalendertag', ''], ['strom_kwh', 'Strom der Wärmepumpe (wie tageswerte.csv), ohne Haushaltsstrom', 'kWh'], ['preis_ct_kwh', 'Arbeitspreis', 'ct/kWh'], ['kosten_eur', 'Kosten ohne Grundgebühr', '€'],
-        ['preisquelle', 'rechnung = eingetragener Rechnungspreis, tibber = Monatsabrechnung laut Tibber, mittel = Mittel der Stundenpreise des Monats, mittel_korrigiert = dieses Mittel mit der Abweichung früherer Rechnungen, stunde/viertelstunde = Verbrauch × Preis je Stunde, tagesmittel, fest', ''],
+        ['preisquelle', 'rechnung = eingetragener Rechnungspreis, tibber = Monatsabrechnung laut Tibber, mittel = Mittel der Stundenpreise des Monats, mittel_korrigiert = dieses Mittel mit der Abweichung früherer Rechnungen, vormonat = Preis des Vormonats (gilt in den ersten 7 Tagen des laufenden Monats), stunde/viertelstunde = Verbrauch × Preis je Stunde, tagesmittel, fest', ''],
         ['vorlaeufig', '1 = Preis steht noch nicht endgültig fest', '']])] : []),
     '', '## Datenschutz', '',
     'Das Paket enthält keine IP-Adressen, Hostnamen, Zugangsdaten oder Tokens. Koordinaten sind auf zwei Nachkommastellen gerundet.', '',

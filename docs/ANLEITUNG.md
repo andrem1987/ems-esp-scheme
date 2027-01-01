@@ -253,6 +253,7 @@ Ein Bad mit 10 m² wird mit 24 °C gerechnet: 400 W × (24 + 12) ÷ (20 + 12) = 
 | Strom | Nur die Wärmepumpe mit Heizstab, ohne Haushalt | 8 kWh |
 | Kosten | Strom × Arbeitspreis, ohne Grundgebühr | 8 kWh × 41,33 ct = 3,31 € |
 | Hochrechnung | Kosten, wenn der Monat so weitergeht | 95 € |
+| Strompreis „vorläufig“ | Ohne Smart Meter steht der Monatspreis erst mit der Rechnung fest. Bis zum 7. eines Monats gilt der Preis des Vormonats, danach das Mittel der Stundenpreise | 1. bis 7. Januar: 40,92 ct wie im Dezember |
 | Arbeitszahl gesamt | Wärme ÷ Strom, mit Warmwasser und Heizstab | 41 ÷ 8 = 5,1 |
 | Arbeitszahl Heizen | Nur Heizen, nur Kompressor | 36 ÷ 7 = 5,1 |
 | Arbeitszahl Heizen mit Heizstab | Nur Heizen, Heizstab eingerechnet | 36 ÷ 7 = 5,1, ohne Heizstabbetrieb gleich |

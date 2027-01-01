@@ -4,7 +4,8 @@
  *   fest           ein Arbeitspreis
  *   tibber/monat   Monats-Durchschnitt (ohne Smart Meter). Reihenfolge je Monat: eingetragener Rechnungspreis →
  *                  Monatsabrechnung aus der Tibber-API → Mittel der Stundenpreise, korrigiert um die Abweichung,
- *                  die frühere Rechnungen zum Mittel hatten
+ *                  die frühere Rechnungen zum Mittel hatten. In den ersten 7 Tagen des laufenden Monats gilt statt des
+ *                  Mittels der Preis des Vormonats, weil wenige Tage (etwa Feiertage) stark abweichen können
  *   tibber/stunde  Verbrauch je Stunde × Stundenpreis; viertelstunde: Mittel der vier Viertelstundenpreise
  * Preise liegen dauerhaft in config/preise/JJJJ-MM.json: { "<Stundenbeginn ms>": €/kWh }.
  */
@@ -13,6 +14,8 @@ const API = 'https://api.tibber.com/v1-beta/gql';
 const HOUR = 3600000;
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 const monthOf = (ts) => dayOf(ts).slice(0, 7);
+const START_TAGE = 7;                                   // so lange gilt am Monatsanfang der Preis des Vormonats
+const prevMonth = (m) => { const [y, mo] = m.split('-').map(Number); return mo > 1 ? `${y}-${String(mo - 1).padStart(2, '0')}` : `${y - 1}-12`; };
 const r4 = (x) => (x == null ? null : Math.round(x * 1e4) / 1e4);
 const r2 = (x) => (x == null ? null : Math.round(x * 100) / 100);
 
@@ -137,6 +140,11 @@ function createTariff({ dir, config, hours, analysis, history, env, fs, path, lo
     if (c.monatspreise[m]) return { ct: c.monatspreise[m], quelle: 'rechnung' };
     if (c.quelle === 'fest') return c.festpreis_ct ? { ct: c.festpreis_ct, quelle: 'fest' } : null;
     if (billed[m]) return { ct: r2(billed[m] * 100), quelle: 'tibber' };
+    const today = dayOf(Date.now());
+    if (m === today.slice(0, 7) && Number(today.slice(8, 10)) <= START_TAGE) {
+      const v = monthPrice(prevMonth(m));
+      if (v) return { ct: v.ct, quelle: 'vormonat', vorlaeufig: true };
+    }
     const a = average(m); if (!a) return null;
     const k = correction();
     return { ct: r2(a.ct * (k || 1)), quelle: k ? 'mittel_korrigiert' : 'mittel', vorlaeufig: true };

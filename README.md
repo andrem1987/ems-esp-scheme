@@ -129,7 +129,7 @@ Gerechnet wird nur der Strom der Wärmepumpe, ohne Haushaltsstrom und ohne Grund
 | Tibber, stündlich | Verbrauch je Stunde × Stundenpreis |
 | Tibber, viertelstündlich | wie stündlich, mit dem Mittel der vier Viertelstundenpreise |
 
-Der Monatspreis kommt aus der ersten verfügbaren Quelle: eingetragener Rechnungspreis, Monatsabrechnung aus der Tibber-API, Mittel der Stundenpreise. Wie Tibber den Monatsdurchschnitt gewichtet, ist nicht dokumentiert. Das Mittel der Stundenpreise ist deshalb eine Näherung und wird mit der Abweichung der letzten bis zu drei Rechnungen korrigiert.
+Der Monatspreis kommt aus der ersten verfügbaren Quelle: eingetragener Rechnungspreis, Monatsabrechnung aus der Tibber-API, Mittel der Stundenpreise. Wie Tibber den Monatsdurchschnitt gewichtet, ist nicht dokumentiert. Das Mittel der Stundenpreise ist deshalb eine Näherung und wird mit der Abweichung der letzten bis zu drei Rechnungen korrigiert. In den ersten 7 Tagen eines Monats gilt stattdessen der Preis des Vormonats, weil wenige Tage (etwa Feiertage mit sehr billigem Strom) das Mittel verzerren. Ab dem 8. wird der ganze Monat mit dem Mittel gerechnet.
 
 Den Token gibt es auf [developer.tibber.com](https://developer.tibber.com). Er liegt in `config/einstellungen.json` (nur für die App lesbar), nicht in Datenbank oder Analyse-Paket. Stündlich werden neue Preise geholt und dauerhaft unter `config/preise` und in der Tabelle `strompreise` gespeichert.
 
